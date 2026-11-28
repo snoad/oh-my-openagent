@@ -11,6 +11,7 @@ import {
 import { registerIdleContinuationAdapter, resetIdleContinuationStateForTesting } from "../hooks/adapt-idle-continuation"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
+import { hOrchFallbackRows } from "./rows-h-orch-fallback"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
 // Wave-2 H-HOOK compaction rows and the H-ORCH single-edge row (plan task
@@ -149,4 +150,5 @@ export const hOrchRows: ParityRow[] = defineGroup("H-ORCH", [
     "a host firing both experimental.idle and the translated session.idle for one edge produces exactly one continuation-owner consultation",
     checkSingleIdleEdge,
   ),
+    ...hOrchFallbackRows,
 ])

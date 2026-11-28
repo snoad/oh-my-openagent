@@ -4,6 +4,7 @@ import { join } from "node:path"
 
 import type { IsRow } from "./rows"
 import { lim15PermissionProjectionCheck, lim21UnsupportedEntryCheck } from "./v2-limits-checks"
+import { lim9Limit } from "./v2-limits-lim9-check"
 
 export type V2Limit = {
   id: string
@@ -75,13 +76,7 @@ export const V2_LIMITS: V2Limit[] = [
     is: ["IS-3", "IS-13"],
     reason: "interactive ask of question tools when the V2 tool context has no question channel",
   },
-  {
-    id: "LIM-9",
-    status: "candidate",
-    is: ["IS-4", "IS-8", "IS-13"],
-    reason:
-      "provider-error classification for runtime fallback: OpenCode 2 reports SessionError objects and has no session.error event",
-  },
+  lim9Limit,
   {
     id: "LIM-11",
     status: "confirmed",

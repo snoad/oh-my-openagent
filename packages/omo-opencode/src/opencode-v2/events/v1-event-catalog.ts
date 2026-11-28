@@ -58,8 +58,13 @@ export const V1_EVENT_CATALOG: Readonly<Record<string, V1EventCatalogEntry>> = {
     reason:
       "session.status with type idle emits session.idle and session.status; the schema's deprecated session.idle passes through when the host emits it",
   },
-  "session.status": { v2Sources: ["session.status"], mode: "passthrough" },
-  "session.error": { v2Sources: ["session.execution.failed", "session.step.failed"], mode: "synthesized" },
+  "session.status": { v2Sources: ["session.status", "session.retry.scheduled"], mode: "passthrough" },
+  "session.error": {
+    v2Sources: ["session.execution.failed", "session.step.failed"],
+    mode: "synthesized",
+    reason:
+      "the payload error is mapped through orchestration/error-taxonomy.ts onto the V1 error name the fallback owners branch on, one error per execution",
+  },
   "session.compaction.ended": {
     v2Sources: ["session.compaction.ended"],
     mode: "passthrough",
@@ -107,7 +112,7 @@ export const V1_EVENT_CATALOG: Readonly<Record<string, V1EventCatalogEntry>> = {
     v2Sources: [],
     mode: "ignored",
     reason:
-      "V2 session.retry.scheduled has no identical V1 name and is not translated; retry state reaches V1 through session.error",
+      "V2 session.retry.scheduled has no identical V1 name and is translated to the V1 session.status retry (task 33); the session.next.retried V1 event itself has no V2 source",
   },
   "session.next.synthetic": {
     v2Sources: [],

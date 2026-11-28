@@ -10,6 +10,12 @@ import {
   type V2EventPayload,
   type V2IncomingEvent,
 } from "./v2-event-payload"
+import {
+  mapV2SessionErrorToV1,
+  retryStatusOf,
+  sessionErrorKey,
+  type V1SessionError,
+} from "../orchestration/error-taxonomy"
 
 // translate (plan task 14): maps one OpenCode 2 event onto the V1 events the
 // engine consumes. Identity-first: session, message and part ids, tool
@@ -18,6 +24,23 @@ import {
 // coalesced context() fetch through the snapshot store. Every translation
 // needs the sessionID the payload carries; everything the catalog does not
 // subscribe to is dropped with a debug log.
+// Task 33: the synthesized session.error carries the V1 error name the V1
+// fallback owners branch on (orchestration/error-taxonomy.ts), one execution
+// synthesizes exactly one error (the host repeats the step failure on the
+// execution event), and session.retry.scheduled becomes the V1 session.status
+// retry the fallback owners read.
+
+// The failure identity the store already synthesized, keyed by session. The
+// store is per subscription loop, so the identity resets with it.
+const synthesizedErrorKeys = new WeakMap<SnapshotStore, Map<string, string>>()
+
+function errorKeysOf(snapshots: SnapshotStore): Map<string, string> {
+  const existing = synthesizedErrorKeys.get(snapshots)
+  if (existing !== undefined) return existing
+  const created = new Map<string, string>()
+  synthesizedErrorKeys.set(snapshots, created)
+  return created
+}
 
 export function translate(v2Event: V2IncomingEvent, snapshots: SnapshotStore): V1OutEvent[] {
   const type = v2Event.type
@@ -38,11 +61,16 @@ export function translate(v2Event: V2IncomingEvent, snapshots: SnapshotStore): V
     case "session.idle":
       return [{ type: "session.idle", properties: { sessionID } }]
     case "session.execution.failed":
-      return [{ type: "session.error", properties: { sessionID, error: payload.error } }]
+      return sessionFailed("session.execution.failed", payload, sessionID, snapshots)
     case "session.step.failed":
-      return isStructuredError(payload.error)
-        ? [{ type: "session.error", properties: { sessionID, error: payload.error } }]
-        : drop(snapshots, type, "carries no provider error object")
+      return sessionFailed("session.step.failed", payload, sessionID, snapshots)
+    case "session.retry.scheduled":
+      return retryScheduled(payload, sessionID, snapshots)
+    case "session.step.started":
+      // A new step means a new attempt: the previous failure identity no
+      // longer suppresses anything.
+      errorKeysOf(snapshots).delete(sessionID)
+      return translateSnapshotEvent(type, payload, sessionID, createdOf(v2Event), snapshots)
     case "session.compaction.ended":
     case "session.compaction.failed":
       return [{ type, properties: { sessionID } }]
@@ -50,6 +78,31 @@ export function translate(v2Event: V2IncomingEvent, snapshots: SnapshotStore): V
       if (!isSnapshotDiffV2Source(type)) return drop(snapshots, type, "is not a v1 catalog source")
       return translateSnapshotEvent(type, payload, sessionID, createdOf(v2Event), snapshots)
   }
+}
+
+function sessionFailed(
+  source: string,
+  payload: V2EventPayload,
+  sessionID: string,
+  snapshots: SnapshotStore,
+): V1OutEvent[] {
+  const mapped = mapV2SessionErrorToV1(payload.error)
+  if (mapped === undefined) return drop(snapshots, source, "carries no provider error object")
+  const key = sessionErrorKey(mapped)
+  const keys = errorKeysOf(snapshots)
+  const existing = keys.get(sessionID)
+  if (key !== undefined && existing === key) {
+    return drop(snapshots, source, "repeats the failure this execution already synthesized")
+  }
+  if (key !== undefined) keys.set(sessionID, key)
+  return [{ type: "session.error", properties: { sessionID, error: mapped satisfies V1SessionError } }]
+}
+
+function retryScheduled(payload: V2EventPayload, sessionID: string, snapshots: SnapshotStore): V1OutEvent[] {
+  const status = retryStatusOf(payload)
+  if (status === undefined) return drop(snapshots, "session.retry.scheduled", "carries no retry attempt or error")
+  void snapshots
+  return [{ type: "session.status", properties: { sessionID, status: status satisfies V1StatusOut } }]
 }
 
 function sessionCreated(
@@ -92,10 +145,6 @@ function sessionStatus(payload: V2EventPayload, sessionID: string, snapshots: Sn
   const events: V1OutEvent[] = [{ type: "session.status", properties: { sessionID, status } }]
   if (status.type === "idle") events.unshift({ type: "session.idle", properties: { sessionID } })
   return events
-}
-
-function isStructuredError(value: unknown): boolean {
-  return isRecord(value) && typeof value.type === "string" && typeof value.message === "string"
 }
 
 function drop(snapshots: SnapshotStore, type: string, reason: string): V1OutEvent[] {
