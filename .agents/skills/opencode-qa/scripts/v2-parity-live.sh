@@ -920,6 +920,22 @@ JSON
   oqa_v2_api GET "/api/session/$sid_f/context" > "$EV_LIVE/context-f.json" 2>/dev/null || true
   oqa_pl_abort_digest "$EV_LIVE/context-g.json" "$EV_LIVE/sessions.json" "$sid_g" "$child_g_sid" "$WORK_DIR/g.events.sse" || true
 
+  # ---- task-30 continuation live step (review point 3): the completed f
+  # child is continued through the task_id lane; the shim's settled rule must
+  # wait for the SECOND execution and return its answer, never the first.
+  local sid_f2="" child_f_sid=""
+  child_f_sid="$(oqa_v2_api GET /api/session 2>/dev/null | jq -r --arg p "$sid_f" '[.data[] | select(.parentID == $p)][0].id // empty' 2>/dev/null)"
+  if [ -n "$child_f_sid" ]; then
+    printf '%s\n' "{\"steps\":[{\"tool_call\":{\"name\":\"task\",\"arguments\":{\"task_id\":\"$child_f_sid\",\"description\":\"parity continuation probe\",\"prompt\":\"Reply with exactly: OQA_F2_CONT_FINAL\",\"run_in_background\":false}}},{\"text\":\"OQA_F2_CONT_FINAL second answer\"}]}" > "$WORK_DIR/scenario-f2.json"
+    mkdir -p "$WORK_DIR/req-f2"
+    oqa_pl_start_fake "$WORK_DIR/scenario-f2.json" "$WORK_DIR/req-f2" || true
+    oqa_pl_run_once f2 "v2 parity f2" "Continue the earlier delegation child by its task id and reply with its exact answer" "$PROJ_DIR" && sid_f2="$OQA_PL_SID" || true
+    oqa_v2_api GET "/api/session/$sid_f2/context" > "$EV_LIVE/context-f2.json" 2>/dev/null || true
+    oqa_pl_log "continuation step: child=$child_f_sid parent=$sid_f2"
+  else
+    oqa_pl_log "no f child session found; the f2 continuation capture will fail its check"
+  fi
+
   oqa_pl_tui_smoke || true
 
   # ---- steady window (the PR #4 post-activation pin): every location's
@@ -984,7 +1000,8 @@ JSON
     "a": { "sessionID": "$sid_a", "prompt": "Reply with exactly: OQA_A_FINAL", "requestsFile": "$WORK_DIR/req-a/requests.jsonl", "eventsFile": "$WORK_DIR/a.events.sse", "directory": "$PROJ_DIR" },
     "b": { "sessionID": "$sid_b", "prompt": "Read parity-file.txt and reply with its exact content", "requestsFile": "$WORK_DIR/req-b/requests.jsonl", "eventsFile": "$WORK_DIR/b.events.sse", "directory": "$PROJ_DIR" },
     "c": { "sessionID": "$sid_c", "prompt": "Run cat", "requestsFile": "$WORK_DIR/req-c/requests.jsonl", "eventsFile": "$WORK_DIR/c.events.sse", "directory": "$PROJ_DIR", "file": "$PROJ_DIR/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n" },
-    "f": { "sessionID": "$sid_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$WORK_DIR/req-f/requests.jsonl", "eventsFile": "$WORK_DIR/f.events.sse", "directory": "$PROJ_DIR" }
+    "f": { "sessionID": "$sid_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$WORK_DIR/req-f/requests.jsonl", "eventsFile": "$WORK_DIR/f.events.sse", "directory": "$PROJ_DIR" },
+    "f2": { "sessionID": "$sid_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$WORK_DIR/req-f2/requests.jsonl", "eventsFile": "$WORK_DIR/f2.events.sse", "directory": "$PROJ_DIR" }
   },
   "locations": [
     { "name": "serve", "directory": "$serve_location" },
@@ -1002,7 +1019,7 @@ JSON
   "secretTokenFile": "$OQA_V2_SANDBOX/tmp/oqa-secret-token.txt",
   "hotAgentId": "$hot_agent",
   "sessionsFile": "$EV_LIVE/sessions.json",
-  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3 }
+  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3, "f2": 2 }
 }
 JSON
 

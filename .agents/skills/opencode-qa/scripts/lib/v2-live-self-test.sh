@@ -28,11 +28,13 @@
  #                    L-10 PASS (scripted grep call, string result), L-16 PASS
  #                    (disabled_tools entry across the host config change)
  #   wave-4 run       L-13 PASS at --wave 4 (task 30 scenario f: the sync
- #                    task tool result carries the V1 <task_metadata> block
- #                    and the session list carries the child bound to the
- #                    parent with the explore title); FAIL when the metadata
- #                    block is stripped from the parent context or the child
- #                    session is removed from the session list
+ #                    task tool result carries the V1 <task_metadata> block,
+ #                    the session list carries the child bound to the parent
+ #                    with the explore title, and the f2 task_id continuation
+ #                    carries the SECOND answer without the stale first);
+ #                    FAIL when the metadata block is stripped from the parent
+ #                    context, the child session is removed from the session
+ #                    list, or the continuation answer is gone
 #   broken runs      one targeted mutation per FAIL case (see the case list
 #                    in main: L-05 server/tool missing, L-23 token leak plus
 #                    the two vacuous-pass guards) plus the L-15
@@ -286,6 +288,11 @@ JSON
   ]}' > "$dir/sessions.json"
   mkdir -p "$dir/req-f"
   printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Delegate a parity probe"}]}],"tools":[]}' > "$dir/req-f/requests.jsonl"
+  cat > "$dir/context-f2.json" <<JSON
+{"data":[{"id":"m1","type":"user","text":"Continue the earlier delegation child by its task id"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_task_f2","name":"task","state":{"status":"completed","content":[{"type":"text","text":"Task completed in 2.1s.\n\n---\n\nOQA_F2_CONT_FINAL second answer\n\n<task_metadata>\nsession_id: ses_stub_f_child\ntask_id: sync_ses_stu\nsubagent: explore\n</task_metadata>"}]}}]}]}
+JSON
+  mkdir -p "$dir/req-f2"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Continue the earlier delegation child"}]}],"tools":[]}' > "$dir/req-f2/requests.jsonl"
   local sisyphus_line identity_line tools_json
   sisyphus_line="$(oqa_st_sisyphus_first_line)"
   identity_line="$(oqa_st_sisyphus_identity_line)"
@@ -389,7 +396,8 @@ SSE
     "c": {"sessionID": "ses_stub_c", "prompt": "Run cat", "requestsFile": "$dir/req-b/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
     "d": {"sessionID": "ses_stub_d", "prompt": "Search the project for the word parity", "requestsFile": "$dir/req-d/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
     "e": {"sessionID": "ses_stub_e", "prompt": "Reply with exactly: OQA_E_FINAL", "requestsFile": "$dir/req-e/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
-    "f": {"sessionID": "ses_stub_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$dir/req-f/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"}
+    "f": {"sessionID": "ses_stub_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$dir/req-f/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "f2": {"sessionID": "ses_stub_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$dir/req-f2/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"}
   },
   "locations": [
     {"name": "serve", "directory": "$dir/serve"},
@@ -408,7 +416,7 @@ SSE
   "secretTokenFile": "$dir/sandbox-token.txt",
   "sandboxPath": "$dir/sandbox-gone",
   "sessionsFile": "$dir/sessions.json",
-  "scriptedSteps": {"a": 1, "b": 2, "c": 2, "d": 2, "e": 1, "f": 3}
+  "scriptedSteps": {"a": 1, "b": 2, "c": 2, "d": 2, "e": 1, "f": 3, "f2": 2}
 }
 JSON
   mkdir -p "$dir/sandbox-gone-kept"
@@ -499,6 +507,7 @@ main() {
     out="$dir/out"
     mkdir -p "$out"
     cp "$dir/context-f.json" "$out/context-f.json"
+    cp "$dir/context-f2.json" "$out/context-f2.json"
     start_stub "$dir" || { oqa_st_fail "L-13 $label: stub did not start"; return 1; }
     run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
     expect_row "$out/results.json" "L-13" "$want" "L-13 $label"
@@ -506,6 +515,7 @@ main() {
   l13_case pass "true" "true"
   l13_case metadata-block-missing 'jq ".data[1].content[0].state.content[0].text = \"Task completed in 4.2s. but the block is gone\"" "$dir/context-f.json" > "$dir/context-f.tmp" && mv "$dir/context-f.tmp" "$dir/context-f.json"' "false"
   l13_case child-session-missing 'jq ".data |= [.[] | select(.parentID != \"ses_stub_f\")]" "$dir/sessions.json" > "$dir/sessions.tmp" && mv "$dir/sessions.tmp" "$dir/sessions.json"' "false"
+  l13_case continuation-missing 'jq ".data[1].content[0].state.content[0].text = \"Task completed in 2.1s. but no continuation answer\"" "$dir/context-f2.json" > "$dir/context-f2.tmp" && mv "$dir/context-f2.tmp" "$dir/context-f2.json"' "false"
 
   # 3. broken case per strictened check (targeted row must FAIL).
   #    post=1 runs live then post so the cleanup-stats gates are evaluated.

@@ -43,21 +43,34 @@ export const checkTaskToolDelegation: LiveCheck = async (ctx) => {
   )
   const metadataPresent = contextCapture.includes("<task_metadata>") && contextCapture.includes("subagent: explore")
   const completedPresent = contextCapture.includes("Task completed in")
+  // The continuation capture proves the shim waited for the SECOND execution
+  // on the completed child: the f2 parent carries the second answer and never
+  // the first child answer (which lives only in the old child's context).
+  const continuationCapture = readText(`${ctx.outDir}/context-f2.json`)
+  const secondAnswerPresent = continuationCapture.includes("OQA_F2_CONT_FINAL")
+  const staleFirstAnswerAbsent = !continuationCapture.includes("OQA_F_CHILD_FINAL")
+  const childLine = child === undefined ? "MISSING" : `${String(child.id)} "${child.title}"`
   const evidence = [
-    `L-13 ${metadataPresent && completedPresent && child !== undefined ? "PASS" : "FAIL"}: task tool child session + V1 metadata block.`,
+    `L-13 ${metadataPresent && completedPresent && child !== undefined && secondAnswerPresent && staleFirstAnswerAbsent ? "PASS" : "FAIL"}: task tool child session + V1 metadata block + second-execution continuation.`,
     `parent sessionID: ${scenario.sessionID}`,
     `parent context capture: ${ctx.outDir}/context-f.json (${contextCapture.length} bytes)`,
     `tool result carries 'Task completed in': ${completedPresent}`,
     `tool result carries the <task_metadata> block with subagent: explore: ${metadataPresent}`,
     `sessions capture: ${(ctx.manifest as { sessionsFile?: string }).sessionsFile ?? "(missing)"} (${sessions.length} rows)`,
-    `child session bound to the parent with the explore title: ${child === undefined ? "MISSING" : `${String(child.id)} "${child.title}"`}`,
+    `child session bound to the parent with the explore title: ${childLine}`,
+    `continuation capture: ${ctx.outDir}/context-f2.json (${continuationCapture.length} bytes)`,
+    `continuation (task_id lane) carries the SECOND answer OQA_F2_CONT_FINAL: ${secondAnswerPresent}`,
+    `continuation carries no stale FIRST answer OQA_F_CHILD_FINAL: ${staleFirstAnswerAbsent}`,
     "",
   ].join("\n")
   if (!completedPresent) return fail("the task tool result never completed in the parent context", evidence)
   if (!metadataPresent) return fail("the <task_metadata> block is missing from the parent context", evidence)
   if (child === undefined) return fail("no child session with the parent linkage and the subagent title", evidence)
+  if (!secondAnswerPresent) return fail("the continuation capture carries no second-execution answer", evidence)
+  if (!staleFirstAnswerAbsent)
+    return fail("the continuation returned the stale first answer instead of the second", evidence)
   return pass(
-    "the task tool created a child session bound to the explore agent and returned the V1 metadata block",
+    "the task tool created a child session bound to the explore agent, returned the V1 metadata block, and the task_id continuation returned the second execution's answer",
     evidence,
   )
 }

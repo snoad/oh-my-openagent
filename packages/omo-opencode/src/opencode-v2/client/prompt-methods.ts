@@ -9,6 +9,7 @@ import type {
 import type { SessionPromptInput } from "@opencode/client"
 import { toV2PromptInput } from "./prompt-input-codec"
 import { admitPrompt } from "./prompt-raw"
+import { isSessionExecutionSettled } from "./session-methods"
 import { ensureSessionSnapshot, type SessionSnapshotCache } from "./session-snapshot-cache"
 import type { V2ShimContext } from "./shim-context"
 import type { V1Part } from "./shape-codec-types"
@@ -92,9 +93,7 @@ async function waitUntilIdle(
 ): Promise<void> {
   for (;;) {
     const info = await ctx.session.get({ sessionID })
-    // The host leaves time.busy set after an execution ends; outcome is the
-    // completion signal (live probe 20261129, mirrors sessionStatusOf).
-    if (info.outcome !== undefined || info.time.busy === undefined) return
+    if (isSessionExecutionSettled(info)) return
     if (signal?.aborted) {
       await ctx.session.interrupt({ sessionID })
       return

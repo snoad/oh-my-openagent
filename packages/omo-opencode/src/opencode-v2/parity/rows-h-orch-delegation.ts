@@ -3,6 +3,7 @@ import {
   checkDelegationSyncChild,
   checkDelegationUnknownCategory,
 } from "./rows-h-orch-delegation-lane-checks"
+import { checkDelegationContinuationLiveness } from "./rows-h-orch-delegation-continuation-checks"
 import { checkDelegationCategoryRouting, checkDelegationCreateMapping } from "./rows-h-orch-delegation-mapping-checks"
 import { defineGroup, type ParityRow } from "./rows"
 
@@ -50,6 +51,16 @@ export const hOrchDelegationRows: ParityRow[] = defineGroup("H-ORCH", [
     wave: 4,
     status: "checked",
     check: checkDelegationUnknownCategory,
+  },
+  {
+    suffix: "CONTINUATION-LIVENESS",
+    title:
+      "a second execution on a completed session still waits: the shim's settled rule keys on busy newer than idle because the host keeps outcome set across prompts (live probe 20261129)",
+    kind: "hermetic",
+    is: ["IS-8"],
+    wave: 4,
+    status: "checked",
+    check: checkDelegationContinuationLiveness,
   },
   {
     suffix: "CATEGORY-ROUTING",
