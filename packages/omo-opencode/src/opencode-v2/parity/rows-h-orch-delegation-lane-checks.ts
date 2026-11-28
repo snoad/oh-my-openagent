@@ -45,7 +45,6 @@ async function checkSyncChild(): Promise<void> {
     const child = ctx.__sessions.get(childID)?.info
     expect(child?.parentID).toBe(DELEGATION_PARENT)
     expect(child?.title).toContain("(@explore subagent)")
-    expect(child?.metadata?.["omo.delegate"]).toEqual({ parentID: DELEGATION_PARENT, questionDenied: true })
     const admission = ctx.__calls.find((call) => call.op === "session.prompt")?.args[0] as
       | { sessionID?: string; agents?: ReadonlyArray<{ name: string }>; metadata?: { omo?: { internal?: boolean } } }
       | undefined

@@ -5,7 +5,7 @@ import { v1NotFound, v1Success } from "./v1-client-surface"
 import { ensureSessionSnapshot, type SessionSnapshotCache } from "./session-snapshot-cache"
 import type { V2ShimContext } from "./shim-context"
 import { readSessionTodos } from "../registration/todo-store"
-import { applyDelegationChildMetadata, delegationSessionCreateInput } from "../orchestration/delegation-linkage"
+import { delegationSessionCreateInput } from "../orchestration/delegation-linkage"
 
 // Non-prompt session methods of the V2 client shim (plan task 12): each routes
 // to the pinned 2.4.1 SessionDomain and answers in the V1 result envelope.
@@ -71,9 +71,6 @@ export function createSessionLifecycleMethods(
           ...(directory === undefined ? {} : { location: { directory } }),
         }),
       )
-      // omo.delegate bookkeeping rides the task-29 mutex; the link itself is
-      // the native parentID field (LIM-16 evidence).
-      await applyDelegationChildMetadata(ctx, info.id, body)
       return v1Success(toV1Session(info), SESSION_ROUTE)
     },
 

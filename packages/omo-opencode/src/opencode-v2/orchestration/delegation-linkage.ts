@@ -1,26 +1,21 @@
 import type { SessionCreateInput } from "@opencode/client"
 
-import { updateSessionMetadata, type TodoStoreContext } from "../registration/todo-store"
-
-// Delegation child linkage on OpenCode 2 (plan task 30). The V1 delegation
+// Delegation child creation on OpenCode 2 (plan task 30). The V1 delegation
 // creators (tools/delegate-task sync-session-creator, tools/call-omo-agent
 // session-creator) send a create body whose typed fields are only parentID
 // and title, plus tolerant extras carried through `as Record<string,
 // unknown>`: model {providerID, modelID, variant?}, the question-denied
 // permission rules and occasionally agent. The pinned 2.4.1 SessionCreateInput
 // carries every one of those natively (parentID, agent, model, permissions),
-// so the mapping below is a field rename, not a degradation; the plugin-owned
-// omo.delegate bookkeeping rides the task-29 updateSessionMetadata mutex so
-// the child stays identifiable across restarts. This is the glue with no V1
-// home; the prompt-side routing (agents: [{ name }], generation params) is
+// so the mapping below is a field rename, not a degradation: the parent
+// linkage needs no plugin-owned metadata fallback. This is the glue with no
+// V1 home; the prompt-side routing (agents: [{ name }], generation params) is
 // owned by the prompt codec and the task-17 context hook, never by this
 // module.
 
-const OMO_DELEGATE_METADATA_KEY = "omo.delegate"
-
 // The tolerant V1 create body view (the typed V1 SessionCreateData body plus
 // the extras the delegation creators pass through the Record cast).
-export type V1DelegationCreateBody = {
+type V1DelegationCreateBody = {
   readonly parentID?: string
   readonly title?: string
   readonly agent?: unknown
@@ -43,12 +38,6 @@ export type DelegationCreateFields = {
     readonly resource: string
     readonly effect: "allow" | "deny" | "ask"
   }>
-}
-
-export type DelegationChildMetadata = {
-  readonly parentID?: string
-  readonly agent?: string
-  readonly questionDenied?: boolean
 }
 
 function readString(value: unknown): string | undefined {
@@ -103,34 +92,6 @@ function permissionFieldsOf(body: unknown): Pick<DelegationCreateFields, "permis
   if (!isRecord(body)) return {}
   const rules = permissionRulesOf((body as V1DelegationCreateBody).permission)
   return rules === undefined ? {} : { permissions: rules }
-}
-
-function questionDeniedOf(body: unknown): boolean {
-  if (!isRecord(body)) return false
-  const rules = permissionRulesOf((body as V1DelegationCreateBody).permission)
-  return rules?.some((rule) => rule.action === "question" && rule.effect === "deny") ?? false
-}
-
-// Records the plugin-owned child bookkeeping under omo.delegate through the
-// ONE sanctioned metadata write path whenever the create body carries the V1
-// parent linkage (regular V1 creates never pass parentID). The patch merges,
-// so other metadata keys survive.
-export async function applyDelegationChildMetadata(
-  ctx: TodoStoreContext,
-  sessionID: string,
-  body: unknown,
-): Promise<void> {
-  if (!isRecord(body)) return
-  const record = body as V1DelegationCreateBody
-  const parentID = readString(record.parentID)
-  if (parentID === undefined) return
-  const fields = delegationCreateFieldsOf(body)
-  const metadata: DelegationChildMetadata = {
-    parentID,
-    ...(fields.agent === undefined ? {} : { agent: fields.agent }),
-    ...(questionDeniedOf(body) ? { questionDenied: true } : {}),
-  }
-  await updateSessionMetadata(ctx, sessionID, { [OMO_DELEGATE_METADATA_KEY]: metadata })
 }
 
 // The full V2 SessionCreateInput projection of a V1 delegation create body:

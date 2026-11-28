@@ -1,5 +1,9 @@
 import { expect } from "./bun-test-shim"
 
+import { readFileSync } from "node:fs"
+import { createRequire } from "node:module"
+import { join } from "node:path"
+
 import { createFakeV2Context } from "./fake-v2-context"
 import { createV2ClientShim } from "../client/v2-client-shim"
 import type { V2HookContextEvent } from "../hooks/context-message-codec"
@@ -18,8 +22,37 @@ import {
 // delegation rows (plan task 30), driven through the shared harness of
 // rows-h-orch-delegation-checks.ts.
 
+// The pinned 2.4.1 client-generated create input carries the whole V1
+// delegation body natively (the disproved candidate LIM-16), so the shim
+// mapping is a field rename. The declaration read pins that surface.
+function assertSessionCreateInputSurface(): void {
+  const clientTypes = readFileSync(
+    join(
+      createRequire(import.meta.url).resolve("@opencode/client/package.json"),
+      "..",
+      "dist",
+      "promise",
+      "generated",
+      "types.d.ts",
+    ),
+    "utf8",
+  )
+  const start = clientTypes.indexOf("export type SessionCreateInput = {")
+  if (start === -1) throw new Error("the SessionCreateInput declaration moved")
+  const section = clientTypes.slice(start, clientTypes.indexOf("export type SessionCreateOutput", start))
+  for (const field of [
+    "readonly parentID?: string | null | undefined;",
+    "readonly agent?: string | null | undefined;",
+    "readonly model?: {",
+    "readonly permissions?:",
+  ]) {
+    if (!section.includes(field)) throw new Error(`the pinned SessionCreateInput lost ${field}`)
+  }
+}
+
 async function checkCreateMapping(): Promise<void> {
   // given
+  assertSessionCreateInputSurface()
   const ctx = createFakeV2Context()
   const shim = createV2ClientShim(ctx)
   const body = {
@@ -33,7 +66,6 @@ async function checkCreateMapping(): Promise<void> {
 
   // when
   const created = await shim.session.create({ body } as Parameters<typeof shim.session.create>[0])
-  await shim.session.create({ body: { title: "plain session" } })
 
   // then
   const v2Input = ctx.__calls
@@ -48,16 +80,7 @@ async function checkCreateMapping(): Promise<void> {
     permissions: [{ action: "question", resource: "*", effect: "deny" }],
   })
   expect(created.data?.parentID).toBe(DELEGATION_PARENT)
-  const childID = childSessionIDOf(ctx)
-  const metadata = ctx.__sessions.get(childID)?.info.metadata as Record<string, unknown> | undefined
-  expect(metadata?.["omo.delegate"]).toEqual({
-    parentID: DELEGATION_PARENT,
-    agent: "sisyphus-junior",
-    questionDenied: true,
-  })
-  const plainID = [...ctx.__sessions.keys()].find((id) => id !== DELEGATION_PARENT && id !== childID)
-  const plainMetadata = plainID === undefined ? undefined : ctx.__sessions.get(plainID)?.info.metadata
-  expect(plainMetadata?.["omo.delegate"]).toBeUndefined()
+  expect(childSessionIDOf(ctx)).toBeDefined()
 }
 
 async function checkCategoryRouting(): Promise<void> {

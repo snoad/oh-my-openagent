@@ -133,48 +133,13 @@ export function lim21UnsupportedEntryCheck(): void {
   if (!isValidModelInfo(sibling)) throw new Error("LIM-21: the registered sibling is not a complete Model.Info")
 }
 
-// LIM-11 (task 29) and LIM-16 (task 30) read the pinned declaration files
-// the same way the lim9 evidence check does: the plugin dist for the session
-// domain surface and the client-generated input types for the create fields.
-function clientGeneratedTypesPath(): string {
-  return join(
-    createRequire(import.meta.url).resolve("@opencode/client/package.json"),
-    "..",
-    "dist",
-    "promise",
-    "generated",
-    "types.d.ts",
-  )
-}
+// LIM-11 (task 29) reads the pinned declaration file the same way the lim9
+// evidence check does: the plugin dist for the session domain surface.
 
 export function lim11TodoSubstrateCheck(): void {
-  const declaration = readFileSync(
-    join(
-      createRequire(import.meta.url).resolve("@opencode/plugin/package.json"),
-      "..",
-      "dist",
-      "promise",
-      "session.d.ts",
-    ),
-    "utf8",
-  )
+  const sessionDeclaration = createRequire(import.meta.url).resolve("@opencode/plugin/package.json")
+  const declaration = readFileSync(join(sessionDeclaration, "..", "dist", "promise", "session.d.ts"), "utf8")
   if (!declaration.includes('Pick<SessionApi, "list" | "create" | "get"')) throw new Error("LIM-11: evidence moved")
   const domainHead = declaration.slice(0, declaration.indexOf("export type SessionDomain"))
   if (domainHead.includes("todo")) throw new Error("LIM-11: the session API grew a todo accessor")
-}
-
-export function lim16ParentLinkageCheck(): void {
-  const types = readFileSync(clientGeneratedTypesPath(), "utf8")
-  const start = types.indexOf("export type SessionCreateInput = {")
-  if (start === -1) throw new Error("LIM-16: the SessionCreateInput declaration moved")
-  const section = types.slice(start, types.indexOf("export type SessionCreateOutput", start))
-  for (const field of [
-    "readonly parentID?: string | null | undefined;",
-    "readonly agent?: string | null | undefined;",
-    "readonly model?: {",
-    "readonly metadata?: {",
-    "readonly permissions?:",
-  ]) {
-    if (!section.includes(field)) throw new Error(`LIM-16: the pinned SessionCreateInput lost ${field}`)
-  }
 }

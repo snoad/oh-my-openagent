@@ -15,7 +15,7 @@ export const hOrchDelegationRows: ParityRow[] = defineGroup("H-ORCH", [
   {
     suffix: "CREATE-MAPPING",
     title:
-      "the shim create maps the V1 delegation extras onto the native SessionCreateInput fields and records the omo.delegate linkage through the task-29 metadata mutex",
+      "the shim create maps the V1 delegation extras onto the native SessionCreateInput fields, proven against the pinned client types",
     kind: "hermetic",
     is: ["IS-8"],
     wave: 4,

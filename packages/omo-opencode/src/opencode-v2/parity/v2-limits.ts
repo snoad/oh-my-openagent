@@ -1,12 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 
 import type { IsRow } from "./rows"
-import {
-  lim11TodoSubstrateCheck,
-  lim15PermissionProjectionCheck,
-  lim16ParentLinkageCheck,
-  lim21UnsupportedEntryCheck,
-} from "./v2-limits-checks"
+import { lim11TodoSubstrateCheck, lim15PermissionProjectionCheck, lim21UnsupportedEntryCheck } from "./v2-limits-checks"
 import { lim9Limit } from "./v2-limits-lim9-check"
 
 export type V2Limit = {
@@ -120,15 +115,6 @@ export const V2_LIMITS: V2Limit[] = [
     reason: "V1 glob tool rules: literal action strings have no pattern match; the context hook hides them (task 27)",
     apiEvidence: "../../../@opencode/schema/dist/agent.d.ts#L115-L119",
     gracefulCheck: lim15PermissionProjectionCheck,
-  },
-  {
-    id: "LIM-16",
-    status: "confirmed",
-    is: ["IS-8", "IS-13"],
-    reason:
-      "the anticipated parent-linkage gap does not exist: the pinned 2.4.1 SessionCreateInput (behind the SessionApi import of promise/session.d.ts) natively carries parentID, agent, model, metadata and permissions, so delegation children link through the parentID field the shim already forwards and the plugin keeps its own omo.delegate bookkeeping in session metadata through the task-29 updateSessionMetadata mutex (task 30)",
-    apiEvidence: "promise/session.d.ts#L214",
-    gracefulCheck: lim16ParentLinkageCheck,
   },
   {
     id: "LIM-17",
