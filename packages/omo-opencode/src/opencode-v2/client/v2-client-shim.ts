@@ -15,10 +15,12 @@ import type { V1ClientShimSurface } from "./v1-client-surface"
 
 export type V2ClientShimOptions = {
   readonly promptWaitPollMs?: number
+  readonly promptExecutionStartWindowMs?: number
   readonly log?: (message: string, detail?: unknown) => void
 }
 
 const DEFAULT_PROMPT_WAIT_POLL_MS = 200
+const DEFAULT_PROMPT_EXECUTION_START_WINDOW_MS = 10_000
 
 function unsupportedError(label: string): Error {
   return new Error(`v2 client shim: ${label} is not supported by the OpenCode 2 client shim`)
@@ -65,7 +67,13 @@ export function createV2ClientShim(ctx: V2ShimContext, options?: V2ClientShimOpt
   const log = options?.log ?? (() => {})
   const session = {
     ...createSessionLifecycleMethods(ctx, cache),
-    ...createPromptMethods({ ctx, cache, waitPollMs: options?.promptWaitPollMs ?? DEFAULT_PROMPT_WAIT_POLL_MS }),
+    ...createPromptMethods({
+      ctx,
+      cache,
+      waitPollMs: options?.promptWaitPollMs ?? DEFAULT_PROMPT_WAIT_POLL_MS,
+      executionStartWindowMs: options?.promptExecutionStartWindowMs ?? DEFAULT_PROMPT_EXECUTION_START_WINDOW_MS,
+      log,
+    }),
   } satisfies V1ClientShimSurface["session"]
   const supported = {
     session: guardDomain(session, "session"),

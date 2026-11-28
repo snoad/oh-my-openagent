@@ -20,10 +20,10 @@ import type { FakeSessionRecord } from "./fake-v2-session-store"
 // is what this row pins.
 
 const SESSION = "ses_cont"
-const FIRST_ANSWER = "first execution answer"
-const SECOND_ANSWER = "second execution answer"
+export const FIRST_ANSWER = "first execution answer"
+export const SECOND_ANSWER = "second execution answer"
 
-function assistantEntry(id: string, text: string): SessionMessageInfo {
+export function assistantEntry(id: string, text: string): SessionMessageInfo {
   return {
     id,
     type: "assistant",
@@ -35,7 +35,7 @@ function assistantEntry(id: string, text: string): SessionMessageInfo {
   }
 }
 
-function userEntry(id: string, text: string): SessionMessageInfo {
+export function userEntry(id: string, text: string): SessionMessageInfo {
   return { id, type: "user", time: { created: Date.now() }, text, files: [] }
 }
 

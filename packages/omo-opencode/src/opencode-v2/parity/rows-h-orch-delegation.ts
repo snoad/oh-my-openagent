@@ -4,6 +4,7 @@ import {
   checkDelegationUnknownCategory,
 } from "./rows-h-orch-delegation-lane-checks"
 import { checkDelegationContinuationLiveness } from "./rows-h-orch-delegation-continuation-checks"
+import { checkDelegationContinuationStartRace } from "./rows-h-orch-delegation-start-race-checks"
 import { checkDelegationCategoryRouting, checkDelegationCreateMapping } from "./rows-h-orch-delegation-mapping-checks"
 import { defineGroup, type ParityRow } from "./rows"
 
@@ -61,6 +62,16 @@ export const hOrchDelegationRows: ParityRow[] = defineGroup("H-ORCH", [
     wave: 4,
     status: "checked",
     check: checkDelegationContinuationLiveness,
+  },
+  {
+    suffix: "CONTINUATION-START-RACE",
+    title:
+      "the synchronous wait is deterministic against its own admission: a host that stamps busy only after the admission returns (live t=2ms shape) no longer lets the wait return the previous execution's answer",
+    kind: "hermetic",
+    is: ["IS-8"],
+    wave: 4,
+    status: "checked",
+    check: checkDelegationContinuationStartRace,
   },
   {
     suffix: "CATEGORY-ROUTING",

@@ -9,7 +9,7 @@ import type {
 import type { SessionPromptInput } from "@opencode/client"
 import { toV2PromptInput } from "./prompt-input-codec"
 import { admitPrompt } from "./prompt-raw"
-import { isSessionExecutionSettled } from "./session-methods"
+import { isSessionExecutionSettled, type SessionLivenessInfo } from "./session-methods"
 import { ensureSessionSnapshot, type SessionSnapshotCache } from "./session-snapshot-cache"
 import type { V2ShimContext } from "./shim-context"
 import type { V1Part } from "./shape-codec-types"
@@ -19,10 +19,14 @@ import { v1NotFound, v1Success } from "./v1-client-surface"
 // The admission methods of the V2 client shim (plan task 12). Both route the
 // V1 prompt body through the toV2PromptInput codec and the single raw
 // admission call site (prompt-raw.ts). promptAsync returns the V1 204 envelope
-// once the admission is accepted; prompt waits until the session reports idle
-// (the 2.4.1 execution end collapses into idle), interrupting the session when
-// the caller's abort signal fires, and answers with the newest assistant pair
-// built through toV1Messages.
+// once the admission is accepted; prompt is deterministic against the
+// admission that caused it: it snapshots the session stamps before the
+// admission, waits until the execution this admission started is observed
+// (a busy stamp newer than the snapshot) and then settles (idle at or after
+// that busy), interrupting the session when the caller's abort signal fires,
+// and answers with the newest assistant pair built through toV1Messages. If
+// the host starts no execution within the start window the wait logs one
+// line and returns.
 
 const PROMPT_ROUTE = "/session/{id}/message"
 const PROMPT_ASYNC_ROUTE = "/session/{id}/prompt_async"
@@ -36,6 +40,8 @@ export type V2PromptMethodDeps = {
   readonly ctx: V2ShimContext
   readonly cache: SessionSnapshotCache
   readonly waitPollMs: number
+  readonly executionStartWindowMs: number
+  readonly log: (message: string, detail?: unknown) => void
 }
 
 function sessionIDOf(path: V1PromptPath): string {
@@ -85,25 +91,78 @@ async function admit(
   await admitPrompt(ctx, input)
 }
 
-async function waitUntilIdle(
-  ctx: V2ShimContext,
-  sessionID: string,
-  signal: AbortSignal | null | undefined,
-  pollMs: number,
-): Promise<void> {
+type PromptWaitArgs = {
+  readonly ctx: V2ShimContext
+  readonly sessionID: string
+  readonly signal: AbortSignal | null | undefined
+  readonly pollMs: number
+  readonly before: SessionLivenessInfo
+  readonly log: (message: string, detail?: unknown) => void
+  readonly startWindowMs: number
+}
+
+// The synchronous wait, deterministic against the admission that caused it
+// (task 30): the 2.4.1 host stamps time.busy only after the admission call
+// has returned (continuation samples: 2 ms after the second prompt started
+// the row still read the previous busy/idle pair), so a settle-only wait
+// returns the previous execution's answer. The wait therefore snapshots the
+// stamps before the admission (before) and, on a settled snapshot, holds
+// until a stamp newer than the snapshot proves this admission's execution
+// ran: a busy stamp strictly newer than snapshot.busy means it started (the
+// settle loop then takes over), and an idle stamp strictly newer than
+// snapshot.idle means it already started and settled. Stamps never move
+// backward and the pre-prompt state is exactly the snapshot, so neither
+// proof can fire on the previous execution. startWindowMs bounds the hold:
+// if the host starts no execution within the window the wait logs one line
+// and returns.
+async function waitForAdmittedExecution(args: PromptWaitArgs): Promise<void> {
+  const { ctx, sessionID, signal, pollMs } = args
+  const sleep = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, pollMs))
+  const interruptIfExecuting = async (info: SessionLivenessInfo): Promise<void> => {
+    if (!isSessionExecutionSettled(info)) await ctx.session.interrupt({ sessionID })
+  }
+  const waitSettled = async (): Promise<void> => {
+    for (;;) {
+      const info = await ctx.session.get({ sessionID })
+      if (isSessionExecutionSettled(info)) return
+      if (signal?.aborted) return interruptIfExecuting(info)
+      await sleep()
+    }
+  }
+
+  // A prompt admitted into an already executing session waits for the
+  // running execution to settle and the sync prompt answers with its newest
+  // assistant pair: the V1 sync prompt (POST /session/{id}/message) steers
+  // the message into the running turn and blocks until that turn completes
+  // (the V1 sync executors then fetch the newest assistant pair), so there
+  // is no separately observable execution for this admission to wait for.
+  if (!isSessionExecutionSettled(args.before)) return waitSettled()
+
+  const snapshotBusy = args.before.time.busy
+  const snapshotIdle = args.before.time.idle
+  const started = (info: SessionLivenessInfo): boolean => {
+    const busy = info.time.busy
+    if (busy !== undefined && (snapshotBusy === undefined || busy > snapshotBusy)) return true
+    const idle = info.time.idle
+    return idle !== undefined && (snapshotIdle === undefined || idle > snapshotIdle)
+  }
+  const deadline = Date.now() + args.startWindowMs
   for (;;) {
     const info = await ctx.session.get({ sessionID })
-    if (isSessionExecutionSettled(info)) return
-    if (signal?.aborted) {
-      await ctx.session.interrupt({ sessionID })
+    if (started(info)) return waitSettled()
+    if (signal?.aborted) return interruptIfExecuting(info)
+    if (Date.now() >= deadline) {
+      args.log(
+        `v2 client shim: session ${sessionID} was admitted but started no execution within ${String(args.startWindowMs)}ms; returning without waiting`,
+      )
       return
     }
-    await new Promise((resolve) => setTimeout(resolve, pollMs))
+    await sleep()
   }
 }
 
 export function createPromptMethods(deps: V2PromptMethodDeps): Pick<V1SessionShimSurface, "prompt" | "promptAsync"> {
-  const { ctx, cache, waitPollMs } = deps
+  const { ctx, cache, waitPollMs, executionStartWindowMs, log } = deps
   return {
     async promptAsync(options) {
       const path = options?.path
@@ -116,8 +175,21 @@ export function createPromptMethods(deps: V2PromptMethodDeps): Pick<V1SessionShi
       const path = options?.path
       if (path === undefined) throw new Error("v2 client shim: prompt requires a session path")
       const sessionID = sessionIDOf(path)
+      // Freeze the stamps: a host may hand back a live row the admission
+      // mutates in place, and the wait compares against the pre-admission
+      // values, not the post-admission row.
+      const beforeRow = await ctx.session.get({ sessionID })
+      const before: SessionLivenessInfo = { time: { busy: beforeRow.time.busy, idle: beforeRow.time.idle } }
       await admit(ctx, cache, sessionID, options.body)
-      await waitUntilIdle(ctx, sessionID, options?.signal, waitPollMs)
+      await waitForAdmittedExecution({
+        ctx,
+        sessionID,
+        signal: options?.signal,
+        pollMs: waitPollMs,
+        before,
+        log,
+        startWindowMs: executionStartWindowMs,
+      })
       const pairs = await ensureSessionSnapshot(ctx, cache, sessionID)
       const lastAssistant = [...pairs].reverse().find((pair) => pair.info.role === "assistant")
       return lastAssistant === undefined
