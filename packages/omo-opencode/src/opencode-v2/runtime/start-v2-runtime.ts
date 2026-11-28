@@ -116,10 +116,12 @@ export async function startV2Runtime(ctx: V2RuntimePluginContext, deps: V2Runtim
   // until a later recompute settled the chain).
   if (runtime.planSource !== undefined) {
     await runtime.planSource.settle()
-    // One post-init recompute: the host's async tool-registry init may have
-    // landed after the startup chain and wiped the plugin's editor
-    // registrations; the tool step's unconditional apply restores them.
-    runtime.planSource.scheduleRecompute()
+    // One post-init recompute, awaited: the host's async tool-registry init
+    // may have landed after the startup chain and wiped the plugin's editor
+    // registrations; the tool step's unconditional apply restores them. The
+    // host releases its request hold the moment setup resolves, so the
+    // restore must complete before that, not land debounced afterwards.
+    await runtime.planSource.recompute()
   }
   return runtime
 }
