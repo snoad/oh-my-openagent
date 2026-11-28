@@ -92,7 +92,7 @@ const fixturePayloads: FixtureContextPayload[] = (hookContextFixture as { contex
 const FIXTURE_PAYLOAD_INDEX = 1
 
 // The recorded 2.4.1 request payload the context hook adapter transforms.
-export function fixtureContextEvent(): V2HookContextEvent {
+function fixtureContextEvent(): V2HookContextEvent {
   const payload = fixturePayloads[FIXTURE_PAYLOAD_INDEX]
   if (payload === undefined) throw new Error("fixture payload 1 missing from hook-context-b.json")
   return structuredClone(payload) as V2HookContextEvent

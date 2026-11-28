@@ -1,9 +1,12 @@
 import { existsSync, readFileSync } from "node:fs"
-import { createRequire } from "node:module"
-import { join } from "node:path"
 
 import type { IsRow } from "./rows"
-import { lim15PermissionProjectionCheck, lim21UnsupportedEntryCheck } from "./v2-limits-checks"
+import {
+  lim11TodoSubstrateCheck,
+  lim15PermissionProjectionCheck,
+  lim16ParentLinkageCheck,
+  lim21UnsupportedEntryCheck,
+} from "./v2-limits-checks"
 import { lim9Limit } from "./v2-limits-lim9-check"
 
 export type V2Limit = {
@@ -83,13 +86,7 @@ export const V2_LIMITS: V2Limit[] = [
     is: ["IS-8", "IS-13"],
     reason: "todos live in plugin session metadata, so host todo surfaces do not show them (task 29)",
     apiEvidence: "promise/session.d.ts#L214",
-    gracefulCheck: () => {
-      const resolve = createRequire(import.meta.url).resolve("@opencode/plugin/package.json")
-      const declaration = readFileSync(join(resolve, "..", "dist", "promise", "session.d.ts"), "utf8")
-      if (!declaration.includes('Pick<SessionApi, "list" | "create" | "get"')) throw new Error("LIM-11: evidence moved")
-      const domainHead = declaration.slice(0, declaration.indexOf("export type SessionDomain"))
-      if (domainHead.includes("todo")) throw new Error("LIM-11: the session API grew a todo accessor")
-    },
+    gracefulCheck: lim11TodoSubstrateCheck,
   },
   {
     id: "LIM-12",
@@ -126,9 +123,12 @@ export const V2_LIMITS: V2Limit[] = [
   },
   {
     id: "LIM-16",
-    status: "candidate",
+    status: "confirmed",
     is: ["IS-8", "IS-13"],
-    reason: "child-session parent linkage when the V2 session API has no parent field",
+    reason:
+      "the anticipated parent-linkage gap does not exist: the pinned 2.4.1 SessionCreateInput (behind the SessionApi import of promise/session.d.ts) natively carries parentID, agent, model, metadata and permissions, so delegation children link through the parentID field the shim already forwards and the plugin keeps its own omo.delegate bookkeeping in session metadata through the task-29 updateSessionMetadata mutex (task 30)",
+    apiEvidence: "promise/session.d.ts#L214",
+    gracefulCheck: lim16ParentLinkageCheck,
   },
   {
     id: "LIM-17",

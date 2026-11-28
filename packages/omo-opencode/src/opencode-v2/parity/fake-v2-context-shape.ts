@@ -102,4 +102,13 @@ export type FakeV2ContextOptions = {
   readonly tools?: ReadonlyArray<FakeToolInfo>
   readonly plugins?: ReadonlyArray<FakePluginInfo>
   readonly scheduler?: FakeScheduler
+  // Task 30: observed synchronously on EVERY prompt admission, internal tag
+  // included (the session.prompt hook stays internal-only per the H-FAKE
+  // contract); the delegation rows complete the child session from here.
+  readonly onPromptAdmission?: (input: {
+    readonly sessionID: string
+    readonly messageID: string
+    readonly text: string
+    readonly agents: ReadonlyArray<{ readonly name: string }> | undefined
+  }) => void
 }

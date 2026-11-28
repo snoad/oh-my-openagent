@@ -9,6 +9,7 @@
 import type { Plugin } from "@opencode/plugin"
 
 import type { FakeHookRegistry, FakeHookOptions, FakeRegistration, FakeScheduler } from "./fake-v2-registry"
+import type { FakeV2ContextOptions } from "./fake-v2-context-shape"
 
 type SessionDomain = Plugin.Context["session"]
 type SessionCreateInput = Parameters<SessionDomain["create"]>[0]
@@ -77,6 +78,7 @@ export function createSessionStore(input: {
   readonly locationDirectory: string
   readonly projectID: string
   readonly idPrefix?: string
+  readonly onPromptAdmission?: FakeV2ContextOptions["onPromptAdmission"]
 }): FakeSessionStore {
   const { registry, scheduler, locationDirectory, projectID } = input
   const sessions = new Map<string, FakeSessionRecord>()
@@ -146,6 +148,9 @@ export function createSessionStore(input: {
       record.busy = true
       record.info.time.busy = scheduler.now()
       touch(record)
+      const prompt = promptInput
+      const admission = { sessionID: prompt.sessionID, messageID, text: prompt.text, agents: prompt.agents }
+      input.onPromptAdmission?.(admission)
       if (!isInternalAdmission(promptInput.metadata)) {
         const event: FakeSessionPromptEvent = {
           sessionID: promptInput.sessionID,

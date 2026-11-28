@@ -3,6 +3,7 @@ import { expect } from "./bun-test-shim"
 import type { Hooks } from "@opencode-ai/plugin"
 
 import { createFakeV2Context } from "./fake-v2-context"
+import { hOrchDelegationRows } from "./rows-h-orch-delegation"
 import {
   registerCompactionHookAdapters,
   resetCompactionAdaptationStateForTesting,
@@ -144,11 +145,14 @@ export const hHookCompactionRows: ParityRow[] = defineGroup("H-HOOK", [
   ),
 ])
 
-export const hOrchRows: ParityRow[] = defineGroup("H-ORCH", [
-  row(
-    "SINGLE-EDGE",
-    "a host firing both experimental.idle and the translated session.idle for one edge produces exactly one continuation-owner consultation",
-    checkSingleIdleEdge,
-  ),
-    ...hOrchFallbackRows,
-])
+export const hOrchRows: ParityRow[] = [
+  ...defineGroup("H-ORCH", [
+    row(
+      "SINGLE-EDGE",
+      "a host firing both experimental.idle and the translated session.idle for one edge produces exactly one continuation-owner consultation",
+      checkSingleIdleEdge,
+    ),
+  ]),
+  ...hOrchFallbackRows,
+  ...hOrchDelegationRows,
+]

@@ -53,6 +53,7 @@ export function createFakeV2Context(options?: FakeV2ContextOptions): FakeV2Conte
     scheduler,
     locationDirectory: location.directory,
     projectID: location.project.id,
+    onPromptAdmission: options?.onPromptAdmission,
   })
   const agent = createAgentDomain({ registry, directory: location.directory, agents: options?.agents })
   const tool = createToolDomain({ registry, tools: options?.tools })

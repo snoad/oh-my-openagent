@@ -663,6 +663,47 @@ oqa_pl_steady_window_quiet() {
   fi
 }
 
+# ---- task-30 abort probe digest ---------------------------------------------
+# Reads the captured parent context, the session list and the scenario-g SSE
+# stream and writes the abort digest: the V1 aborted text in the parent
+# context, the child session outcome "interrupted" and the child interrupt
+# event count. Pure file work, import-mode safe.
+oqa_pl_abort_digest() {
+  local context_file="$1" sessions_file="$2" parent_sid="$3" child_sid="$4" events_file="$5"
+  local ev_dir="${EV_LIVE:-${TMPDIR:-/tmp}}"
+  local digest="$ev_dir/abort-digest.txt"
+  local aborted=0 outcome="none" interrupted_count=0 verdict="FAIL"
+  if [ -f "$context_file" ]; then
+    aborted="$(grep -c 'Task aborted.' "$context_file" 2>/dev/null || printf '0')"
+  fi
+  if [ -n "$child_sid" ] && [ -f "$sessions_file" ]; then
+    outcome="$(jq -r --arg c "$child_sid" '[.data[] | select(.id == $c)][0].outcome // "none"' "$sessions_file" 2>/dev/null)"
+    outcome="${outcome:-none}"
+  fi
+  if [ -f "$events_file" ] && [ -n "$child_sid" ]; then
+    interrupted_count="$(grep '^data: ' "$events_file" 2>/dev/null | sed 's/^data: //' \
+      | jq -r 'select(.type == "session.execution.interrupted") | .data.sessionID' 2>/dev/null \
+      | grep -c "^$child_sid$")"
+  fi
+  if [ "${aborted:-0}" -ge 1 ] && [ "$outcome" = "interrupted" ]; then verdict="PASS"; fi
+  {
+    printf '# task-30 abort digest (sync delegation abort path)\n'
+    printf 'rule=the parent context carries the V1 aborted text AND the child session outcome is interrupted\n'
+    printf 'parent_sid=%s\n' "${parent_sid:-none}"
+    printf 'child_sid=%s\n' "${child_sid:-none}"
+    printf 'aborted_text_hits_in_parent_context=%s\n' "$aborted"
+    printf 'child_outcome=%s\n' "$outcome"
+    printf 'child_interrupt_events=%s\n' "$interrupted_count"
+    printf 'context_capture=%s\n' "$context_file"
+    printf 'verdict=%s\n' "$verdict"
+  } > "$digest"
+  if [ "$verdict" = "PASS" ]; then
+    oqa_pl_pass "abort probe: the sync delegation returned the V1 aborted text and the child session interrupted"
+  else
+    oqa_pl_fail "abort probe did not reach the V1 abort contract (aborted_text=$aborted outcome=$outcome interrupts=$interrupted_count)"
+  fi
+}
+
 # Import mode: the self-test sources this file to exercise the verdict
 # table, the strict gate, the L-18 verdict write-back and the bun/ guard
 # without any OC2 dependency or trap overwrite. Everything above is
@@ -822,6 +863,63 @@ JSON
   oqa_pl_run_once c "v2 parity c" "Run cat $PROJ_DIR/parity-file.txt and tell me what it printed" "$PROJ_DIR" && sid_c="$OQA_PL_SID" || return 1
   oqa_pl_run_once locb "v2 parity locb" "Reply with exactly: OQA_LOC_B_FINAL" "$PROJ_B_DIR" && sid_locb="$OQA_PL_SID" || return 1
 
+  # ---- L-13 delegation scenario (plan task 30): the parent calls the sync
+  # task tool; the child answers from the next scripted step and the parent
+  # closes with the third. Steps: task tool_call -> child text -> parent text.
+  local sid_f=""
+  printf '%s\n' '{"steps":[{"tool_call":{"name":"task","arguments":{"subagent_type":"explore","description":"parity delegation probe","prompt":"Reply with exactly: OQA_F_CHILD_FINAL","run_in_background":false}}},{"text":"OQA_F_CHILD_FINAL from the fake child"},{"text":"OQA_F_FINAL done delegating"}]}' > "$WORK_DIR/scenario-f.json"
+  mkdir -p "$WORK_DIR/req-f"
+  oqa_pl_start_fake "$WORK_DIR/scenario-f.json" "$WORK_DIR/req-f" || return 1
+  oqa_pl_run_once f "v2 parity f" "Delegate a parity probe to the explore subagent and reply with its exact answer" "$PROJ_DIR" && sid_f="$OQA_PL_SID" || return 1
+
+  # ---- task-30 abort probe: a sync delegation whose child loops on the
+  # repeated read step never completes, so the only exit is the abort path.
+  # The parent session is interrupted over the API; the digest proves the V1
+  # aborted text in the parent context and the child outcome "interrupted".
+  local sid_g="" child_g_sid="" g_pid=""
+  printf '%s\n' "{\"steps\":[{\"tool_call\":{\"name\":\"task\",\"arguments\":{\"subagent_type\":\"explore\",\"description\":\"parity abort probe\",\"prompt\":\"keep working forever\",\"run_in_background\":false}}},{\"tool_call\":{\"name\":\"read\",\"arguments\":{\"path\":\"$PROJ_DIR/parity-file.txt\"}}}]}" > "$WORK_DIR/scenario-g.json"
+  mkdir -p "$WORK_DIR/req-g"
+  oqa_pl_start_fake "$WORK_DIR/scenario-g.json" "$WORK_DIR/req-g" || return 1
+  oqa_pl_stop_evt
+  rm -f "$WORK_DIR/g.events.sse" "$WORK_DIR/g.run.json" "$WORK_DIR/g.run.err"
+  ( curl -s -m 300 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/g.events.sse" 2>/dev/null ) &
+  EVT_PID=$!
+  ( cd "$PROJ_DIR" && OPENCODE_PASSWORD="$OQA_V2_SERVER_PASS" timeout 120 "$OC2" run "Delegate a parity probe to the explore subagent" --title "v2 parity g" --format json --server "$OQA_V2_SERVER_URL" ) > "$WORK_DIR/g.run.json" 2> "$WORK_DIR/g.run.err" &
+  g_pid=$!
+  local i_g waited_g=0
+  for i_g in $(seq 1 60); do
+    if [ -z "$sid_g" ]; then
+      sid_g="$(jq -r 'select(.sessionID != null) | .sessionID' "$WORK_DIR/g.run.json" 2>/dev/null | head -1)"
+      [ -z "$sid_g" ] && sid_g="$(grep '^data: ' "$WORK_DIR/g.events.sse" 2>/dev/null | sed 's/^data: //' \
+        | jq -r 'select(.type == "session.created") | .data.sessionID' 2>/dev/null | tail -1)"
+    fi
+    if [ -n "$sid_g" ]; then
+      child_g_sid="$(oqa_v2_api GET /api/session 2>/dev/null | jq -r --arg p "$sid_g" '[.data[] | select(.parentID == $p)][0].id // empty' 2>/dev/null)"
+      [ -n "$child_g_sid" ] && break
+    fi
+    kill -0 "$g_pid" 2>/dev/null || break
+    sleep 1
+    waited_g=$((waited_g + 1))
+  done
+  oqa_pl_log "abort probe: parent sid=${sid_g:-none} child sid=${child_g_sid:-none} (waited ${waited_g}s of 60)"
+  if [ -n "$child_g_sid" ] && [ -n "$sid_g" ]; then
+    curl -s -m 30 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' -d '{}' \
+      "$OQA_V2_SERVER_URL/api/session/$sid_g/interrupt" > /dev/null 2>&1 || true
+    for i_g in $(seq 1 60); do
+      kill -0 "$g_pid" 2>/dev/null || break
+      sleep 1
+    done
+  fi
+  kill "$g_pid" 2>/dev/null || true
+  wait "$g_pid" 2>/dev/null || true
+  oqa_pl_stop_evt
+  sleep 2
+  mkdir -p "$EV_LIVE"
+  oqa_v2_api GET "/api/session/$sid_g/context" > "$EV_LIVE/context-g.json" 2>/dev/null || true
+  oqa_v2_api GET /api/session > "$EV_LIVE/sessions.json" 2>/dev/null || printf '{"data":[]}' > "$EV_LIVE/sessions.json"
+  oqa_v2_api GET "/api/session/$sid_f/context" > "$EV_LIVE/context-f.json" 2>/dev/null || true
+  oqa_pl_abort_digest "$EV_LIVE/context-g.json" "$EV_LIVE/sessions.json" "$sid_g" "$child_g_sid" "$WORK_DIR/g.events.sse" || true
+
   oqa_pl_tui_smoke || true
 
   # ---- steady window (the PR #4 post-activation pin): every location's
@@ -885,7 +983,8 @@ JSON
   "scenarios": {
     "a": { "sessionID": "$sid_a", "prompt": "Reply with exactly: OQA_A_FINAL", "requestsFile": "$WORK_DIR/req-a/requests.jsonl", "eventsFile": "$WORK_DIR/a.events.sse", "directory": "$PROJ_DIR" },
     "b": { "sessionID": "$sid_b", "prompt": "Read parity-file.txt and reply with its exact content", "requestsFile": "$WORK_DIR/req-b/requests.jsonl", "eventsFile": "$WORK_DIR/b.events.sse", "directory": "$PROJ_DIR" },
-    "c": { "sessionID": "$sid_c", "prompt": "Run cat", "requestsFile": "$WORK_DIR/req-c/requests.jsonl", "eventsFile": "$WORK_DIR/c.events.sse", "directory": "$PROJ_DIR", "file": "$PROJ_DIR/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n" }
+    "c": { "sessionID": "$sid_c", "prompt": "Run cat", "requestsFile": "$WORK_DIR/req-c/requests.jsonl", "eventsFile": "$WORK_DIR/c.events.sse", "directory": "$PROJ_DIR", "file": "$PROJ_DIR/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n" },
+    "f": { "sessionID": "$sid_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$WORK_DIR/req-f/requests.jsonl", "eventsFile": "$WORK_DIR/f.events.sse", "directory": "$PROJ_DIR" }
   },
   "locations": [
     { "name": "serve", "directory": "$serve_location" },
@@ -902,7 +1001,8 @@ JSON
   "commandApiCaptureFile": "$command_api_capture",
   "secretTokenFile": "$OQA_V2_SANDBOX/tmp/oqa-secret-token.txt",
   "hotAgentId": "$hot_agent",
-  "scriptedSteps": { "a": 1, "b": 2, "c": 2 }
+  "sessionsFile": "$EV_LIVE/sessions.json",
+  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3 }
 }
 JSON
 
@@ -931,7 +1031,7 @@ JSON
   # captures. Scenarios d/e land in the post phase; their context captures
   # are re-run there once their session ids exist.
   local ctx_key ctx_sid
-  for ctx_key in a b c; do
+  for ctx_key in a b c f; do
     eval "ctx_sid=\"\$sid_${ctx_key}\""
     [ -n "$ctx_sid" ] && oqa_v2_api GET "/api/session/$ctx_sid/context" \
       > "$EV_LIVE/context-$ctx_key.json" 2>/dev/null || true
@@ -1132,7 +1232,9 @@ oqa_pl_on_exit() {
   oqa_pl_stop_evt
   [ -n "$FAKE_PID" ] && kill "$FAKE_PID" 2>/dev/null || true
   oqa_v2_teardown
-  [ -n "$WORK_DIR" ] && rm -rf "$WORK_DIR"
+  # OQA_PL_KEEP=1 keeps the work dir for post-mortem diagnosis of a failed
+  # run (the sandbox itself still dies; the work dir holds the captures).
+  [ "${OQA_PL_KEEP:-0}" = "1" ] || { [ -n "$WORK_DIR" ] && rm -rf "$WORK_DIR"; }
 }
 # These traps defer the exit until the current foreground command finishes, then
 # exit with that status, so a fatal signal still runs the teardown chain

@@ -11,6 +11,7 @@ import { checkMcpTiers } from "./live-checks-mcp"
 import { checkMcpSecretNonDisclosure } from "./live-checks-mcp-secret"
 import { checkCommandsListed } from "./live-checks-commands"
 import { checkEventPipeline, checkTranslatorBudget } from "./live-checks-events"
+import { checkTaskToolDelegation } from "./live-checks-delegation"
 import { checkHostNotice, checkLocationEngines } from "./live-checks-host"
 import { checkIsolation } from "./live-checks-isolation"
 
@@ -31,6 +32,7 @@ const CHECKS: Readonly<Record<string, LiveCheck>> = {
   "L-09": checkToolHooks,
   "L-10": checkPluginGrepCall,
   "L-11": checkEventPipeline,
+  "L-13": checkTaskToolDelegation,
   "L-15": checkIsolation,
   "L-16": checkDisabledToolsEffect,
   "L-20": checkPluginActiveWithin60s,
@@ -49,7 +51,6 @@ const OTHER_SCRIPT_OWNERS: Readonly<Record<string, string>> = {
 const PENDING_REASONS: Readonly<Record<string, string>> = {
   "L-12":
     "idle continuation lands with plan task 31 (wave 4); its check also asserts the total fake model requests for the session stay within the scripted steps plus 2",
-  "L-13": "task tool subagent parity lands with plan task 32 (wave 4)",
   "L-14": "plugin reload cleanup lands with plan task 33 (wave 4)",
   "L-25": "explicit compaction parity lands with plan task 31 (wave 4)",
   "L-26": "background parent wake lands with plan task 32 (wave 4)",

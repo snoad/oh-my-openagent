@@ -11,6 +11,7 @@ import type {
   SessionPromptInput,
   SessionInfo,
   SessionRemoveInput,
+  SessionUpdateInput,
   SessionsResponse,
 } from "@opencode/client"
 
@@ -30,6 +31,7 @@ export type V2ShimSessionDomain = {
   readonly context: (input: SessionContextInput) => Promise<readonly SessionMessageInfo[]>
   readonly prompt: (input: SessionPromptInput) => Promise<SessionInboxUser>
   readonly interrupt: (input: SessionInterruptInput) => Promise<SessionInterruptResponse>
+  readonly update: (input: SessionUpdateInput) => Promise<void>
   readonly compact?: (input: SessionCompactInput) => Promise<unknown>
   readonly remove?: (input: SessionRemoveInput) => Promise<void>
 }

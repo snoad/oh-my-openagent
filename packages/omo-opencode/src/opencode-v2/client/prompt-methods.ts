@@ -92,7 +92,9 @@ async function waitUntilIdle(
 ): Promise<void> {
   for (;;) {
     const info = await ctx.session.get({ sessionID })
-    if (info.time.busy === undefined) return
+    // The host leaves time.busy set after an execution ends; outcome is the
+    // completion signal (live probe 20261129, mirrors sessionStatusOf).
+    if (info.outcome !== undefined || info.time.busy === undefined) return
     if (signal?.aborted) {
       await ctx.session.interrupt({ sessionID })
       return

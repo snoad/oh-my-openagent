@@ -10,23 +10,29 @@
 # {"status":"error","content":null,"error":{"type":"unknown","message":...}}
 # with the V1 guard message byte-for-byte, and the cleanup stats lines are
 # present in serve.out. Coverage:
-#   good live run    L-01/L-02/L-03/L-04/L-05/L-06/L-07/L-08/L-09/L-11/L-20/
-#                    L-21/L-22/L-23/L-24 PASS (the stub models the registered
-#                    state: the agents captures derive from the V1 baseline
-#                    fixtures, the main scenario A request carries the
-#                    sisyphus system first line and the registered tool set
-#                    minus the disabled_tools entry, GET /api/mcp lists the
-#                    four tier-1 servers and the connected secret probe, the
-#                    L-05 tools/list half drives the REAL lsp server, and
-#                    GET /api/command lists the expected fixture commands
-#                    with the stub appending the interception marker on a
-#                    command submission),
-#                    L-15/L-18 pending
-#   good post run    L-15 PASS (ambient sessions tolerated; absent system
-#                    opencode = version clause not applicable), L-11 PASS
-#                    (stats line, translated > 0), L-24 PASS (bound holds),
-#                    L-10 PASS (scripted grep call, string result), L-16 PASS
-#                    (disabled_tools entry across the host config change)
+ #   good live run    L-01/L-02/L-03/L-04/L-05/L-06/L-07/L-08/L-09/L-11/L-20/
+ #                    L-21/L-22/L-23/L-24 PASS (the stub models the registered
+ #                    state: the agents captures derive from the V1 baseline
+ #                    fixtures, the main scenario A request carries the
+ #                    sisyphus system first line and the registered tool set
+ #                    minus the disabled_tools entry, GET /api/mcp lists the
+ #                    four tier-1 servers and the connected secret probe, the
+ #                    L-05 tools/list half drives the REAL lsp server, and
+ #                    GET /api/command lists the expected fixture commands
+ #                    with the stub appending the interception marker on a
+ #                    command submission),
+ #                    L-15/L-18 pending
+ #   good post run    L-15 PASS (ambient sessions tolerated; absent system
+ #                    opencode = version clause not applicable), L-11 PASS
+ #                    (stats line, translated > 0), L-24 PASS (bound holds),
+ #                    L-10 PASS (scripted grep call, string result), L-16 PASS
+ #                    (disabled_tools entry across the host config change)
+ #   wave-4 run       L-13 PASS at --wave 4 (task 30 scenario f: the sync
+ #                    task tool result carries the V1 <task_metadata> block
+ #                    and the session list carries the child bound to the
+ #                    parent with the explore title); FAIL when the metadata
+ #                    block is stripped from the parent context or the child
+ #                    session is removed from the session list
 #   broken runs      one targeted mutation per FAIL case (see the case list
 #                    in main: L-05 server/tool missing, L-23 token leak plus
 #                    the two vacuous-pass guards) plus the L-15
@@ -109,6 +115,17 @@ run_runner() {
   local dir="$1" manifest="$2" out="$3" extra="${4:-}"
   mkdir -p "$out"
   ( cd "$REPO_ROOT" && bun "$RUNNER" --wave 3 --api "http://127.0.0.1:$STUB_PORT" \
+      --password stub-pass --plugin-log "$dir/serve.out" --host-log "$dir/host.log" \
+      --manifest "$manifest" --out "$out" $extra ) > "$out/runner.out" 2>&1
+  return $?
+}
+
+# The wave-4 variant (task 30): same runner invocation at a different wave so
+# the wave-4 live rows (L-13) execute against the stub.
+run_runner_wave() {
+  local wave="$1" dir="$2" manifest="$3" out="$4" extra="${5:-}"
+  mkdir -p "$out"
+  ( cd "$REPO_ROOT" && bun "$RUNNER" --wave "$wave" --api "http://127.0.0.1:$STUB_PORT" \
       --password stub-pass --plugin-log "$dir/serve.out" --host-log "$dir/host.log" \
       --manifest "$manifest" --out "$out" $extra ) > "$out/runner.out" 2>&1
   return $?
@@ -256,6 +273,19 @@ LOG
   jq -c '{data: [.[] | {name: ., description: "stub command"}]}' \
     "$REPO_ROOT/packages/omo-opencode/src/opencode-v2/parity/fixtures/expected/commands.json" \
     > "$dir/command.json"
+  # L-13 (task 30, scenario f): the parent context carries the sync task
+  # tool result with the V1 <task_metadata> block, and GET /api/session
+  # carries the child session bound to the parent with the explore title.
+  cat > "$dir/context-f.json" <<JSON
+{"data":[{"id":"m1","type":"user","text":"Delegate a parity probe to the explore subagent"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_task_f","name":"task","state":{"status":"completed","content":[{"type":"text","text":"Task completed in 4.2s.\n\n---\n\nOQA_F_CHILD_FINAL from the fake child\n\n<task_metadata>\nsession_id: ses_stub_f_child\ntask_id: sync_ses_stu\nsubagent: explore\n</task_metadata>"}]}}]}]}
+JSON
+  jq -nc '{data: [
+    {"id":"ses_stub_f","title":"v2 parity f","parentID":null},
+    {"id":"ses_stub_f_child","title":"parity delegation probe (@explore subagent)","parentID":"ses_stub_f"},
+    {"id":"ses_stub_locb","title":"v2 parity locb","parentID":null}
+  ]}' > "$dir/sessions.json"
+  mkdir -p "$dir/req-f"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Delegate a parity probe"}]}],"tools":[]}' > "$dir/req-f/requests.jsonl"
   local sisyphus_line identity_line tools_json
   sisyphus_line="$(oqa_st_sisyphus_first_line)"
   identity_line="$(oqa_st_sisyphus_identity_line)"
@@ -358,7 +388,8 @@ SSE
     "b": {"sessionID": "ses_stub_b", "prompt": "Read parity-file.txt", "requestsFile": "$dir/req-b/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
     "c": {"sessionID": "ses_stub_c", "prompt": "Run cat", "requestsFile": "$dir/req-b/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
     "d": {"sessionID": "ses_stub_d", "prompt": "Search the project for the word parity", "requestsFile": "$dir/req-d/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
-    "e": {"sessionID": "ses_stub_e", "prompt": "Reply with exactly: OQA_E_FINAL", "requestsFile": "$dir/req-e/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"}
+    "e": {"sessionID": "ses_stub_e", "prompt": "Reply with exactly: OQA_E_FINAL", "requestsFile": "$dir/req-e/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "f": {"sessionID": "ses_stub_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$dir/req-f/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"}
   },
   "locations": [
     {"name": "serve", "directory": "$dir/serve"},
@@ -376,7 +407,8 @@ SSE
   "commandApiCaptureFile": "$dir/command.json",
   "secretTokenFile": "$dir/sandbox-token.txt",
   "sandboxPath": "$dir/sandbox-gone",
-  "scriptedSteps": {"a": 1, "b": 2, "c": 2, "d": 2, "e": 1}
+  "sessionsFile": "$dir/sessions.json",
+  "scriptedSteps": {"a": 1, "b": 2, "c": 2, "d": 2, "e": 1, "f": 3}
 }
 JSON
   mkdir -p "$dir/sandbox-gone-kept"
@@ -454,6 +486,26 @@ main() {
   expect_row "$good/out-live/results.json" "L-24" "true" "good post"
   expect_row "$good/out-live/results.json" "L-10" "true" "good post"
   expect_row "$good/out-live/results.json" "L-16" "true" "good post"
+
+  # 2b. L-13 (wave-4 delegation row, task 30): PASS on the good fixtures at
+  #     --wave 4; FAIL when the metadata block or the child session is gone.
+  l13_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-13-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    cp "$dir/context-f.json" "$out/context-f.json"
+    start_stub "$dir" || { oqa_st_fail "L-13 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-13" "$want" "L-13 $label"
+  }
+  l13_case pass "true" "true"
+  l13_case metadata-block-missing 'jq ".data[1].content[0].state.content[0].text = \"Task completed in 4.2s. but the block is gone\"" "$dir/context-f.json" > "$dir/context-f.tmp" && mv "$dir/context-f.tmp" "$dir/context-f.json"' "false"
+  l13_case child-session-missing 'jq ".data |= [.[] | select(.parentID != \"ses_stub_f\")]" "$dir/sessions.json" > "$dir/sessions.tmp" && mv "$dir/sessions.tmp" "$dir/sessions.json"' "false"
 
   # 3. broken case per strictened check (targeted row must FAIL).
   #    post=1 runs live then post so the cleanup-stats gates are evaluated.

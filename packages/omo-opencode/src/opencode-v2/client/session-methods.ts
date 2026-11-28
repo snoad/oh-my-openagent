@@ -5,6 +5,7 @@ import { v1NotFound, v1Success } from "./v1-client-surface"
 import { ensureSessionSnapshot, type SessionSnapshotCache } from "./session-snapshot-cache"
 import type { V2ShimContext } from "./shim-context"
 import { readSessionTodos } from "../registration/todo-store"
+import { applyDelegationChildMetadata, delegationSessionCreateInput } from "../orchestration/delegation-linkage"
 
 // Non-prompt session methods of the V2 client shim (plan task 12): each routes
 // to the pinned 2.4.1 SessionDomain and answers in the V1 result envelope.
@@ -44,7 +45,12 @@ function toV1Session(info: SessionInfo): V1Session {
   }
 }
 
+// The 2.4.1 host leaves time.busy set after an execution ends (live probe
+// 20261129: a succeeded child still carries time.busy, mid-run it is null
+// outcome plus a busy stamp), so outcome is the completion signal and the
+// busy stamp only proves an in-flight execution.
 function sessionStatusOf(info: SessionInfo): SessionStatus {
+  if (info.outcome !== undefined) return { type: "idle" }
   return info.time.busy !== undefined ? { type: "busy" } : { type: "idle" }
 }
 
@@ -58,11 +64,16 @@ export function createSessionLifecycleMethods(
     async create(options) {
       const body = options?.body
       const directory = options?.query?.directory
-      const info = await ctx.session.create({
-        parentID: body?.parentID,
-        title: body?.title,
-        ...(directory === undefined ? {} : { location: { directory } }),
-      })
+      const info = await ctx.session.create(
+        delegationSessionCreateInput(body, {
+          parentID: body?.parentID,
+          title: body?.title,
+          ...(directory === undefined ? {} : { location: { directory } }),
+        }),
+      )
+      // omo.delegate bookkeeping rides the task-29 mutex; the link itself is
+      // the native parentID field (LIM-16 evidence).
+      await applyDelegationChildMetadata(ctx, info.id, body)
       return v1Success(toV1Session(info), SESSION_ROUTE)
     },
 
