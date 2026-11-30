@@ -8,6 +8,7 @@ import { unsafeCast, settleTurns } from "./rows-h-orch-background-checks"
 import { bootToolFamilyEngine, stopToolFamilyBoot, type ToolFamilyBoot } from "./rows-h-reg-tools"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 import { spawn } from "../../shared/bun-spawn-shim"
+import { isInteractiveBashEnabled } from "../../interactive-bash-availability"
 import { createSessionPollingController } from "../../features/tmux-subagent/polling"
 import type { TrackedSession } from "../../features/tmux-subagent/types"
 import type { TmuxConfig } from "../../plugin/types"
@@ -19,10 +20,8 @@ import type { FakeV2Context } from "./fake-v2-context"
 const REPO_ABS = join(import.meta.dir, "..", "..", "..", "..", "..")
 
 // The real-engine check bodies of the wave-4 H-ORCH interactive bash rows
-// (plan task 35): the availability gate follows the tmux binary, the tool
-// executes a real tmux session lifecycle, the tmux-subagent polling reads
-// session state through the shim, and with tmux unresolvable on PATH the
-// tool stays unregistered while the rest of the plugin keeps working.
+// (plan task 35). The availability gate follows the tmux binary, so the
+// lifecycle row asserts the side of the contract its environment carries.
 // rows-h-orch-interactive-bash.ts holds the row ledger.
 
 const IBASH_SESSION = "ses_ibash_probe"
@@ -65,7 +64,19 @@ async function runInteractiveBash(tmuxCommand: string, boot: ToolFamilyBoot): Pr
 }
 
 async function checkInteractiveBashToolLifecycle(): Promise<void> {
-  // given
+  if (!isInteractiveBashEnabled()) {
+    const boot = await bootToolFamilyEngine()
+    try {
+      const ids = new Set((await boot.ctx.tool.list()).map((tool) => tool.id))
+      expect(ids.has("interactive_bash"), "interactive_bash registered without tmux").toBe(false)
+      expect(ids.has("grep") && ids.has("task"), "the plugin lost grep or task without tmux").toBe(true)
+    } finally {
+      await stopToolFamilyBoot(boot)
+    }
+    return
+  }
+
+  // given: with tmux resolved the tool registers on the booted engine
   const boot = await bootToolFamilyEngine()
   try {
     expect(await engineHasInteractiveBash(boot), "interactive_bash missing with tmux on PATH").toBe(true)

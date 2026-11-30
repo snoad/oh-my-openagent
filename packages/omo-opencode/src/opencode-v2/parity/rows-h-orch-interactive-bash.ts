@@ -6,10 +6,12 @@ import {
 } from "./rows-h-orch-interactive-bash-checks"
 
 // Wave-4 H-ORCH interactive bash rows (plan task 35): the availability gate
-// follows the tmux binary on PATH, the tool drives a real tmux session
-// lifecycle over the shim-booted engine, the tmux-subagent poll reads the
-// session through the shim, and with tmux unresolvable the tool stays off
-// while the rest of the plugin keeps working.
+// follows the tmux binary on PATH, so IBASH-LIFECYCLE asserts the two-sided
+// contract of its own environment (with tmux: registered tool driving a real
+// session lifecycle; without tmux: unregistered tool on a working registry),
+// the tmux-subagent poll reads the session through the shim, and IBASH-ABSENT
+// re-proves the absent side in a child engine booted with tmux stripped from
+// PATH.
 
 function row(
   suffix: string,
@@ -30,7 +32,7 @@ function row(
 export const hOrchInteractiveBashRows: ParityRow[] = defineGroup("H-ORCH", [
   row(
     "IBASH-LIFECYCLE",
-    "with tmux on PATH the interactive_bash tool registers and drives a real tmux session lifecycle (new-session, list-sessions, kill-session)",
+    "the availability gate follows the tmux binary: with tmux resolved on PATH interactive_bash registers and drives a real tmux session lifecycle (new-session, list-sessions, kill-session); without tmux it stays unregistered while the grep and task registry tools keep working on the booted engine",
     checkInteractiveBashToolLifecycle,
   ),
   row(
@@ -40,7 +42,7 @@ export const hOrchInteractiveBashRows: ParityRow[] = defineGroup("H-ORCH", [
   ),
   row(
     "IBASH-ABSENT",
-    "with tmux unresolvable on PATH the interactive_bash tool registers nothing while the default registry tools and the task tool keep working",
+    "the availability gate follows the tmux binary in a child engine process too: with tmux stripped from the probe PATH interactive_bash registers nothing while the grep and task registry tools keep working",
     checkInteractiveBashAbsentWithNoTmuxBinary,
   ),
 ])
