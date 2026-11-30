@@ -184,8 +184,4 @@ async function stopMonitorBoot(boot: ToolFamilyBoot): Promise<void> {
   }
 }
 
-export {
-  checkMonitorToolsAnswerThroughShim,
-  checkMonitorInjectorDefersOnBusy,
-  checkMonitorGateOffRegistersNothing,
-}
+export { checkMonitorToolsAnswerThroughShim, checkMonitorInjectorDefersOnBusy, checkMonitorGateOffRegistersNothing }

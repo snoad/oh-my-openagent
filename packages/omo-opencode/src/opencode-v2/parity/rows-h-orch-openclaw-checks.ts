@@ -131,7 +131,4 @@ async function checkOpenclawOffDispatchesNothing(): Promise<void> {
   }
 }
 
-export {
-  checkOpenclawDispatchesTranslatedEvents,
-  checkOpenclawOffDispatchesNothing,
-}
+export { checkOpenclawDispatchesTranslatedEvents, checkOpenclawOffDispatchesNothing }

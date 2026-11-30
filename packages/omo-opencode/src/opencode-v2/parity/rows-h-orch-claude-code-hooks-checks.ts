@@ -159,7 +159,4 @@ async function checkClaudeCodeHooksAbsentWithoutConfig(): Promise<void> {
   )
 }
 
-export {
-  checkClaudeCodeMappedHooksRun,
-  checkClaudeCodeHooksAbsentWithoutConfig,
-}
+export { checkClaudeCodeMappedHooksRun, checkClaudeCodeHooksAbsentWithoutConfig }
