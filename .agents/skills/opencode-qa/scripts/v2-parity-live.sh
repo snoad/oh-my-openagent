@@ -1058,8 +1058,13 @@ JSON
     # run_once owns the pre-turn capture (it rewrites j.events.sse and stops
     # its own stream right after the turn), so the compaction window gets a
     # dedicated stream on its own file, started here BEFORE the compact POST
-    # and kept alive until the restore marker: the
-    # session.compaction.started/ended events land in the L-25 capture.
+    # and kept alive until the restore marker, so that a host which broadcasts
+    # session.compaction.started and session.compaction.ended lands them in
+    # the L-25 capture. OpenCode 2.4.1 publishes neither event for a manual
+    # compaction (Started only on the automatic overflow path, Ended has no
+    # server producer), so there the L-25 verdict rests on the summary
+    # request, the capture and restore hook markers, the completed compaction
+    # record and the post-compaction answer.
     rm -f "$WORK_DIR/jc.events.sse"
     ( curl -s -m 120 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/jc.events.sse" 2>/dev/null ) &
     j_evt_pid=$!

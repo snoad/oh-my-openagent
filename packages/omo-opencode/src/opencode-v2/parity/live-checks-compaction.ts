@@ -14,8 +14,12 @@ import {
 // plugin's capture and restore hook markers on the sandboxed console capture
 // and prompts again. The compaction summary request in the fake model log is
 // the LIM-12 evidence surface (whether the host honors an edited system on
-// compaction requests); the captured compaction lifecycle events stay in the
-// scenario events file as supporting evidence.
+// compaction requests). OpenCode 2.4.1 publishes neither compaction
+// lifecycle event for a manual compaction (Started only on the automatic
+// overflow path, Ended has no server producer), so the verdict rests on the
+// summary request, the capture and restore hook markers, the completed
+// compaction record and the post-compaction answer; a host that broadcasts
+// session.compaction.started/ended would land them in the scenario capture.
 
 function scenarioOf(ctx: LiveCheckContext, key: string): LiveScenarioRun | undefined {
   return (ctx.manifest.scenarios as Record<string, LiveScenarioRun | undefined>)[key]
@@ -60,7 +64,7 @@ export const checkExplicitCompactionLive: LiveCheck = async (ctx) => {
     `autocontinue hook markers on the sandboxed console capture: ${String(autocontinueMarkers)}x (want at least 1; one per served location runtime)`,
     `post-compaction answer marker in the session context: ${afterLanded ? "present" : "MISSING"}`,
     `completed compaction record in the session context: ${String(compactionCompleted)}`,
-    `compaction lifecycle events in the scenario capture: started=${String(startedEvent)} ended=${String(endedEvent)} (supporting)`,
+    `compaction lifecycle events in the scenario capture: started=${String(startedEvent)} ended=${String(endedEvent)} (not published by 2.4.1 for a manual compaction; reported for a host that broadcasts them)`,
     `requests capture: ${scenario.requestsFile}`,
     "",
   ].join("\n")
