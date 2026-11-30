@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { unsafeCast, settleTurns } from "./rows-h-orch-background-checks"
 import { bootToolFamilyEngine, stopToolFamilyBoot, type ToolFamilyBoot } from "./rows-h-reg-tools"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
+import { spawn } from "../../shared/bun-spawn-shim"
 import { createSessionPollingController } from "../../features/tmux-subagent/polling"
 import type { TrackedSession } from "../../features/tmux-subagent/types"
 import type { TmuxConfig } from "../../plugin/types"
@@ -55,7 +56,7 @@ async function engineHasInteractiveBash(boot: ToolFamilyBoot): Promise<boolean> 
 }
 
 async function killTmuxSession(name: string): Promise<void> {
-  const proc = Bun.spawn(["tmux", "kill-session", "-t", name], { stdout: "ignore", stderr: "ignore" })
+  const proc = spawn(["tmux", "kill-session", "-t", name], { stdout: "ignore", stderr: "ignore" })
   await proc.exited
 }
 
@@ -156,11 +157,11 @@ async function checkInteractiveBashAbsentWithNoTmuxBinary(): Promise<void> {
   )
   try {
     // when
-    const proc = Bun.spawn([process.execPath, "run", probePath], {
+    const proc = spawn([process.execPath, "run", probePath], {
       env: { ...process.env, PATH: "/nonexistent-omo-v2-ibash" },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 60_000,
+      signal: AbortSignal.timeout(60_000),
     })
     const stdout = await new Response(proc.stdout).text()
     await proc.exited

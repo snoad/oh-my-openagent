@@ -1,5 +1,7 @@
 import { expect } from "./bun-test-shim"
 
+import { createServer } from "node:http"
+
 import type { OhMyOpenCodeConfig } from "../../config"
 
 import type { FakeV2Context } from "./fake-v2-context"
@@ -40,24 +42,32 @@ async function startWakeRecorder(): Promise<{
   readonly stop: () => Promise<void>
 }> {
   const wakes: RecordedWake[] = []
-  const server = Bun.serve({
-    port: 0,
-    fetch: async (request) => {
-      if (request.method === "POST") {
+  const server = createServer((request, response) => {
+    if (request.method === "POST") {
+      let body = ""
+      request.on("data", (chunk: Buffer) => {
+        body += String(chunk)
+      })
+      request.on("end", () => {
         try {
-          wakes.push(unsafeCast<RecordedWake>(await request.json()))
+          wakes.push(unsafeCast<RecordedWake>(JSON.parse(body)))
         } catch {
           wakes.push({})
         }
-      }
-      return new Response("ok")
-    },
+      })
+    }
+    response.end("ok")
   })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const address = server.address()
+  const port = typeof address === "object" && address !== null ? address.port : 0
   return {
-    url: `http://127.0.0.1:${String(server.port)}/wake`,
+    url: `http://127.0.0.1:${String(port)}/wake`,
     wakes,
     stop: async () => {
-      await server.stop(true)
+      // the engine's fetch keeps the socket alive, so drop it before close
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
     },
   }
 }
