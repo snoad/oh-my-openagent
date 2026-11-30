@@ -493,6 +493,7 @@ JSON
   "hotAgentId": "oqa-hot-agent",
   "sandboxOmoConfig": "$dir/omo.jsonc",
   "sandboxPath": "$dir/sandbox-gone",
+  "processBaseline": { "beforeFile": "$dir/process-baseline-before.txt", "afterFile": "$dir/process-baseline-after.txt" },
   "isolation": {
     "systemVersionBefore": "1.19.4",
     "systemVersionAfter": "1.19.4",
@@ -654,7 +655,7 @@ main() {
     out="$dir/out"
     mkdir -p "$out"
     start_stub "$dir" || { oqa_st_fail "L-14 $label: stub did not start"; return 1; }
-    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    run_runner_wave 4 "$dir" "$dir/post-manifest.json" "$out" "--post" || true
     expect_row "$out/results.json" "L-14" "$want" "L-14 $label"
   }
   l14_case pass "true" "true"

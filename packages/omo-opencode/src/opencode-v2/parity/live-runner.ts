@@ -33,8 +33,10 @@ export type RowResult = { row: string; wave: number; pass: RowPass; owner?: stri
 // Rows re-evaluated in the post phase against the post-shutdown log copies.
 // L-10 and L-16 read the scenario d/e captures that exist only after the
 // plugin reload (the host config change), so they are post-phase-only.
-const POST_PHASE_ROWS = new Set(["L-15", "L-11", "L-24", "L-10", "L-16"])
-const POST_ONLY_ROWS = new Set(["L-10", "L-16"])
+// L-14 (task 35) reads the after-reload MCP child capture with the same
+// shape: the reload happens after the live-phase runner.
+const POST_PHASE_ROWS = new Set(["L-15", "L-11", "L-24", "L-10", "L-16", "L-14"])
+const POST_ONLY_ROWS = new Set(["L-10", "L-16", "L-14"])
 
 function verdictLabel(pass: RowPass): string {
   return pass === true ? "PASS" : pass === false ? "FAIL" : String(pass).toUpperCase()

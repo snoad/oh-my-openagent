@@ -1317,6 +1317,7 @@ JSON
   "agentsAfterFile": "$agents_after",
   "hotAgentId": "$hot_agent",
   "sandboxPath": "$sandbox_path",
+  "processBaseline": { "beforeFile": "$EV_LIVE/process-baseline-before.txt", "afterFile": "$EV_LIVE/process-baseline-after.txt" },
   "isolation": {
     "systemOpencode": "$sys_opencode",
     "systemVersionBefore": $sys_ver_before_json,
