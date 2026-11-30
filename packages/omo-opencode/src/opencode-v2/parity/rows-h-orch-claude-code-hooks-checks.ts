@@ -2,9 +2,9 @@ import { expect } from "./bun-test-shim"
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, sep } from "node:path"
 
-import { unsafeCast, waitForObservation, settleTurns } from "./rows-h-orch-background-checks"
+import { waitForObservation, settleTurns } from "./rows-h-orch-background-checks"
 import { bootToolFamilyEngine, stopToolFamilyBoot, type ToolFamilyBoot } from "./rows-h-reg-tools"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 import { clearClaudeHooksConfigCache, resetPluginHooksState } from "../../hooks/claude-code-hooks/config"
@@ -25,6 +25,15 @@ function markerPath(dir: string, name: MarkerName): string {
   return join(dir, `marker-cc-${name}`)
 }
 
+// The command hook runner shells every command (zsh/bash -lc on POSIX,
+// cmd.exe on Windows, see execute-hook-command.ts), so the marker write uses
+// only what every one of those shells carries: the echo builtin with a
+// quoted, forward-slash absolute path. printf does not exist in cmd.exe and
+// backslash paths would need cmd-only escaping.
+function markerCommandPath(dir: string, name: MarkerName): string {
+  return markerPath(dir, name).split(sep).join("/")
+}
+
 async function waitForMarker(dir: string, name: MarkerName): Promise<string> {
   return waitForObservation(() => {
     const path = markerPath(dir, name)
@@ -39,7 +48,7 @@ function writeClaudeSettings(dir: string, hooks: Record<string, unknown>): void 
 }
 
 function hookEntry(dir: string, name: MarkerName): Record<string, unknown> {
-  return { matcher: "*", hooks: [{ type: "command", command: `printf ${name} >> ${markerPath(dir, name)}` }] }
+  return { matcher: "*", hooks: [{ type: "command", command: `echo ${name} >> "${markerCommandPath(dir, name)}"` }] }
 }
 
 function ccBeforeEvent(): Record<string, unknown> {
