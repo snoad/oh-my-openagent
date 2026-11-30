@@ -8,10 +8,10 @@ import { createPluginModule } from "../../testing/create-plugin-module"
 
 // Shared infrastructure of the first-session model gate suite: the
 // hand-advanced clock, the registry readers and landers, the real-engine
-// pipeline probe and the fake runtime boot. The readiness rule under test
-// reads the configured default, its enabled + own-package state and the
-// provider record's package through the model editor, so every helper here
-// observes the registry exactly that way.
+// pipeline probe and the fake runtime boot. The pipeline probe records the
+// configured default, the model the host would serve (ctx.model.default(),
+// the materialized answer with its resolved package) and the tool registry
+// the request pipeline saw when it ran.
 
 export type ModelRef = { readonly providerID: string; readonly modelID: string }
 

@@ -1,49 +1,55 @@
-import type { V2ShimModelDefaultRef, V2ShimModelEditor, V2ShimModelTransformRegistration } from "../client/shim-context"
+import type {
+  V2ShimModelDefaultRef,
+  V2ShimModelEditor,
+  V2ShimModelInfo,
+  V2ShimModelTransformRegistration,
+} from "../client/shim-context"
 import type { V2RuntimeClock } from "./first-session-gate"
 
 // The model half of the first-session settlement: inside the gate's churn
-// window the admission holds until the host runner's own model rule can
-// serve the configured default model. The host runner picks the session
-// model, else the agent model, else resolver.fallback()
-// (core/src/session/runner/model.ts:96-106 at v2.4.1). That fallback returns
-// models.default() only when hasPackage holds (Boolean(model.package),
-// core/src/model-resolver.ts:473,552-556), and models.default()
-// (core/src/model.ts:310-315) answers the configured default whenever the
-// registry holds it enabled; it never looks at package, and package is an
-// OPTIONAL field of Model.Info (packages/schema/src/model.ts:140). The
-// served package is resolved at materialization time as
-// package: model.package ?? provider?.package
-// (core/src/model.ts:212) from the provider record the models.dev plugin's
-// provider transform adds (core/src/plugin/models-dev.ts:69-76); the
-// editor's model entry keeps its own package field only, so a config-defined
-// model without an explicit package reads package=none in the editor view
-// forever while the materialized service answer still carries the provider
-// package. So on a cold host the configured default can be present and
-// enabled with no package yet, the runner then falls to the first packaged
-// text model, and the readiness answer mirrors the fallback rule at the
-// editor level: the configured pair enabled AND packaged, where packaged is
-// the model's own package or, absent it, the provider record's package -
-// read through one disposed ctx.model.transform of editor.default.get() +
-// editor.get(providerID, modelID) + editor.provider.get(providerID).
-// Nothing configured returns at once; otherwise the gate polls, paced by
-// the runtime clock at 250ms and bounded at 10s. At the bound one loud line
-// names the configured pair, what was observed and the bound, then the
-// admission proceeds exactly as the host would. This check never rejects an
-// admission. A runtime stop during the wait is not signalled here; the wait
-// ends at the bound at the latest.
+// window the admission holds until the host serves the configured default
+// model. The host runner picks the session model, else the agent model, else
+// resolver.fallback() (core/src/session/runner/model.ts:96-106 at v2.4.1),
+// and that fallback returns models.default() only when hasPackage holds
+// (core/src/model-resolver.ts:473,552-556). The runner reads the
+// MATERIALIZED Model service, not the plugin's editor view:
+// models.default() (core/src/model.ts:310-315) rebuilds from the registry
+// through read(), where the package is resolved as package: model.package ??
+// provider?.package (core/src/model.ts:212). The host's own answer for which
+// model it will serve, ctx.model.default() on the promise SDK ModelDomain
+// (GET /api/model/default), reads that same materialized value, and its
+// model carries the resolved package. The editor view can LEAD the
+// materialized value after a registry change (the push run of head
+// 4e2f53ca5a: at the prompt the editor already held the packaged provider
+// record, an editor-level readiness answer judged the default ready, and the
+// runner still fell back to opencode/big-pickle), so the readiness poll asks
+// the host: ready only when ctx.model.default() answers the configured pair
+// with a non-empty package. The configured pair itself comes from one
+// disposed ctx.model.transform read of editor.default.get(); the host keeps
+// every transform captured until disposed, so the gate releases the
+// registration as soon as the read completed. A ctx whose model domain lacks
+// default never becomes ready and expires at the bound. Nothing configured
+// returns at once; otherwise the gate polls, paced by the runtime clock at
+// 250ms and bounded at 10s. At the bound one loud line names the configured
+// pair, the last served pair (none when nothing was served), its package
+// (none when missing) and the bound, then the admission proceeds exactly as
+// the host would. This check never rejects an admission. A runtime stop
+// during the wait is not signalled here; the wait ends at the bound at the
+// latest.
 
 export type FirstSessionModelGate = {
-  /** Resolves when the configured default is enabled and packaged, or at the bound. */
+  /** Resolves when the host serves the configured default with a package, or at the bound. */
   readonly awaitReady: () => Promise<void>
 }
 
 export type FirstSessionModelGateOptions = {
   readonly clock: V2RuntimeClock
   // The same ctx object the tool-marker check reads (V2RuntimePluginContext),
-  // narrowed to the model editor transform.
+  // narrowed to the model editor transform and the host's served-default call.
   readonly ctx: {
     readonly model: {
       readonly transform: (callback: (editor: V2ShimModelEditor) => void) => Promise<V2ShimModelTransformRegistration>
+      readonly default?: () => Promise<{ readonly data: V2ShimModelInfo | null }>
     }
   }
   readonly boundMs?: number
@@ -54,10 +60,15 @@ export type FirstSessionModelGateOptions = {
 const DEFAULT_BOUND_MS = 10_000
 const DEFAULT_POLL_INTERVAL_MS = 250
 
+type ServedDefault = {
+  readonly providerID: string
+  readonly modelID: string
+  readonly package: string | undefined
+}
+
 type ReadinessObservation = {
   readonly requested: V2ShimModelDefaultRef | undefined
-  readonly enabled: boolean
-  readonly packageValue: string | undefined
+  readonly served: ServedDefault | undefined
   readonly ready: boolean
 }
 
@@ -66,28 +77,17 @@ function isPackaged(info: { readonly package?: string } | undefined): boolean {
   return typeof info?.package === "string" && info.package.length > 0
 }
 
-// One readiness poll: the configured default, its registry info and the
-// provider record through one disposed editor read. Ready when nothing is
-// configured, or when the configured pair is enabled AND packaged: the two
-// conditions under which ModelResolver.fallback returns models.default().
-// Packaged mirrors the materialized package
-// (package: model.package ?? provider?.package, core/src/model.ts:212).
+// One readiness poll: the configured default through one disposed editor
+// read, then the host's materialized served default. Ready when nothing is
+// configured, or when the host answers the configured pair with a non-empty
+// package: the first fallback branch of ModelResolver.fallback evaluated on
+// the materialized state the runner reads.
 async function readConfiguredDefaultReadiness(ctx: FirstSessionModelGateOptions["ctx"]): Promise<ReadinessObservation> {
   let requested: V2ShimModelDefaultRef | undefined
-  let enabled = false
-  let packageValue: string | undefined
   let registration: V2ShimModelTransformRegistration | undefined
   try {
     registration = await ctx.model.transform((editor) => {
       requested = editor.default.get()
-      const info = requested === undefined ? undefined : editor.get(requested.providerID, requested.modelID)
-      enabled = info?.enabled === true
-      if (isPackaged(info)) {
-        packageValue = info?.package
-        return
-      }
-      const record = requested === undefined ? undefined : editor.provider.get(requested.providerID)
-      if (isPackaged(record?.provider)) packageValue = record?.provider?.package
     })
   } finally {
     // One-shot probe read: the host keeps every transform captured and re-runs
@@ -95,8 +95,22 @@ async function readConfiguredDefaultReadiness(ctx: FirstSessionModelGateOptions[
     // registration as soon as this read completed, also when the read failed.
     await registration?.dispose()
   }
-  const ready = requested === undefined || (enabled && packageValue !== undefined)
-  return { requested, enabled, packageValue, ready }
+  if (requested === undefined) return { requested, served: undefined, ready: true }
+  const data = (await ctx.model.default?.())?.data
+  const served: ServedDefault | undefined =
+    data === null || data === undefined
+      ? undefined
+      : {
+          providerID: data.providerID,
+          modelID: data.modelID,
+          package: typeof data.package === "string" ? data.package : undefined,
+        }
+  const ready =
+    served !== undefined &&
+    served.providerID === requested.providerID &&
+    served.modelID === requested.modelID &&
+    isPackaged(served)
+  return { requested, served, ready }
 }
 
 export function createFirstSessionModelGate(options: FirstSessionModelGateOptions): FirstSessionModelGate {
@@ -114,13 +128,18 @@ export function createFirstSessionModelGate(options: FirstSessionModelGateOption
     async awaitReady() {
       const deadline = clock.now() + boundMs
       for (;;) {
-        const { requested, enabled, packageValue, ready } = await readConfiguredDefaultReadiness(options.ctx)
+        const { requested, served, ready } = await readConfiguredDefaultReadiness(options.ctx)
         if (requested === undefined || ready) return
         if (clock.now() >= deadline) {
+          const servedPair = served === undefined ? "none" : `${served.providerID}/${served.modelID}`
+          const servedPackage =
+            served === undefined || served.package === undefined || served.package.length === 0
+              ? "none"
+              : served.package
           notify(
             `[opencode-v2] first-session model gate: the configured default model ` +
-              `${requested.providerID}/${requested.modelID} is not enabled and packaged for the host runner ` +
-              `(enabled=${enabled ? "true" : "false"} package=${packageValue ?? "none"}) ` +
+              `${requested.providerID}/${requested.modelID} is not served by the host as the configured packaged default ` +
+              `(last served ${servedPair} package=${servedPackage}) ` +
               `within the ${String(boundMs)}ms bound; proceeding with the host default model selection`,
           )
           return

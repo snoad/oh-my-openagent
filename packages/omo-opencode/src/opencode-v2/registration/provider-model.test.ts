@@ -232,7 +232,13 @@ describe("registerProviderModelTransforms", () => {
     const ctx = createFakeV2Context()
     const snapshot = createHostStateSnapshot(ctx)
     const plan = planWithProvider(
-      { opengateway: { name: "OpenGateway", models: { "claude-fable-5": { name: "Claude Fable 5" } } } },
+      {
+        opengateway: {
+          name: "OpenGateway",
+          npm: "@ai-sdk/openai-compatible",
+          models: { "claude-fable-5": { name: "Claude Fable 5" } },
+        },
+      },
       "opengateway/claude-fable-5",
     )
     const steps = await registerProviderModelTransforms(asRegistrationContext(ctx), () => plan, snapshot)

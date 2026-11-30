@@ -16,9 +16,9 @@ import {
 } from "./first-session-model-gate-probes"
 import { resetV2ProcessStateForTesting } from "./v2-runtime-deps"
 
-// The editor view the readiness answer reads: the configured default, its
-// enabled + own-package state and the provider record's package, the same
-// editor facts the gate's poll observes.
+// The editor view the pre-checks read: the configured default, its enabled +
+// own-package state and the provider record's package. The gate no longer
+// decides on this view; the helpers here use it only to pin the given state.
 async function readConfiguredDefault(ctx: ReturnType<typeof fakeContext>): Promise<{
   configured: { providerID: string; modelID: string } | undefined
   enabled: boolean | undefined
@@ -50,21 +50,21 @@ async function readConfiguredDefault(ctx: ReturnType<typeof fakeContext>): Promi
 
 // The CI first-session race, third variant (parity run 46504676623 on head
 // 9d0a4c2d82: scenario A again opencode/big-pickle, the session record
-// carries model null): the host runner picks the session model, else the
-// agent model, else resolver.fallback(), and that fallback returns
-// models.default() only when hasPackage holds, so the configured default
-// openai/gpt-fake - present and ENABLED in the registry on a cold host,
-// because models.default() never looks at package - still loses to
-// opencode/big-pickle while no package resolves for it. The served package
-// is the materialized package: package: model.package ??
-// provider?.package (core/src/model.ts:212), and the provider record only
-// exists after the models.dev transform. These tests drive the real engine
-// over the hermetic fake ctx and pin the readiness rule of
-// ModelResolver.fallback at the editor level: nothing configured returns at
-// once, otherwise the admission waits until the configured pair is enabled
-// AND packaged (the model's own package, else the provider record's), and
-// the bounded expiry names configured, observed and bound without ever
-// rejecting.
+// carries model null) and its push-run recurrence (head 4e2f53ca5a, run
+// 46531237179): the host runner picks the session model, else the agent
+// model, else resolver.fallback(), and that fallback returns
+// models.default() only when hasPackage holds. models.default() reads the
+// MATERIALIZED Model service the runner reads, not the editor view, and the
+// materialized value lags the live records right after a registry change:
+// at the push run's prompt the editor already held the packaged provider
+// record while the runner still fell back to opencode/big-pickle. The gate
+// therefore asks the host itself: ctx.model.default() answers that same
+// materialized value, and its model carries the resolved package. These
+// tests drive the real engine over the hermetic fake ctx and pin the
+// readiness rule: nothing configured returns at once, otherwise the
+// admission waits until the host serves the configured pair with a package,
+// and the bounded expiry names the configured pair, the last served pair and
+// its package, and the bound, without ever rejecting.
 
 beforeEach(() => {
   resetV2ProcessStateForTesting()
@@ -86,11 +86,12 @@ describe("first-session model gate", () => {
     }
   })
 
-  test("#given the configured default present and enabled without a package #when the catalog lands two poll ticks later #then the admission waits for the packaged default", async () => {
+  test("#given the configured default present and enabled without a package while the host serves a packaged fallback #when the record package lands #then the admission waits for the served packaged default", async () => {
     // The CI case: the config-defined model is in the registry and enabled,
     // but no package resolves for it until the models.dev provider record
-    // exists; ModelResolver.fallback would still fall to the first packaged
-    // text model.
+    // exists, so the host serves the first packaged text model instead;
+    // ModelResolver.fallback returns models.default() only when hasPackage
+    // holds on the materialized copy it answers.
     const ctx = fakeContext()
     const manual = createManualClock()
     const observed = freshObservation()
@@ -98,6 +99,8 @@ describe("first-session model gate", () => {
     try {
       await configureDefaultModel(ctx, "openai", "gpt-fake")
       await materializeModel(ctx, "openai", "gpt-fake")
+      await materializeModel(ctx, "opencode", "big-pickle")
+      await landProviderPackage(ctx, "opencode", "aisdk:opencode")
       const before = await readConfiguredDefault(ctx)
       expect(before.enabled, "the fake registry holds the default enabled").toBe(true)
       expect(before.modelPackage, "the fake registry holds no model package").toBeUndefined()
@@ -106,11 +109,13 @@ describe("first-session model gate", () => {
       const admitted = admit(ctx, "g")
       await pollTick(manual)
       await pollTick(manual)
-      expect(observed.ran, "the admission still waits while no package resolves").toBe(false)
+      const servedDuringWait = (await ctx.model.default()).data
+      expect(servedDuringWait?.modelID, "the host serves the packaged fallback during the wait").toBe("big-pickle")
+      expect(observed.ran, "the admission still waits while the served default is not the configured pair").toBe(false)
       await landProviderPackage(ctx, "openai", "aisdk:openai")
       await pollTick(manual)
       await admitted
-      expect(observed.ran, "the admission proceeded once the package landed").toBe(true)
+      expect(observed.ran, "the admission proceeded once the host served the packaged default").toBe(true)
       expect(observed.servedAtRun?.modelID, "the host served the configured default at pipeline run").toBe("gpt-fake")
       expect(observed.servedAtRun?.package, "the served model carried the landed package").toBe("aisdk:openai")
     } finally {
@@ -151,7 +156,7 @@ describe("first-session model gate", () => {
     }
   })
 
-  test("#given the configured default enabled but never packaged #when the bound elapses #then the admission proceeds at the bound with the loud line and nothing rejects", async () => {
+  test("#given the configured default enabled but never packaged #when the bound elapses #then the admission proceeds at the bound with the loud line naming the served answer", async () => {
     const ctx = fakeContext()
     const manual = createManualClock()
     const observed = freshObservation()
@@ -170,8 +175,10 @@ describe("first-session model gate", () => {
       expect(observed.ran, "the admission proceeded at the bound").toBe(true)
       const expiry = warned.lines.find((line) => line.includes("openai/gpt-fake"))
       expect(expiry, "one loud line names the configured model and the bound").toBeDefined()
-      expect(expiry, "the loud line names the observed enabled state").toContain("enabled=true")
-      expect(expiry, "the loud line names the missing package").toContain("package=none")
+      expect(
+        expiry,
+        "the loud line names the last served pair and its package, none when nothing was served",
+      ).toContain("last served none package=none")
       expect(expiry, "the loud line names the 10000ms bound").toContain("10000ms")
     } finally {
       warned.restore()

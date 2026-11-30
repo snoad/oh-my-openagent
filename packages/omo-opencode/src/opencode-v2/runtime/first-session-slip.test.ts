@@ -160,10 +160,11 @@ describe("first-session slip", () => {
     // returns models.default() only when hasPackage holds, so the configured
     // default openai/gpt-fake - present and enabled, but with no package
     // resolved yet (the materialized package comes from the provider
-    // record's package) - loses to the first packaged text model. The
-    // chat.message probe records the editor view (enabled) and the host's
-    // own served answer (with its materialized package) at pipeline run,
-    // with the fallback model materialized first.
+    // record's package) - loses to the first packaged text model. The fake's
+    // materialization is immediate, so until a package lands the fake serves
+    // nothing. The chat.message probe records the editor view (enabled) and
+    // the host's own served answer (with its materialized package) at
+    // pipeline run, with the fallback model materialized first.
     const ctx = fakeLocationContext()
     let enabledAtRun: boolean | undefined
     let servedAtRun: { modelID: string; package: string | undefined } | undefined
@@ -208,11 +209,7 @@ describe("first-session slip", () => {
       })
       await openaiRegistration.dispose()
       const servedBefore = (await ctx.model.default()).data
-      expect(servedBefore?.modelID, "the host served the configured default before the admission").toBe("gpt-fake")
-      expect(
-        typeof servedBefore?.package === "string" && servedBefore.package.length > 0,
-        "no package resolves for the configured default before the admission",
-      ).toBe(false)
+      expect(servedBefore, "the host serves no packaged model before any package lands").toBeNull()
       let presentBefore: boolean | undefined
       const presenceRegistration = await ctx.model.transform((editor) => {
         presentBefore = editor.get("openai", "gpt-fake") !== undefined

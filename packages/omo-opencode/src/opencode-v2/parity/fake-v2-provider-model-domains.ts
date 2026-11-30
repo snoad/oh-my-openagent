@@ -82,12 +82,22 @@ function supportsText(model: Pick<FakeModelInfo, "capabilities">): boolean {
   )
 }
 
-// The fake's stand-in for the host's materialized available list: the enabled
-// text-capable models the fake registry knows, provider records in insertion
-// order first, then the flat override list.
+// hasPackage (core/src/model-resolver.ts:473): Boolean(model.package).
+function isPackagedValue(packageValue: string | undefined): boolean {
+  return typeof packageValue === "string" && packageValue.length > 0
+}
+
+// The fake's stand-in for the host's materialized available list: the
+// enabled packaged text-capable models (hasPackage + supportsText,
+// core/src/model-resolver.ts:552-556), records first, then overrides.
 function firstAvailableTextModel(stores: ProviderStores): FakeModelInfo | undefined {
   const fromRecords = [...stores.records.values()].flatMap((record) => [...record.models.values()])
-  return [...fromRecords, ...stores.models].find((model) => model.enabled === true && supportsText(model))
+  return [...fromRecords, ...stores.models].find(
+    (model) =>
+      model.enabled === true &&
+      supportsText(model) &&
+      isPackagedValue(model.package ?? stores.records.get(model.providerID)?.provider.package),
+  )
 }
 
 function createProviderEditor(stores: ProviderStores): FakeProviderEditor {
@@ -152,16 +162,20 @@ export function createProviderModelDomains(input: {
       return { location: { directory: input.directory }, data: [...live.models] }
     },
     async default() {
-      // The host's own Model.default rule (core/src/model.ts:310-315 at
-      // v2.4.1) over the materialized models: the configured default is
-      // served when the registry holds it enabled, otherwise the first
-      // available text model, and the served copy resolves the package the
-      // way the host materialization does
-      // (package: model.package ?? provider?.package, core/src/model.ts:212).
+      // The materialized serve rule the runner's first fallback branch
+      // evaluates: the configured default only when enabled AND packaged
+      // (its own package or the provider record's, core/src/model.ts:212),
+      // otherwise the first packaged text model. The fake's immediate
+      // materialization cannot model the editor-leads race.
       const editor = createModelEditor(live)
       const selection = live.defaultModel
       const configured = selection ? editor.get(selection.providerID, selection.modelID) : undefined
-      const served = configured?.enabled === true ? configured : firstAvailableTextModel(live)
+      const served =
+        configured !== undefined &&
+        configured.enabled === true &&
+        isPackagedValue(configured.package ?? live.records.get(configured.providerID)?.provider.package)
+          ? configured
+          : firstAvailableTextModel(live)
       if (served === undefined) return { location: { directory: input.directory }, data: null }
       const materialized: FakeModelInfo = {
         ...served,

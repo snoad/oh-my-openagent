@@ -71,27 +71,20 @@ export type V2ShimModelInfo = {
   readonly modelID: string
   readonly providerID: string
   readonly name: string
+  // The package the host materialization resolves onto the served model
+  // (package: model.package ?? provider?.package, core/src/model.ts:212);
+  // absent on editor-side model entries that carry no own package.
+  readonly package?: string
 }
 
 // The model editor read view the first-session model gate consumes (the
-// pinned 2.4.1 ModelEditor narrowed to the readiness predicate: the
-// configured default, one lookup of enabled + package, and the provider
-// record whose package the host materialization resolves onto the served
-// model, the ModelResolver.fallback conditions for returning
-// models.default()). The editor reaches the gate through ctx.model.transform,
-// whose callback both the host ModelDomain and the fake run against the
-// live registry.
+// pinned 2.4.1 ModelEditor narrowed to the configured-default lookup): the
+// gate reads editor.default.get() through ctx.model.transform and asks the
+// host's materialized served default through ctx.model.default().
 export type V2ShimModelDefaultRef = { readonly providerID: string; readonly modelID: string }
 
 export type V2ShimModelEditor = {
-  readonly get: (
-    providerID: string,
-    modelID: string,
-  ) => { readonly enabled?: boolean; readonly package?: string } | undefined
   readonly default: { readonly get: () => V2ShimModelDefaultRef | undefined }
-  readonly provider: {
-    readonly get: (providerID: string) => { readonly provider?: { readonly package?: string } } | undefined
-  }
 }
 
 // The pinned 2.4.1 promise registration (plugin/src/promise/registration.ts):
