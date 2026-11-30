@@ -69,8 +69,17 @@ describe("v2 client shim session methods", () => {
   })
 
   it("#given a session with a finished assistant turn #when session.prompt is called and aborted #then the admission is routed, interrupt is called and the V1 assistant pair is returned", async () => {
-    // given
-    const { ctx, shim } = setup()
+    // given: the abort must observe the admission, not race it; if the
+    // interrupt landed first, the admission would start an execution nobody
+    // finishes and the synchronous wait would poll its overall bound.
+    let resolveAdmission: (() => void) | undefined
+    const admissionLanded = new Promise<void>((resolve) => {
+      resolveAdmission = resolve
+    })
+    const ctx = createFakeV2Context({
+      onPromptAdmission: () => resolveAdmission?.(),
+    })
+    const shim = createV2ClientShim(ctx, { promptWaitPollMs: 1 })
     const sessionID = await createSession(shim)
     seedAssistant(ctx, sessionID)
 
@@ -79,6 +88,7 @@ describe("v2 client shim session methods", () => {
       path: { id: sessionID },
       body: { parts: [{ type: "text", text: "sync prompt" }] },
     })
+    await admissionLanded
     await shim.session.abort({ path: { id: sessionID } })
     const result = await pending
 
