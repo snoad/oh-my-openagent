@@ -104,7 +104,13 @@ export function createHookRegistry(): FakeHookRegistry {
     return fresh
   }
 
-  return { registerHook, fire, registerTransform, replayTransforms, sizes: () => ({ hooks: hooks.length, transforms: transforms.length }) }
+  return {
+    registerHook,
+    fire,
+    registerTransform,
+    replayTransforms,
+    sizes: () => ({ hooks: hooks.length, transforms: transforms.length }),
+  }
 }
 
 type Subscriber = {
