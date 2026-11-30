@@ -35,23 +35,6 @@ timestamp: $TIMESTAMP
 
 const ULW_CONTEXT_MARKER = "<!-- omo-ulw-execute-context -->"
 
-type HookHostContext = {
-  readonly session: {
-    readonly hook: (name: string, cb: (event: { prompt: { text: string } }) => void) => Promise<unknown>
-  }
-}
-
-// Observes the prompt hook AFTER the runtime adapter registered, so it reads
-// the event object with the adapter's text mutations applied.
-async function observePromptTexts(ctx: ContinuationBoot["ctx"]): Promise<string[]> {
-  const texts: string[] = []
-  const hookCtx = unsafeCast<HookHostContext>(ctx)
-  await hookCtx.session.hook("prompt", (event) => {
-    texts.push(event.prompt.text)
-  })
-  return texts
-}
-
 function engineToolOf(runtime: ContinuationBoot["runtime"], name: string): ToolDefinition {
   const definition = runtime.engine.tool?.[name]
   if (definition === undefined) throw new Error(`the engine carried no ${name} tool after boot`)
@@ -83,9 +66,17 @@ export async function checkGoalSubsystem(): Promise<void> {
   try {
     // the /goal command through the prompt interception
     await ctx.session.create({ id: "ses_goal_cmd", title: "goal command row" })
-    await ctx.session.prompt({ sessionID: "ses_goal_cmd", text: `/goal ${GOAL_OBJECTIVE}` })
+    await ctx.__fire("session", "prompt", {
+      sessionID: "ses_goal_cmd",
+      messageID: "msg_goal_cmd",
+      prompt: { text: `/goal ${GOAL_OBJECTIVE}` },
+      delivery: "steer",
+    })
     await settleTurns()
-    const goalView = await engineToolOf(runtime, "get_goal").execute({ session_id: "ses_goal_cmd" }, toolContext(ctx, "ses_goal_cmd"))
+    const goalView = await engineToolOf(runtime, "get_goal").execute(
+      { session_id: "ses_goal_cmd" },
+      toolContext(ctx, "ses_goal_cmd"),
+    )
     expect(goalView, "the /goal command stored the objective").toContain(GOAL_OBJECTIVE)
 
     // the goal tools round-trip
@@ -95,8 +86,14 @@ export async function checkGoalSubsystem(): Promise<void> {
       toolContext(ctx, "ses_goal_tools"),
     )
     expect(created, "create_goal records the objective").toContain(GOAL_OBJECTIVE)
-    await engineToolOf(runtime, "update_goal").execute({ status: "paused", session_id: "ses_goal_tools" }, toolContext(ctx, "ses_goal_tools"))
-    const paused = await engineToolOf(runtime, "get_goal").execute({ session_id: "ses_goal_tools" }, toolContext(ctx, "ses_goal_tools"))
+    await engineToolOf(runtime, "update_goal").execute(
+      { status: "paused", session_id: "ses_goal_tools" },
+      toolContext(ctx, "ses_goal_tools"),
+    )
+    const paused = await engineToolOf(runtime, "get_goal").execute(
+      { session_id: "ses_goal_tools" },
+      toolContext(ctx, "ses_goal_tools"),
+    )
     expect(paused, "update_goal paused the goal").toContain('"status": "paused"')
 
     // the goal idle continuation: one internal admission per idle edge
@@ -112,7 +109,9 @@ export async function checkGoalSubsystem(): Promise<void> {
     )
     await settleTurns()
     expect(admissionsOnto(ctx, "ses_goal_cont").length, "one idle edge admits one goal continuation").toBe(1)
-    const first = unsafeCast<{ metadata?: { omo?: { internal?: boolean } }; text?: string }>(admissionsOnto(ctx, "ses_goal_cont")[0])
+    const first = unsafeCast<{ metadata?: { omo?: { internal?: boolean } }; text?: string }>(
+      admissionsOnto(ctx, "ses_goal_cont")[0],
+    )
     expect(first?.metadata?.omo?.internal, "the goal continuation goes through the gate").toBe(true)
     expect(first?.text ?? "").toContain(GOAL_OBJECTIVE)
     // the gate fingerprints all internal continuation prompts as one intent,
@@ -144,13 +143,16 @@ export async function checkUlwLoopSubsystem(): Promise<void> {
   const { ctx, runtime } = booted
   try {
     await ctx.session.create({ id: "ses_ulw_exec", title: "ulw execute row" })
-    const texts = await observePromptTexts(ctx)
-    await ctx.session.prompt({ sessionID: "ses_ulw_exec", text: ULW_TEMPLATE })
+    const fired = await ctx.__fire("session", "prompt", {
+      sessionID: "ses_ulw_exec",
+      messageID: "msg_ulw_exec",
+      prompt: { text: ULW_TEMPLATE },
+      delivery: "steer",
+    })
     await settleTurns()
-    expect(
-      texts.some((text) => text.includes(ULW_CONTEXT_MARKER)),
-      "the ulw context block landed in the admitted prompt",
-    ).toBe(true)
+    expect(fired.prompt.text.includes(ULW_CONTEXT_MARKER), "the ulw context block landed in the admitted prompt").toBe(
+      true,
+    )
     expect(getSessionAgent("ses_ulw_exec"), "the ulw hook set the session agent").toBeDefined()
 
     await ctx.session.create({ id: "ses_ulw_cont", title: "ulw loop row" })
