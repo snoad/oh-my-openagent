@@ -83,11 +83,43 @@ async function sessionModelOf(ctx: V2RuntimePluginContext, sessionID: string): P
   return { providerID: model.providerID, modelID: model.id }
 }
 
+// Same predicate as the tool registration step: an own tool is present only
+// when both its id and description survive in the host registry.
+function ownToolLossesOf(
+  items: ReadonlyArray<{ readonly id: string; readonly description?: string }>,
+  ownMarkers: ReadonlyMap<string, string>,
+): string[] {
+  return [...ownMarkers].flatMap(([id, description]) =>
+    items.some((item) => item.id === id && item.description === description) ? [] : [id],
+  )
+}
+
+// The first-session settlement: the admission cannot outrun the registration
+// state. Inside the gate's post-setup churn window, a cheap tool-registry
+// read detects the host-side wipe (the CI first-session race); a detected
+// loss restores through the plan source (recompute detects, the drain runs
+// the armed re-apply) before this admission continues.
+async function runFirstSessionSettlement(ctx: V2RuntimePluginContext, runtime: V2Runtime): Promise<void> {
+  const gate = runtime.firstSessionGate
+  if (gate === undefined) return
+  await gate.admission({
+    verify: async () => {
+      const planSource = runtime.planSource
+      if (planSource === undefined) return
+      const losses = ownToolLossesOf(await ctx.tool.list(), planSource.ownToolMarkers)
+      if (losses.length === 0) return
+      await planSource.recompute()
+      await planSource.settle()
+    },
+  })
+}
+
 async function runPromptPipeline(
   ctx: V2RuntimePluginContext,
   runtime: V2Runtime,
   event: V2PromptHookEvent,
 ): Promise<void> {
+  await runFirstSessionSettlement(ctx, runtime)
   const internal = isInternalAdmission(event.metadata)
   const sessionID = event.sessionID
 

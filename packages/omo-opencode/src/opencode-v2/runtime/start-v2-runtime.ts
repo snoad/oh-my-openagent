@@ -16,6 +16,7 @@ import {
   releaseV2ProcessDep,
   type V2RuntimeTracker,
 } from "./v2-runtime-deps"
+import { createFirstSessionGate, realV2RuntimeClock, type V2RuntimeClock } from "./first-session-gate"
 import type { V2ListedPlugin } from "./v2-plugin-identity"
 
 // startV2Runtime (plan task 13): boots the real V1 engine inside an OpenCode
@@ -60,7 +61,15 @@ export type V2RuntimeDeps = {
   readonly engineDeps?: Partial<PluginModuleDeps>
   readonly sideEffects?: Partial<V2EngineSideEffects>
   readonly listPlugins?: (ctx: V2RuntimeContext) => Promise<readonly V2ListedPlugin[]>
+  readonly clock?: V2RuntimeClock
 }
+
+// The gate bounds: the churn window comfortably exceeds the observed host
+// tool-registry init (CI: ~2.8 s after server start, wipe at 57.76-58.09 s
+// against server start 55.33 s); the hold bound exceeds the slowest observed
+// activation (11.1 s on the CI push run) with margin.
+const FIRST_SESSION_CHURN_WINDOW_MS = 15_000
+const FIRST_SESSION_HOLD_BOUND_MS = 30_000
 
 const defaultEngineFactory: NonNullable<V2RuntimeDeps["engineFactory"]> = (overrides) => {
   const module = createPluginModule(overrides)
@@ -142,6 +151,12 @@ export async function startV2Runtime(ctx: V2RuntimePluginContext, deps: V2Runtim
     stopped: false,
     stop: () => stopV2Runtime(runtime),
   }
+  const gate = createFirstSessionGate({
+    clock: deps.clock ?? realV2RuntimeClock,
+    churnWindowMs: FIRST_SESSION_CHURN_WINDOW_MS,
+    holdBoundMs: FIRST_SESSION_HOLD_BOUND_MS,
+  })
+  runtime.firstSessionGate = gate
   activeV2Runtimes.set(directory, runtime)
   try {
     for (const registration of v2AdapterRegistrations) {
@@ -161,14 +176,23 @@ export async function startV2Runtime(ctx: V2RuntimePluginContext, deps: V2Runtim
       // host releases its request hold the moment setup resolves, so the
       // restore must complete before that, not land debounced afterwards.
       await runtime.planSource.recompute()
+      // The restore pass only detects a wipe (the loss report); its re-apply
+      // is armed as a debounced follow-up. Setup may not resolve until that
+      // follow-up drained too, or the released hold admits the first session
+      // into the wiped window (CI run 14aa821f: admitted 02:38:58.129 between
+      // the wipe at 58.09 and the restore at 58.23+; served without plugin
+      // tools on the host fallback model).
+      await runtime.planSource.settle()
     }
   } catch (error) {
     // The same cleanup a stop performs for this runtime: the engine's dispose,
     // the subscriptions, the tracker deps. The ctx-side registrations the
     // adapters already made are not retryable-clean, so the caller must not
     // retry an adapter-phase failure.
+    gate.setupFailed(error)
     await stopV2Runtime(runtime)
     throw new V2AdapterPhaseError(error)
   }
+  gate.setupComplete()
   return runtime
 }
