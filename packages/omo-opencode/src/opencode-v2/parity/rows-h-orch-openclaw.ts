@@ -1,5 +1,8 @@
 import { defineGroup, type IsRow, type ParityRow } from "./rows"
-import { checkOpenclawDispatchesTranslatedEvents, checkOpenclawOffDispatchesNothing } from "./rows-h-orch-openclaw-checks"
+import {
+  checkOpenclawDispatchesTranslatedEvents,
+  checkOpenclawOffDispatchesNothing,
+} from "./rows-h-orch-openclaw-checks"
 
 // Wave-4 H-ORCH openclaw rows (plan task 35): the outbound dispatch runs over
 // the OpenCode 2 event translation. The three translated session events POST

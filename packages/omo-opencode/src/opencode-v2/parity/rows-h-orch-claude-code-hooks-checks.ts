@@ -138,22 +138,29 @@ async function checkClaudeCodeMappedHooksRun(): Promise<void> {
 }
 
 async function checkClaudeCodeHooksAbsentWithoutConfig(): Promise<void> {
-  await withCcHookEnvironment(() => ({}), async (dir) => {
-    // given: the settings file carries no hooks
-    const boot = await bootToolFamilyEngine()
-    try {
-      // when
-      await fireMappedSurfaces(boot)
-      await settleTurns(40)
+  await withCcHookEnvironment(
+    () => ({}),
+    async (dir) => {
+      // given: the settings file carries no hooks
+      const boot = await bootToolFamilyEngine()
+      try {
+        // when
+        await fireMappedSurfaces(boot)
+        await settleTurns(40)
 
-      // then
-      for (const name of ["pre", "post", "stop", "compact"] satisfies MarkerName[]) {
-        expect(existsSync(markerPath(dir, name)), `the ${name} hook ran without a config entry`).toBe(false)
+        // then
+        for (const name of ["pre", "post", "stop", "compact"] satisfies MarkerName[]) {
+          expect(existsSync(markerPath(dir, name)), `the ${name} hook ran without a config entry`).toBe(false)
+        }
+      } finally {
+        await stopCcBoot(boot)
       }
-    } finally {
-      await stopCcBoot(boot)
-    }
-  })
+    },
+  )
 }
 
-export { CC_SESSION as CLAUDE_CODE_HOOKS_SESSION, checkClaudeCodeMappedHooksRun, checkClaudeCodeHooksAbsentWithoutConfig }
+export {
+  CC_SESSION as CLAUDE_CODE_HOOKS_SESSION,
+  checkClaudeCodeMappedHooksRun,
+  checkClaudeCodeHooksAbsentWithoutConfig,
+}

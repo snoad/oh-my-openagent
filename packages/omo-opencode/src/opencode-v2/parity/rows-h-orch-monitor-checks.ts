@@ -4,6 +4,9 @@ import type { ToolContext, ToolDefinition } from "@opencode-ai/plugin"
 
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 
+import type { OhMyOpenCodeConfig } from "../../config"
+import { MonitorConfigSchema } from "../../config/schema/monitor"
+
 import type { FakeV2Context } from "./fake-v2-context"
 import { unsafeCast, waitForObservation, settleTurns } from "./rows-h-orch-background-checks"
 import { bootToolFamilyEngine, stopToolFamilyBoot, type ToolFamilyBoot } from "./rows-h-reg-tools"
@@ -20,7 +23,11 @@ const MONITOR_ENVELOPE_MARKER = "[OMO MONITOR OUTPUT]"
 
 // batch_max_lines 1 flushes the first output line immediately; the schema
 // default flush would wait out flush_interval_ms inside the test budget.
-const MONITOR_FAST_FLUSH = { enabled: true, batch_max_lines: 1, flush_interval_ms: 250 } as const
+const MONITOR_FAST_FLUSH: NonNullable<OhMyOpenCodeConfig["monitor"]> = MonitorConfigSchema.parse({
+  enabled: true,
+  batch_max_lines: 1,
+  flush_interval_ms: 250,
+})
 
 type EngineToolTable = { readonly [name: string]: ToolDefinition | undefined }
 
@@ -73,11 +80,14 @@ function monitorAdmissionsOnto(ctx: FakeV2Context): MonitorAdmission[] {
 
 async function executeMonitorTool(boot: ToolFamilyBoot, name: string, args: Record<string, unknown>): Promise<string> {
   const definition = engineMonitorToolOf(boot, name)
-  return (await definition.execute(unsafeCast<Record<string, never>>(args), toolContextOn(boot.ctx, MON_PARENT))) as string
+  return (await definition.execute(
+    unsafeCast<Record<string, never>>(args),
+    toolContextOn(boot.ctx, MON_PARENT),
+  )) as string
 }
 
 async function bootWithMonitorGate(): Promise<ToolFamilyBoot> {
-  return bootToolFamilyEngine((config) => ({ ...config, monitor: { ...config.monitor, ...MONITOR_FAST_FLUSH } }))
+  return bootToolFamilyEngine((config) => ({ ...config, monitor: MONITOR_FAST_FLUSH }))
 }
 
 async function checkMonitorToolsAnswerThroughShim(): Promise<void> {
@@ -126,7 +136,10 @@ async function checkMonitorInjectorDefersOnBusy(): Promise<void> {
     // now admits the batch exactly once and a second idle edge adds nothing
     markSessionBusy(boot.ctx, MON_PARENT, false)
     boot.ctx.__pushEvent({ type: "session.idle", data: { sessionID: MON_PARENT } })
-    await waitForObservation(() => (monitorAdmissionsOnto(boot.ctx).length >= 1 ? true : undefined), "idle-edge admission")
+    await waitForObservation(
+      () => (monitorAdmissionsOnto(boot.ctx).length >= 1 ? true : undefined),
+      "idle-edge admission",
+    )
     boot.ctx.__pushEvent({ type: "session.idle", data: { sessionID: MON_PARENT } })
     await settleTurns(60)
 
@@ -149,7 +162,10 @@ async function checkMonitorGateOffRegistersNothing(): Promise<void> {
     // then: no monitor tool registered and the idle edge injected nothing
     const tools = await boot.ctx.tool.list()
     for (const name of ["monitor_start", "monitor_stop", "monitor_list", "monitor_output"]) {
-      expect(tools.some((tool) => tool.id === name), `${name} visible without monitor.enabled`).toBe(false)
+      expect(
+        tools.some((tool) => tool.id === name),
+        `${name} visible without monitor.enabled`,
+      ).toBe(false)
     }
     expect(monitorAdmissionsOnto(boot.ctx), "the gated-off boot injected monitor output").toHaveLength(0)
   } finally {

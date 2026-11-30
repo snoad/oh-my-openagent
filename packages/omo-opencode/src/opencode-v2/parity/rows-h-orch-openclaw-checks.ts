@@ -81,10 +81,7 @@ async function checkOpenclawDispatchesTranslatedEvents(): Promise<void> {
       "session-start wake",
     )
     await pushOpenclawEvent(boot.ctx, "session.idle", OPENCLAW_SESSION)
-    const idleWake = await waitForObservation(
-      () => recorder.wakes.find((wake) => wake.event === "stop"),
-      "stop wake",
-    )
+    const idleWake = await waitForObservation(() => recorder.wakes.find((wake) => wake.event === "stop"), "stop wake")
     await pushOpenclawEvent(boot.ctx, "session.deleted", OPENCLAW_SESSION)
     const endWake = await waitForObservation(
       () => recorder.wakes.find((wake) => wake.event === "session-end"),
@@ -124,4 +121,8 @@ async function checkOpenclawOffDispatchesNothing(): Promise<void> {
   }
 }
 
-export { OPENCLAW_SESSION as OPENCLAW_PROBE_SESSION, checkOpenclawDispatchesTranslatedEvents, checkOpenclawOffDispatchesNothing }
+export {
+  OPENCLAW_SESSION as OPENCLAW_PROBE_SESSION,
+  checkOpenclawDispatchesTranslatedEvents,
+  checkOpenclawOffDispatchesNothing,
+}
