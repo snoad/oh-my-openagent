@@ -709,9 +709,7 @@ oqa_pl_abort_digest() {
 # lsp-tools-mcp stdio entry (the tier-1 lsp MCP and the tier-2 secret probe
 # both run it) and writes the count plus the child lines to the capture file.
 # One before capture right before the plugin reload trigger and one after the
-# reload settled (the post-reload scenarios give the reconnects time); the
-# L-14 check asserts the count returned to the baseline exactly. Pure ps/awk
-# work, no waiting, import-mode safe.
+# reload settled. Pure ps/awk work, import-mode safe.
 oqa_pl_capture_mcp_children() {
   local out_file="$1" server_pid="$2"
   {
@@ -721,6 +719,24 @@ oqa_pl_capture_mcp_children() {
     ps -e -o pid=,ppid=,args= 2>/dev/null \
       | awk -v p="$server_pid" '$2 == p && index($0, "lsp-tools-mcp/dist/cli.js") > 0 {print "child " $1}'
   } > "$out_file"
+}
+
+# The reload edge re-creates the per-location MCP children asynchronously: the
+# respawn can lag the stats line by seconds (measured ~14s with the remote
+# MCPs reconnecting), so the after capture OBSERVES until the count returns to
+# the baseline or the bound expires, then snapshots what it sees; the L-14
+# check still asserts equality, so a timeout fails honestly. Each tick is a
+# real ps observation (no timer primitive), which also throttles the loop.
+oqa_pl_capture_mcp_children_settled() {
+  local out_file="$1" server_pid="$2" baseline="$3" start=$SECONDS count
+  while :; do
+    count="$(ps -e -o pid=,ppid=,args= 2>/dev/null \
+      | awk -v p="$server_pid" '$2 == p && index($0, "lsp-tools-mcp/dist/cli.js") > 0' \
+      | wc -l | tr -d ' ')"
+    [ "$count" = "$baseline" ] && break
+    [ $((SECONDS - start)) -ge 30 ] && break
+  done
+  oqa_pl_capture_mcp_children "$out_file" "$server_pid"
 }
 
 # Import mode: the self-test sources this file to exercise the verdict
@@ -1242,8 +1258,10 @@ JSON
   done
 
   # task 35: L-14 after-reload capture; the d/e scenarios gave the MCP
-  # reconnects time, so the count must have returned to the baseline.
-  oqa_pl_capture_mcp_children "$EV_LIVE/process-baseline-after.txt" "$OQA_V2_SERVER_PID"
+  # reconnects time, and the settled capture observes until the count is back
+  # at the baseline (or the bound expires and the check fails on what lands).
+  oqa_pl_capture_mcp_children_settled "$EV_LIVE/process-baseline-after.txt" "$OQA_V2_SERVER_PID" \
+    "$(awk '/^mcp_children:/ {print $2; exit}' "$EV_LIVE/process-baseline-before.txt" 2>/dev/null || echo "")"
   oqa_pl_log "L-14 MCP child capture after the reload: $(head -1 "$EV_LIVE/process-baseline-after.txt" 2>/dev/null || echo missing)"
 
   # The registration convergence pin: the host is idle here (every scenario
