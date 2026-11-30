@@ -59,10 +59,9 @@ export async function checkTodoContinuationAdmitsOnce(): Promise<void> {
     const booted = await bootWithTodos(TODO_SESSION)
     const { ctx } = booted
     try {
-      // the live host carries no session.idle event: the first edge arrives
-      // through the experimental.idle hook bridge, fired twice for the same
-      // edge window
-      await fireHostIdleHook(ctx, TODO_SESSION)
+      // the live host carries no session.idle event: the edge arrives through
+      // the experimental.idle hook bridge, fired exactly once, so this proof
+      // never leans on the bridge twin window
       await fireHostIdleHook(ctx, TODO_SESSION)
       await waitForObservation(
         () =>

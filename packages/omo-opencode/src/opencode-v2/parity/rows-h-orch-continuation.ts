@@ -8,13 +8,24 @@ import {
   checkCompactionTodosRestoreOnLoss,
 } from "./rows-h-orch-continuation-compaction-checks"
 import { checkGoalSubsystem, checkUlwLoopSubsystem } from "./rows-h-orch-continuation-goal-checks"
+import {
+  checkIdleBridgeCacheBounded,
+  checkIdleBridgeSkippedTwinLeavesNoRecord,
+  checkIdleBridgeSameSourceDelivers,
+  checkIdleBridgeTwinsCollapseOnce,
+  checkIdleBridgeWindowExpires,
+} from "./rows-h-orch-idle-bridge-checks"
 
 // Wave-4 H-ORCH continuation rows (plan task 32): the boulder todo
-// continuation, the compaction todo preservation, the /goal command state
-// machine with its tools and idle continuation, and the ulw-loop lane run
-// over the OpenCode 2 client shim through the prompt gate. No reload row:
-// the compaction snapshot state is scoped to the adapter registration
-// closure, so the reload lifecycle gains no process-wide dependency here.
+// continuation, the compaction todo preservation, the host idle-edge bridge,
+// the /goal command state machine with its tools and idle continuation, and
+// the ulw-loop lane run over the OpenCode 2 client shim through the prompt
+// gate. No H-RELOAD row: the compaction snapshot state is scoped to the
+// adapter registration closure, and the idle bridge keeps only a module-level
+// edge cache that is time windowed and pruned on every record, while its hook
+// registration follows the host plugin instance lifecycle like every other
+// adapter, so a reload re-registers it and gains no process-wide dependency
+// worth a row.
 
 function row(
   suffix: string,
@@ -52,6 +63,31 @@ export const hOrchContinuationRows: ParityRow[] = defineGroup("H-ORCH", [
     "COMPACT-TODO-NOOVER",
     "a detailed todo list present after compaction is never overwritten by the snapshot restore",
     checkCompactionTodosNoOverwrite,
+  ),
+  row(
+    "IDLE-BRIDGE-SAME-SOURCE",
+    "two genuine idle edges of one source 300ms apart consult the idle owners twice: the bridge twin window never suppresses a same-source edge, hook or translated",
+    checkIdleBridgeSameSourceDelivers,
+  ),
+  row(
+    "IDLE-BRIDGE-TWIN",
+    "a translated idle edge and its host hook twin within the twin window collapse to exactly one owner consultation in either order",
+    checkIdleBridgeTwinsCollapseOnce,
+  ),
+  row(
+    "IDLE-BRIDGE-TWIN-NO-RECORD",
+    "a skipped twin records nothing: after hook A and its skipped translated twin, a genuine hook B 300ms after A still delivers, and the mirrored order holds",
+    checkIdleBridgeSkippedTwinLeavesNoRecord,
+  ),
+  row(
+    "IDLE-BRIDGE-WINDOW",
+    "the twin window expires: a translated edge 600ms after the hook dispatch delivers a second owner consultation",
+    checkIdleBridgeWindowExpires,
+  ),
+  row(
+    "IDLE-BRIDGE-BOUNDED",
+    "200 hook edges over 200 sessions with a 100ms advancing clock deliver every edge while the pruned edge cache stays under 20 entries",
+    checkIdleBridgeCacheBounded,
   ),
   row(
     "GOAL",
