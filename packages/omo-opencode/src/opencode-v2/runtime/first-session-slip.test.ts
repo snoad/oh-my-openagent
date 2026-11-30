@@ -5,6 +5,7 @@ import { validatePluginConfig } from "../../config/validate"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 import { createFakeV2Context } from "../parity/fake-v2-context"
 import { createFakeV2SideEffects } from "../parity/fake-v2-side-effects"
+import { buildModelMirror, buildProviderMirror } from "../registration/provider-model-contributions"
 import { startV2Runtime, type V2EngineHooks, type V2EngineServer, type V2RuntimeDeps } from "./start-v2-runtime"
 import { resetV2ProcessStateForTesting } from "./v2-runtime-deps"
 import { createPluginModule } from "../../testing/create-plugin-module"
@@ -146,6 +147,76 @@ describe("first-session slip", () => {
       const toolIds = await toolIdsOf(ctx)
       expect(toolIds, "setup resolved at the restored registration state").toContain("task")
       expect(toolIds, "setup resolved at the restored registration state").toContain("session_list")
+    } finally {
+      await runtime.stop()
+      releaseAllPromptAsyncReservationsForTesting()
+    }
+  })
+
+  test("#given the registry serves the default model only after the hold #when the first session is admitted #then the first request runs with the registry serving that model", async () => {
+    // given: the second variant of the CI first-session race (parity run
+    // 46477285238): the configured default model openai/gpt-fake is absent
+    // from the host registry when the first prompt lands; the fake model
+    // server recorded zero requests while the assistant message carried the
+    // host fallback opencode/big-pickle. The chat.message probe records the
+    // model registry view the request pipeline actually saw when it ran.
+    const ctx = fakeLocationContext()
+    let defaultAtRun: { providerID: string; modelID: string } | undefined
+    let readyAtRun = false
+    const factory = realEngineWithChatMessageProbe((base) => async (input, output) => {
+      let requested: { providerID: string; modelID: string } | undefined
+      let ready = false
+      await ctx.model.transform((editor) => {
+        requested = editor.default.get()
+        ready = requested !== undefined && editor.get(requested.providerID, requested.modelID)?.enabled === true
+      })
+      defaultAtRun = requested
+      readyAtRun = ready
+      await base?.(input, output)
+    })
+    const runtime = await startV2Runtime(ctx, {
+      engineFactory: factory,
+      sideEffects: createFakeV2SideEffects(),
+      engineDeps: { loadConfigChain: isolatedChain() },
+    })
+    try {
+      await ctx.model.transform((editor) => {
+        editor.default.set("openai", "gpt-fake")
+      })
+      expect(await ctx.model.list().then((envelope) => envelope.data.map((model) => model.modelID))).not.toContain(
+        "gpt-fake",
+      )
+
+      // when: the location's first session is admitted while the registry
+      // still lacks the default; the model materializes 50ms later, behind
+      // the hold (real timer, no settle)
+      await ctx.session.create({ id: "ses_slip_model" })
+      const admitted = ctx.__fire("session", "prompt", {
+        sessionID: "ses_slip_model",
+        messageID: "msg_slip_model",
+        prompt: { text: "Reply with exactly: OQA_MODEL_FINAL" },
+        delivery: "steer",
+      })
+      const materialized = new Promise<void>((resolve) => {
+        setTimeout(() => {
+          void ctx.provider
+            .transform((editor) => {
+              editor.add({
+                info: buildProviderMirror("openai", {}),
+                models: [buildModelMirror("openai", "gpt-fake", {})],
+              })
+            })
+            .then(() => resolve())
+        }, 50)
+      })
+      await admitted
+      await materialized
+
+      // then: the request never ran ahead of the registry; it saw the
+      // configured default served, exactly what the host's Model.default
+      // would have carried into the request
+      expect(readyAtRun, "the first request ran with the registry serving the configured default").toBe(true)
+      expect(defaultAtRun).toEqual({ providerID: "openai", modelID: "gpt-fake" })
     } finally {
       await runtime.stop()
       releaseAllPromptAsyncReservationsForTesting()

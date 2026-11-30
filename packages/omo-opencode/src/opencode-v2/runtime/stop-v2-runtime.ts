@@ -1,5 +1,6 @@
 import type { V2EngineHooks } from "./start-v2-runtime"
 import type { FirstSessionGate } from "./first-session-gate"
+import type { FirstSessionModelGate } from "./first-session-model-gate"
 import { activeV2Runtimes, releaseV2ProcessDep, type V2RuntimeTracker } from "./v2-runtime-deps"
 import type { PlanSource } from "../registration/plan-source"
 
@@ -27,6 +28,10 @@ export type V2Runtime = {
   // The first-session settlement gate; assigned by startV2Runtime before the
   // adapter chain runs. The hand-built row harnesses omit it.
   firstSessionGate?: FirstSessionGate
+  // The model half of the settlement (the configured-default readiness wait
+  // the prompt adapter runs inside the gate's churn window); assigned by
+  // startV2Runtime beside the gate. The hand-built row harnesses omit it.
+  firstSessionModelGate?: FirstSessionModelGate
   readonly stop: () => Promise<void>
   stopped: boolean
 }

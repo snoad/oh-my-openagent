@@ -17,6 +17,7 @@ import {
   type V2RuntimeTracker,
 } from "./v2-runtime-deps"
 import { createFirstSessionGate, realV2RuntimeClock, type V2RuntimeClock } from "./first-session-gate"
+import { createFirstSessionModelGate } from "./first-session-model-gate"
 import type { V2ListedPlugin } from "./v2-plugin-identity"
 
 // startV2Runtime (plan task 13): boots the real V1 engine inside an OpenCode
@@ -151,12 +152,11 @@ export async function startV2Runtime(ctx: V2RuntimePluginContext, deps: V2Runtim
     stopped: false,
     stop: () => stopV2Runtime(runtime),
   }
-  const gate = createFirstSessionGate({
-    clock: deps.clock ?? realV2RuntimeClock,
-    churnWindowMs: FIRST_SESSION_CHURN_WINDOW_MS,
-    holdBoundMs: FIRST_SESSION_HOLD_BOUND_MS,
-  })
+  const clock = deps.clock ?? realV2RuntimeClock
+  const bounds = { clock, churnWindowMs: FIRST_SESSION_CHURN_WINDOW_MS, holdBoundMs: FIRST_SESSION_HOLD_BOUND_MS }
+  const gate = createFirstSessionGate(bounds)
   runtime.firstSessionGate = gate
+  runtime.firstSessionModelGate = createFirstSessionModelGate({ clock, ctx })
   activeV2Runtimes.set(directory, runtime)
   try {
     for (const registration of v2AdapterRegistrations) {

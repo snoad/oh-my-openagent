@@ -73,6 +73,18 @@ export type V2ShimModelInfo = {
   readonly name: string
 }
 
+// The model editor read view the first-session model gate consumes (the
+// pinned 2.4.1 ModelEditor narrowed to the readiness predicate: the
+// configured default and one enabled lookup). The editor reaches the gate
+// through ctx.model.transform, whose callback both the host ModelDomain and
+// the fake run against the live registry.
+export type V2ShimModelDefaultRef = { readonly providerID: string; readonly modelID: string }
+
+export type V2ShimModelEditor = {
+  readonly get: (providerID: string, modelID: string) => { readonly enabled?: boolean } | undefined
+  readonly default: { readonly get: () => V2ShimModelDefaultRef | undefined }
+}
+
 export type V2ShimContext = {
   readonly session: V2ShimSessionDomain
   readonly agent: {
@@ -93,5 +105,6 @@ export type V2ShimContext = {
   readonly model: {
     readonly list: () => Promise<{ readonly data: ReadonlyArray<V2ShimModelInfo> }>
     readonly default?: () => Promise<{ readonly data: V2ShimModelInfo | null }>
+    readonly transform: (callback: (editor: V2ShimModelEditor) => void) => Promise<unknown>
   }
 }
