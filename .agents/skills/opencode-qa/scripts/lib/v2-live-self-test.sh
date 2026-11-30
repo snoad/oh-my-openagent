@@ -642,7 +642,7 @@ main() {
   l25_case markers-missing 'sed -i "/hook experimental.session.compacting fired/d; /hook experimental.compaction.autocontinue/d" "$dir/serve.out"' "false"
   l25_case after-missing 'jq ".data |= [.[] | select(.id != \"m2\")]" "$dir/context-j.json" > "$dir/context-j.tmp" && mv "$dir/context-j.tmp" "$dir/context-j.json"' "false"
 
-  # 2d. L-14 (wave-4 process baseline row, task 35): PASS on the good
+  # 2f. L-14 (wave-4 process baseline row, task 35): PASS on the good
   #     fixtures at --wave 4; FAIL when the baseline capture is missing or
   #     vacuous, when the reload leaks children, or when it loses children.
   l14_case() {
