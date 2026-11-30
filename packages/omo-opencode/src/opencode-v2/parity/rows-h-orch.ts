@@ -5,9 +5,15 @@ import type { Hooks } from "@opencode-ai/plugin"
 import { createFakeV2Context } from "./fake-v2-context"
 import { hOrchBackgroundRows } from "./rows-h-orch-background"
 import { hOrchDelegationRows } from "./rows-h-orch-delegation"
+// task 34: team mode rows
+import { hOrchTeamRows } from "./rows-h-orch-team"
+// task 32: todo continuation, compaction preservation, goal and ulw-loop rows
+import { hOrchContinuationRows } from "./rows-h-orch-continuation"
 // task 35: monitor, openclaw, Claude Code hooks and interactive bash rows
 import { hOrchMonitorRows } from "./rows-h-orch-monitor"
 import { hOrchOpenclawRows } from "./rows-h-orch-openclaw"
+import { hOrchClaudeCodeHooksRows } from "./rows-h-orch-claude-code-hooks"
+import { hOrchInteractiveBashRows } from "./rows-h-orch-interactive-bash"
 import {
   registerCompactionHookAdapters,
   resetCompactionAdaptationStateForTesting,
@@ -160,8 +166,16 @@ export const hOrchRows: ParityRow[] = [
   ...hOrchBackgroundRows,
   ...hOrchFallbackRows,
   ...hOrchDelegationRows,
+  // task 34: team mode rows
+  ...hOrchTeamRows,
+  // task 32: todo continuation, compaction preservation, goal and ulw-loop rows
+  ...hOrchContinuationRows,
   // task 35: monitor rows
   ...hOrchMonitorRows,
   // task 35: openclaw rows
   ...hOrchOpenclawRows,
+  // task 35: Claude Code hooks rows
+  ...hOrchClaudeCodeHooksRows,
+  // task 35: interactive bash rows
+  ...hOrchInteractiveBashRows,
 ]
