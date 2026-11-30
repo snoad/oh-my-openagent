@@ -169,7 +169,7 @@ describe("first-session gate over the real engine", () => {
     } finally {
       await runtime.stop()
     }
-  }, 60_000)
+  })
 
   test("#given the engine's config pipeline stalls past the hold bound #when a prompt is admitted #then the admission rejects loudly and a later one succeeds", async () => {
     const ctx = fakeGateContext("/tmp/fake-v2-pr6-gate-bound")
@@ -228,5 +228,5 @@ describe("first-session gate over the real engine", () => {
       runtime = await booting.catch(() => undefined)
       await runtime?.stop()
     }
-  }, 120_000)
+  })
 })
