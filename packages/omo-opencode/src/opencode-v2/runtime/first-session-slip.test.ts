@@ -153,20 +153,35 @@ describe("first-session slip", () => {
     }
   })
 
-  test("#given the registry serves the default model only after the hold #when the first session is admitted #then the first request runs with the host serving that model", async () => {
-    // given: the second variant of the CI first-session race (parity run
-    // 46477285238): the configured default model openai/gpt-fake is absent
-    // from the host registry when the first prompt lands; the fake model
-    // server recorded zero requests while the assistant message carried the
-    // host fallback opencode/big-pickle. The chat.message probe records the
-    // host's own served answer (ctx.model.default) at pipeline run, with the
-    // fallback model materialized first so the served view starts away from
-    // the configured pair.
+  test("#given the configured default enabled without a package at admission #when its catalog package lands 50ms later #then the first request runs with the configured model enabled and packaged", async () => {
+    // given: the CI race (parity run 46504676623, scenario A again
+    // opencode/big-pickle, the session record carries model null): the host
+    // runner resolves the model itself through ModelResolver.fallback, which
+    // returns models.default() only when hasPackage holds, so the configured
+    // default openai/gpt-fake - present and enabled, but with no package
+    // resolved yet (the materialized package comes from the provider
+    // record's package) - loses to the first packaged text model. The
+    // chat.message probe records the editor view (enabled) and the host's
+    // own served answer (with its materialized package) at pipeline run,
+    // with the fallback model materialized first.
     const ctx = fakeLocationContext()
-    let servedAtRun: { providerID: string; modelID: string } | undefined
+    let enabledAtRun: boolean | undefined
+    let servedAtRun: { modelID: string; package: string | undefined } | undefined
     const factory = realEngineWithChatMessageProbe((base) => async (input, output) => {
+      let registration: Awaited<ReturnType<typeof ctx.model.transform>> | undefined
+      try {
+        registration = await ctx.model.transform((editor) => {
+          const model = editor.get("openai", "gpt-fake")
+          enabledAtRun = model === undefined ? undefined : model.enabled === true
+        })
+      } finally {
+        await registration?.dispose()
+      }
       const served = (await ctx.model.default()).data
-      servedAtRun = served === null ? undefined : { providerID: served.providerID, modelID: served.modelID }
+      servedAtRun =
+        served === null
+          ? undefined
+          : { modelID: served.modelID, package: typeof served.package === "string" ? served.package : undefined }
       await base?.(input, output)
     })
     const runtime = await startV2Runtime(ctx, {
@@ -181,20 +196,33 @@ describe("first-session slip", () => {
           models: [buildModelMirror("opencode", "big-pickle", {})],
         })
       })
-      await ctx.model.transform((editor) => {
+      const defaultRegistration = await ctx.model.transform((editor) => {
         editor.default.set("openai", "gpt-fake")
       })
+      await defaultRegistration.dispose()
+      const openaiRegistration = await ctx.provider.transform((editor) => {
+        editor.add({
+          info: buildProviderMirror("openai", {}),
+          models: [buildModelMirror("openai", "gpt-fake", {})],
+        })
+      })
+      await openaiRegistration.dispose()
+      const servedBefore = (await ctx.model.default()).data
+      expect(servedBefore?.modelID, "the host served the configured default before the admission").toBe("gpt-fake")
       expect(
-        (await ctx.model.default()).data?.modelID,
-        "the host served the fallback model before the configured default materialized",
-      ).toBe("big-pickle")
-      expect(await ctx.model.list().then((envelope) => envelope.data.map((model) => model.modelID))).not.toContain(
-        "gpt-fake",
-      )
+        typeof servedBefore?.package === "string" && servedBefore.package.length > 0,
+        "no package resolves for the configured default before the admission",
+      ).toBe(false)
+      let presentBefore: boolean | undefined
+      const presenceRegistration = await ctx.model.transform((editor) => {
+        presentBefore = editor.get("openai", "gpt-fake") !== undefined
+      })
+      await presenceRegistration.dispose()
+      expect(presentBefore, "the configured default is present in the registry").toBe(true)
 
-      // when: the location's first session is admitted while the registry
-      // still lacks the default; the model materializes 50ms later, behind
-      // the hold (real timer, no settle)
+      // when: the location's first session is admitted while no package
+      // resolves; the provider record's package lands 50ms later, inside the
+      // hold (real timer, no settle)
       await ctx.session.create({ id: "ses_slip_model" })
       const admitted = ctx.__fire("session", "prompt", {
         sessionID: "ses_slip_model",
@@ -202,28 +230,29 @@ describe("first-session slip", () => {
         prompt: { text: "Reply with exactly: OQA_MODEL_FINAL" },
         delivery: "steer",
       })
-      const materialized = new Promise<void>((resolve) => {
+      const packaged = new Promise<void>((resolve) => {
         setTimeout(() => {
           void ctx.provider
             .transform((editor) => {
-              editor.add({
-                info: buildProviderMirror("openai", {}),
-                models: [buildModelMirror("openai", "gpt-fake", {})],
+              editor.update("openai", (provider) => {
+                provider.package = "aisdk:openai"
               })
             })
+            .then((registration) => registration.dispose())
             .then(() => resolve())
         }, 50)
       })
       await admitted
-      await materialized
+      await packaged
 
-      // then: the request never ran ahead of the host; it ran only once the
-      // host's own served answer carried the configured pair, exactly what
-      // the host's Model.default would have carried into the request
-      expect(servedAtRun, "the first request ran with the host serving the configured default").toEqual({
-        providerID: "openai",
-        modelID: "gpt-fake",
-      })
+      // then: the request never ran ahead of the host runner's rule; it ran
+      // only once the configured default was enabled AND packaged, the two
+      // conditions under which ModelResolver.fallback returns models.default()
+      expect(enabledAtRun, "the first request ran with the configured model enabled").toBe(true)
+      expect(servedAtRun?.modelID, "the host served the configured model at pipeline run").toBe("gpt-fake")
+      expect(servedAtRun?.package, "the served model carried its materialized package at pipeline run").toBe(
+        "aisdk:openai",
+      )
     } finally {
       await runtime.stop()
       releaseAllPromptAsyncReservationsForTesting()

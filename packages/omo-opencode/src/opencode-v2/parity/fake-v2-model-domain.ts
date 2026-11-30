@@ -28,11 +28,6 @@ export interface FakeModelDomain {
   }): Promise<{ readonly location: FakeLocationRef; readonly data: FakeModelInfo | null }>
   transform(callback: (editor: FakeModelEditor) => void): Promise<FakeRegistration>
   reload(): Promise<void>
-  // Parity test hook: pins what default() serves, modeling the host's
-  // materialized registry disagreeing with the editor view while it rebuilds
-  // (the CI first-session model race). undefined clears the pin and restores
-  // the host rule the fake carries.
-  __setServedDefault(model: FakeModelInfo | null | undefined): void
 }
 
 export function createModelEditor(stores: ProviderStores): FakeModelEditor {

@@ -75,14 +75,23 @@ export type V2ShimModelInfo = {
 
 // The model editor read view the first-session model gate consumes (the
 // pinned 2.4.1 ModelEditor narrowed to the readiness predicate: the
-// configured default and one enabled lookup). The editor reaches the gate
-// through ctx.model.transform, whose callback both the host ModelDomain and
-// the fake run against the live registry.
+// configured default, one lookup of enabled + package, and the provider
+// record whose package the host materialization resolves onto the served
+// model, the ModelResolver.fallback conditions for returning
+// models.default()). The editor reaches the gate through ctx.model.transform,
+// whose callback both the host ModelDomain and the fake run against the
+// live registry.
 export type V2ShimModelDefaultRef = { readonly providerID: string; readonly modelID: string }
 
 export type V2ShimModelEditor = {
-  readonly get: (providerID: string, modelID: string) => { readonly enabled?: boolean } | undefined
+  readonly get: (
+    providerID: string,
+    modelID: string,
+  ) => { readonly enabled?: boolean; readonly package?: string } | undefined
   readonly default: { readonly get: () => V2ShimModelDefaultRef | undefined }
+  readonly provider: {
+    readonly get: (providerID: string) => { readonly provider?: { readonly package?: string } } | undefined
+  }
 }
 
 // The pinned 2.4.1 promise registration (plugin/src/promise/registration.ts):

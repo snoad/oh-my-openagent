@@ -132,8 +132,6 @@ export function createProviderModelDomains(input: {
   readonly model: FakeEditorDomainResult<FakeModelDomain, FakeModelEditor>
 } {
   const live = createProviderStores()
-  // The served-default pin behind FakeModelDomain.__setServedDefault.
-  let servedOverride: FakeModelInfo | null | undefined
   const providerDomain: FakeProviderDomain = {
     async list() {
       return {
@@ -155,22 +153,24 @@ export function createProviderModelDomains(input: {
     },
     async default() {
       // The host's own Model.default rule (core/src/model.ts:310-315 at
-      // v2.4.1): the configured default is served when the registry holds it
-      // enabled, otherwise the first available text model.
-      if (servedOverride !== undefined) {
-        return { location: { directory: input.directory }, data: servedOverride }
-      }
+      // v2.4.1) over the materialized models: the configured default is
+      // served when the registry holds it enabled, otherwise the first
+      // available text model, and the served copy resolves the package the
+      // way the host materialization does
+      // (package: model.package ?? provider?.package, core/src/model.ts:212).
       const editor = createModelEditor(live)
       const selection = live.defaultModel
       const configured = selection ? editor.get(selection.providerID, selection.modelID) : undefined
       const served = configured?.enabled === true ? configured : firstAvailableTextModel(live)
-      return { location: { directory: input.directory }, data: served ?? null }
+      if (served === undefined) return { location: { directory: input.directory }, data: null }
+      const materialized: FakeModelInfo = {
+        ...served,
+        package: served.package ?? live.records.get(served.providerID)?.provider.package,
+      }
+      return { location: { directory: input.directory }, data: materialized }
     },
     transform: (callback) => registerEditorTransform(input.registry, "model", createModelEditor(live), callback),
     async reload() {},
-    __setServedDefault(model) {
-      servedOverride = model
-    },
   }
   return {
     provider: {

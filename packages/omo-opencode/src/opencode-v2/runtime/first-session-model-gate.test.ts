@@ -1,192 +1,70 @@
 import { beforeEach, describe, expect, test } from "bun:test"
 
-import { buildModelMirror, buildProviderMirror } from "../registration/provider-model-contributions"
-import { createFakeV2Context, type FakeV2Context } from "../parity/fake-v2-context"
-import { createFakeV2SideEffects } from "../parity/fake-v2-side-effects"
 import type { FakeRegistration } from "../parity/fake-v2-registry"
-import type { V2RuntimeClock } from "./first-session-gate"
-import { startV2Runtime, type V2EngineHooks, type V2EngineServer, type V2RuntimeDeps } from "./start-v2-runtime"
+import {
+  admit,
+  bootedRuntime,
+  captureConsoleWarn,
+  configureDefaultModel,
+  createManualClock,
+  fakeContext,
+  freshObservation,
+  landProviderPackage,
+  materializeModel,
+  pollTick,
+  realEngineWithPipelineProbe,
+} from "./first-session-model-gate-probes"
 import { resetV2ProcessStateForTesting } from "./v2-runtime-deps"
-import { createPluginModule } from "../../testing/create-plugin-module"
 
-// The second variant of the CI first-session race (parity run 46477285238,
-// FAIL L-03 L-04 L-07 L-08 L-16, and the served-default variant of parity run
-// 46493128424): the host model registry materializes around the location's
-// first prompt, and while it rebuilds the host's own Model.default
-// (core/src/model.ts:310-315) serves another model (opencode/big-pickle)
-// even when the editor view already reports openai/gpt-fake enabled. These
-// tests drive the real engine over the hermetic fake ctx and pin that the
-// first admission waits, inside the existing first-session hold, until the
-// host's own served answer (ctx.model.default) carries the configured pair:
-// nothing configured returns at once, anything else polls the host answer,
-// and the bounded expiry names configured, served and bound without ever
-// rejecting.
-
-type ModelRef = { readonly providerID: string; readonly modelID: string }
-
-type PipelineObservation = {
-  ran: boolean
-  configuredAtRun: ModelRef | undefined
-  servedAtRun: ModelRef | undefined
-  toolsAtRun: readonly string[]
-}
-
-function freshObservation(): PipelineObservation {
-  return { ran: false, configuredAtRun: undefined, servedAtRun: undefined, toolsAtRun: [] }
-}
-
-// A hand-advanced clock: no real waiting, the bounds are exercised by moving
-// the clock past them.
-function createManualClock(start = 0): { readonly clock: V2RuntimeClock; readonly advance: (ms: number) => void } {
-  let now = start
-  const timers: Array<{ at: number; fire: () => void; cancelled: boolean }> = []
-  return {
-    clock: {
-      now: () => now,
-      setTimeout: (callback, ms) => {
-        const timer = { at: now + ms, fire: callback, cancelled: false }
-        timers.push(timer)
-        return () => {
-          timer.cancelled = true
-        }
-      },
-    },
-    advance(ms) {
-      const target = now + ms
-      for (;;) {
-        const pending = timers.filter((timer) => !timer.cancelled && timer.at <= target).sort((a, b) => a.at - b.at)[0]
-        if (pending === undefined) break
-        pending.cancelled = true
-        now = Math.max(now, pending.at)
-        pending.fire()
-      }
-      now = target
-    },
-  }
-}
-
-// One readiness poll round: advance one poll interval, then drain the
-// microtasks the poll loop continues on, so exactly one poll completes per
-// call and the next poll timer is scheduled.
-async function pollTick(manual: ReturnType<typeof createManualClock>): Promise<void> {
-  manual.advance(250)
-  await new Promise<void>((resolve) => setTimeout(resolve, 0))
-}
-
-// The registry view the readiness answer now reads: the configured default
-// through one disposed editor read and the model the host actually serves
-// through ctx.model.default(), both the way the request pipeline would see
-// them.
-async function readModelRegistry(
-  ctx: FakeV2Context,
-): Promise<{ configured: ModelRef | undefined; served: ModelRef | undefined }> {
-  let configured: ModelRef | undefined
+// The editor view the readiness answer reads: the configured default, its
+// enabled + own-package state and the provider record's package, the same
+// editor facts the gate's poll observes.
+async function readConfiguredDefault(ctx: ReturnType<typeof fakeContext>): Promise<{
+  configured: { providerID: string; modelID: string } | undefined
+  enabled: boolean | undefined
+  modelPackage: string | undefined
+  recordPackage: string | undefined
+}> {
+  let configured: { providerID: string; modelID: string } | undefined
+  let enabled: boolean | undefined
+  let modelPackage: string | undefined
+  let recordPackage: string | undefined
   // The probe read releases its registration (the fake keeps a captured
   // transform until dispose), so only the code under test can leave one behind.
   let registration: FakeRegistration | undefined
   try {
     registration = await ctx.model.transform((editor) => {
       configured = editor.default.get()
+      if (configured === undefined) return
+      const model = editor.get(configured.providerID, configured.modelID)
+      enabled = model === undefined ? undefined : model.enabled === true
+      modelPackage = typeof model?.package === "string" && model.package.length > 0 ? model.package : undefined
+      const pkg = editor.provider.get(configured.providerID)?.provider?.package
+      recordPackage = typeof pkg === "string" && pkg.length > 0 ? pkg : undefined
     })
   } finally {
     await registration?.dispose()
   }
-  const served = (await ctx.model.default()).data
-  return {
-    configured,
-    served: served === null ? undefined : { providerID: served.providerID, modelID: served.modelID },
-  }
+  return { configured, enabled, modelPackage, recordPackage }
 }
 
-async function configureDefaultModel(ctx: FakeV2Context, providerID: string, modelID: string): Promise<void> {
-  await ctx.model.transform((editor) => {
-    editor.default.set(providerID, modelID)
-  })
-}
-
-async function materializeModel(
-  ctx: FakeV2Context,
-  providerID: string,
-  modelID: string,
-  enabled = true,
-): Promise<void> {
-  await ctx.provider.transform((editor) => {
-    editor.add({ info: buildProviderMirror(providerID, {}), models: [buildModelMirror(providerID, modelID, {})] })
-  })
-  if (enabled) return
-  await ctx.model.transform((editor) => {
-    editor.update(providerID, modelID, (model) => {
-      model.enabled = false
-    })
-  })
-}
-
-// Wraps the real engine's chat.message handler so the test can observe the
-// model registry and the tool registry the request pipeline actually saw
-// when it ran.
-function realEngineWithPipelineProbe(
-  ctx: FakeV2Context,
-  observed: PipelineObservation,
-): NonNullable<V2RuntimeDeps["engineFactory"]> {
-  return (overrides) => {
-    const module = createPluginModule(overrides)
-    const server = module.server as unknown as V2EngineServer
-    return {
-      id: module.id,
-      server: async (input, options) => {
-        const hooks = await server(input, options)
-        const base = hooks["chat.message"]
-        return {
-          ...hooks,
-          ["chat.message"]: async (chatInput, output) => {
-            const registry = await readModelRegistry(ctx)
-            observed.configuredAtRun = registry.configured
-            observed.servedAtRun = registry.served
-            observed.toolsAtRun = (await ctx.tool.list()).map((item) => item.id)
-            observed.ran = true
-            await base?.(chatInput, output)
-          },
-        }
-      },
-    }
-  }
-}
-
-function captureConsoleWarn(): { readonly lines: readonly string[]; readonly restore: () => void } {
-  const original = console.warn
-  const lines: string[] = []
-  console.warn = (...values: unknown[]) => {
-    lines.push(values.map((value) => String(value)).join(" "))
-  }
-  return { lines, restore: () => (console.warn = original) }
-}
-
-let bootCounter = 0
-
-function fakeContext(): FakeV2Context {
-  bootCounter += 1
-  const directory = `/tmp/fake-v2-model-gate-${String(bootCounter)}`
-  return createFakeV2Context({
-    location: { directory, project: { id: `prj_model_gate_${String(bootCounter)}`, directory, canonical: directory } },
-  })
-}
-
-async function bootedRuntime(
-  ctx: FakeV2Context,
-  clock: V2RuntimeClock,
-  factory: NonNullable<V2RuntimeDeps["engineFactory"]>,
-): Promise<Awaited<ReturnType<typeof startV2Runtime>>> {
-  return startV2Runtime(ctx, { engineFactory: factory, sideEffects: createFakeV2SideEffects(), clock })
-}
-
-function admit(ctx: FakeV2Context, suffix: string): Promise<unknown> {
-  return ctx.__fire("session", "prompt", {
-    sessionID: `ses_model_${suffix}`,
-    messageID: `msg_model_${suffix}`,
-    prompt: { text: `Reply with exactly: OQA_MODEL_${suffix.toUpperCase()}` },
-    delivery: "steer",
-  })
-}
+// The CI first-session race, third variant (parity run 46504676623 on head
+// 9d0a4c2d82: scenario A again opencode/big-pickle, the session record
+// carries model null): the host runner picks the session model, else the
+// agent model, else resolver.fallback(), and that fallback returns
+// models.default() only when hasPackage holds, so the configured default
+// openai/gpt-fake - present and ENABLED in the registry on a cold host,
+// because models.default() never looks at package - still loses to
+// opencode/big-pickle while no package resolves for it. The served package
+// is the materialized package: package: model.package ??
+// provider?.package (core/src/model.ts:212), and the provider record only
+// exists after the models.dev transform. These tests drive the real engine
+// over the hermetic fake ctx and pin the readiness rule of
+// ModelResolver.fallback at the editor level: nothing configured returns at
+// once, otherwise the admission waits until the configured pair is enabled
+// AND packaged (the model's own package, else the provider record's), and
+// the bounded expiry names configured, observed and bound without ever
+// rejecting.
 
 beforeEach(() => {
   resetV2ProcessStateForTesting()
@@ -208,12 +86,11 @@ describe("first-session model gate", () => {
     }
   })
 
-  test("#given the configured default enabled in the editor view while the host serves another model #when the host starts serving the configured pair #then the admission waits for the served pair", async () => {
-    // The served-default variant of the CI race (parity run 46493128424):
-    // the editor view already reports openai/gpt-fake present and enabled,
-    // but the host's own Model.default still serves opencode/big-pickle
-    // while its registry is materializing; only the host's served answer
-    // tells the truth.
+  test("#given the configured default present and enabled without a package #when the catalog lands two poll ticks later #then the admission waits for the packaged default", async () => {
+    // The CI case: the config-defined model is in the registry and enabled,
+    // but no package resolves for it until the models.dev provider record
+    // exists; ModelResolver.fallback would still fall to the first packaged
+    // text model.
     const ctx = fakeContext()
     const manual = createManualClock()
     const observed = freshObservation()
@@ -221,26 +98,27 @@ describe("first-session model gate", () => {
     try {
       await configureDefaultModel(ctx, "openai", "gpt-fake")
       await materializeModel(ctx, "openai", "gpt-fake")
-      ctx.model.__setServedDefault(buildModelMirror("opencode", "big-pickle", {}))
+      const before = await readConfiguredDefault(ctx)
+      expect(before.enabled, "the fake registry holds the default enabled").toBe(true)
+      expect(before.modelPackage, "the fake registry holds no model package").toBeUndefined()
+      expect(before.recordPackage, "the provider record carries no package yet").toBeUndefined()
       await ctx.session.create({ id: "ses_model_g" })
       const admitted = admit(ctx, "g")
       await pollTick(manual)
       await pollTick(manual)
-      expect(observed.ran, "the admission still waits while the host serves another model").toBe(false)
-      ctx.model.__setServedDefault(undefined)
+      expect(observed.ran, "the admission still waits while no package resolves").toBe(false)
+      await landProviderPackage(ctx, "openai", "aisdk:openai")
       await pollTick(manual)
       await admitted
-      expect(observed.ran, "the admission proceeded once the host served the configured pair").toBe(true)
-      expect(observed.servedAtRun, "the host served the configured pair at pipeline run").toEqual({
-        providerID: "openai",
-        modelID: "gpt-fake",
-      })
+      expect(observed.ran, "the admission proceeded once the package landed").toBe(true)
+      expect(observed.servedAtRun?.modelID, "the host served the configured default at pipeline run").toBe("gpt-fake")
+      expect(observed.servedAtRun?.package, "the served model carried the landed package").toBe("aisdk:openai")
     } finally {
       await runtime.stop()
     }
   })
 
-  test("#given a configured default absent from the registry #when it materializes three poll ticks later #then the first admission waits and the tool path is unchanged", async () => {
+  test("#given a configured default absent from the registry #when it materializes with its catalog package three poll ticks later #then the first admission waits and the tool path is unchanged", async () => {
     const ctx = fakeContext()
     const manual = createManualClock()
     const observed = freshObservation()
@@ -254,6 +132,7 @@ describe("first-session model gate", () => {
       await pollTick(manual)
       expect(observed.ran, "the admission still waits while the default is absent").toBe(false)
       await materializeModel(ctx, "openai", "gpt-fake")
+      await landProviderPackage(ctx, "openai", "aisdk:openai")
       await pollTick(manual)
       await admitted
       expect(observed.ran, "the admission proceeded after materialization").toBe(true)
@@ -261,9 +140,10 @@ describe("first-session model gate", () => {
         providerID: "openai",
         modelID: "gpt-fake",
       })
-      expect(observed.servedAtRun, "the host served the configured default at pipeline run").toEqual({
+      expect(observed.servedAtRun, "the host served the packaged default at pipeline run").toEqual({
         providerID: "openai",
         modelID: "gpt-fake",
+        package: "aisdk:openai",
       })
       expect(observed.toolsAtRun, "the tool registry is intact at pipeline run").toContain("task")
     } finally {
@@ -271,15 +151,15 @@ describe("first-session model gate", () => {
     }
   })
 
-  test("#given a configured default the host never serves #when the bound elapses #then the admission proceeds at the bound with the loud line and nothing rejects", async () => {
+  test("#given the configured default enabled but never packaged #when the bound elapses #then the admission proceeds at the bound with the loud line and nothing rejects", async () => {
     const ctx = fakeContext()
     const manual = createManualClock()
     const observed = freshObservation()
     const warned = captureConsoleWarn()
     const runtime = await bootedRuntime(ctx, manual.clock, realEngineWithPipelineProbe(ctx, observed))
     try {
-      await materializeModel(ctx, "opencode", "big-pickle")
       await configureDefaultModel(ctx, "openai", "gpt-fake")
+      await materializeModel(ctx, "openai", "gpt-fake")
       await ctx.session.create({ id: "ses_model_c" })
       const admitted = admit(ctx, "c")
       for (let tick = 0; tick < 39; tick += 1) await pollTick(manual)
@@ -290,7 +170,8 @@ describe("first-session model gate", () => {
       expect(observed.ran, "the admission proceeded at the bound").toBe(true)
       const expiry = warned.lines.find((line) => line.includes("openai/gpt-fake"))
       expect(expiry, "one loud line names the configured model and the bound").toBeDefined()
-      expect(expiry, "the loud line names the last served model").toContain("opencode/big-pickle")
+      expect(expiry, "the loud line names the observed enabled state").toContain("enabled=true")
+      expect(expiry, "the loud line names the missing package").toContain("package=none")
       expect(expiry, "the loud line names the 10000ms bound").toContain("10000ms")
     } finally {
       warned.restore()
@@ -298,7 +179,7 @@ describe("first-session model gate", () => {
     }
   })
 
-  test("#given the default present but disabled #when it is enabled later #then the admission waits until the enable", async () => {
+  test("#given the default present with a catalog package but disabled #when it is enabled later #then the admission waits until the enable", async () => {
     const ctx = fakeContext()
     const manual = createManualClock()
     const observed = freshObservation()
@@ -306,11 +187,12 @@ describe("first-session model gate", () => {
     try {
       await configureDefaultModel(ctx, "openai", "gpt-fake")
       await materializeModel(ctx, "openai", "gpt-fake", false)
+      await landProviderPackage(ctx, "openai", "aisdk:openai")
       await ctx.session.create({ id: "ses_model_d" })
       const admitted = admit(ctx, "d")
       await pollTick(manual)
       await pollTick(manual)
-      expect(observed.ran, "the admission still waits while the host cannot serve the default").toBe(false)
+      expect(observed.ran, "the admission still waits while the default is disabled").toBe(false)
       await ctx.model.transform((editor) => {
         editor.update("openai", "gpt-fake", (model) => {
           model.enabled = true
@@ -319,9 +201,10 @@ describe("first-session model gate", () => {
       await pollTick(manual)
       await admitted
       expect(observed.ran, "the admission proceeded after the enable").toBe(true)
-      expect(observed.servedAtRun, "the host served the enabled default at pipeline run").toEqual({
+      expect(observed.servedAtRun, "the host served the enabled packaged default at pipeline run").toEqual({
         providerID: "openai",
         modelID: "gpt-fake",
+        package: "aisdk:openai",
       })
     } finally {
       await runtime.stop()
@@ -347,6 +230,7 @@ describe("first-session model gate", () => {
       await pollTick(manual)
       expect(observed.ran, "the admission still waits while the default is absent").toBe(false)
       await materializeModel(ctx, "openai", "gpt-fake")
+      await landProviderPackage(ctx, "openai", "aisdk:openai")
       await pollTick(manual)
       await admitted
       expect(observed.ran, "the admission proceeded after materialization").toBe(true)
