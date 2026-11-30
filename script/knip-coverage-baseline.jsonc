@@ -3277,8 +3277,6 @@
         "src/features/tmux-subagent/event-handlers.ts": ["exports"],
         // pre-existing at origin dev 4686e425b5: unused export(s) getColumnCount, getColumnWidth
         "src/features/tmux-subagent/pane-split-availability.ts": ["exports"],
-        // pre-existing at origin dev 4686e425b5: unused export(s) createSessionPollingController
-        "src/features/tmux-subagent/polling.ts": ["exports"],
         // pre-existing at origin dev 4686e425b5: unused export(s) coerceSessionCreatedEvent
         "src/features/tmux-subagent/session-created-event.ts": ["exports"],
         // pre-existing at origin dev 4686e425b5: unused export(s) parseSessionStatusMap
