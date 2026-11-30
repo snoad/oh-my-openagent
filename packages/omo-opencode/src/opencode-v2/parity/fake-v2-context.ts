@@ -93,6 +93,7 @@ export function createFakeV2Context(options?: FakeV2ContextOptions): FakeV2Conte
     skill: recordDomainMethods(skill.domain, "skill", calls),
     shell: recordDomainMethods(createShellDomain({ registry }), "shell", calls),
     __fire: (domain, name, event, fireOptions) => registry.fire(domain, name, event, fireOptions),
+    __registrySizes: () => registry.sizes(),
     __replay: (domain) => registry.replayTransforms(domain, freshEditors[domain]()),
     __sessions: sessionStore.sessions,
     __pushEvent: (event) => stream.push(event),
