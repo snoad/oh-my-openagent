@@ -55,7 +55,8 @@ export function createCompactionTodoSnapshot(ctx: V2RuntimePluginContext): {
           return
         }
         snapshots.set(sessionID, todos)
-      } catch {
+      } catch (error) {
+        console.warn("[opencode-v2] compaction todo snapshot capture skipped", { sessionID, error: String(error) })
         snapshots.delete(sessionID)
       }
     },
@@ -69,7 +70,8 @@ export function createCompactionTodoSnapshot(ctx: V2RuntimePluginContext): {
           return
         }
         await writeSessionTodos(storeCtx, sessionID, snapshot)
-      } catch {
+      } catch (error) {
+        console.warn("[opencode-v2] compaction todo snapshot restore skipped", { sessionID, error: String(error) })
         snapshots.delete(sessionID)
       } finally {
         snapshots.delete(sessionID)

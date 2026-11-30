@@ -33,6 +33,8 @@ export type V2CompactionHookEvent = {
 const capturedContext = new Map<string, string[]>()
 const restoredSessions = new Set<string>()
 
+type CompactionTodoSnapshot = ReturnType<typeof createCompactionTodoSnapshot>
+
 export function resetCompactionAdaptationStateForTesting(): void {
   capturedContext.clear()
   restoredSessions.clear()
@@ -48,7 +50,7 @@ function summaryOf(payload: V2EventPayload): string | undefined {
 async function onCompactionStarted(
   runtime: V2Runtime,
   event: V2IncomingEvent,
-  todoSnapshot: ReturnType<typeof createCompactionTodoSnapshot> | undefined,
+  todoSnapshot: CompactionTodoSnapshot,
 ): Promise<void> {
   const payload = payloadOf(event)
   if (payload === undefined) return
@@ -59,13 +61,13 @@ async function onCompactionStarted(
   await runtime.engine["experimental.session.compacting"]?.({ sessionID }, output)
   capturedContext.set(sessionID, [...output.context])
   restoredSessions.delete(sessionID)
-  await todoSnapshot?.capture(sessionID)
+  await todoSnapshot.capture(sessionID)
 }
 
 async function onCompactionEnded(
   runtime: V2Runtime,
   event: V2IncomingEvent,
-  todoSnapshot: ReturnType<typeof createCompactionTodoSnapshot> | undefined,
+  todoSnapshot: CompactionTodoSnapshot,
 ): Promise<void> {
   const payload = payloadOf(event)
   if (payload === undefined) return
@@ -79,7 +81,7 @@ async function onCompactionEnded(
     CompactionAutocontinueHook | undefined
   await autocontinue?.({ sessionID, ...(summary === undefined ? {} : { message: summary }) }, { enabled: false })
   capturedContext.delete(sessionID)
-  await todoSnapshot?.restore(sessionID)
+  await todoSnapshot.restore(sessionID)
 }
 
 async function onCompactionFailed(event: V2IncomingEvent): Promise<void> {
