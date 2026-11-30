@@ -336,7 +336,7 @@ SSE
 {"data":[{"id":"m1","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_ONE first turn before compaction"}]},{"type":"compaction","id":"msg_stub_comp","time":{"created":1},"status":"completed","reason":"manual","model":{"id":"gpt-fake","providerID":"openai"},"summary":"## Objective"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_AFTER after compaction"}]}]}
 JSON
   mkdir -p "$dir/req-j"
-  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Reply with exactly: OQA_J_ONE"}]}],"tools":[]}' > "$dir/req-j/requests.jsonl"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Reply with exactly: OQA_J_ONE"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"You MUST summarize the conversation above into a structured summary"}]}],"tools":[]}' > "$dir/req-j/requests.jsonl"
   # L-14 (task 35): the MCP child-process captures around the plugin reload.
   # Two lsp-tools-mcp stdio children before the reload, the same two after it.
   printf '%s\n%s\n' 'mcp_children: 2' 'child 41001' 'child 41002' > "$dir/process-baseline-before.txt"
@@ -637,9 +637,9 @@ main() {
     expect_row "$out/results.json" "L-25" "$want" "L-25 $label"
   }
   l25_case pass "true" "true"
-  l25_case ended-missing 'grep -v "session.compaction.ended" "$dir/events-j.sse" > "$dir/events-j.tmp" && mv "$dir/events-j.tmp" "$dir/events-j.sse"' "false"
-  l25_case started-missing 'grep -v "session.compaction.started" "$dir/events-j.sse" > "$dir/events-j.tmp" && mv "$dir/events-j.tmp" "$dir/events-j.sse"' "false"
-  l25_case marker-twice 'printf "%s\n" "[opencode-v2] hook experimental.compaction.autocontinue fired" >> "$dir/serve.out"' "false"
+  l25_case summary-request-missing 'jq -c ".input |= [.[] | select((.content[0].text // \"\") | contains(\"You MUST summarize\") | not)]" "$dir/req-j/requests.jsonl" > "$dir/req-j/requests.tmp" && mv "$dir/req-j/requests.tmp" "$dir/req-j/requests.jsonl"' "false"
+  l25_case compaction-record-missing 'jq ".data |= [.[] | select(.type != \"compaction\")]" "$dir/context-j.json" > "$dir/context-j.tmp" && mv "$dir/context-j.tmp" "$dir/context-j.json"' "false"
+  l25_case markers-missing 'sed -i "/hook experimental.session.compacting fired/d; /hook experimental.compaction.autocontinue/d" "$dir/serve.out"' "false"
   l25_case after-missing 'jq ".data |= [.[] | select(.id != \"m2\")]" "$dir/context-j.json" > "$dir/context-j.tmp" && mv "$dir/context-j.tmp" "$dir/context-j.json"' "false"
 
   # 2d. L-14 (wave-4 process baseline row, task 35): PASS on the good
