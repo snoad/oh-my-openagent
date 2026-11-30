@@ -3,6 +3,7 @@ import type { Hooks } from "@opencode-ai/plugin"
 import { subscribeV2RawEvents, type V2EventSubscriptionContext } from "../events/subscribe-v2-events"
 import { isRecord, payloadOf, stringField, type V2EventPayload, type V2IncomingEvent } from "../events/v2-event-payload"
 import type { CompactionAutocontinueHook } from "../../plugin/session-compacting"
+import { createCompactionTodoSnapshot } from "./compaction-todo-snapshot"
 import { sessionHookTarget } from "./adapt-prompt-hook"
 import { markHook } from "../runtime/hook-markers"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
@@ -44,7 +45,11 @@ function summaryOf(payload: V2EventPayload): string | undefined {
   return isRecord(result) ? stringField(result, "summary") : undefined
 }
 
-async function onCompactionStarted(runtime: V2Runtime, event: V2IncomingEvent): Promise<void> {
+async function onCompactionStarted(
+  runtime: V2Runtime,
+  event: V2IncomingEvent,
+  todoSnapshot: ReturnType<typeof createCompactionTodoSnapshot> | undefined,
+): Promise<void> {
   const payload = payloadOf(event)
   if (payload === undefined) return
   const sessionID = stringField(payload, "sessionID")
@@ -54,9 +59,14 @@ async function onCompactionStarted(runtime: V2Runtime, event: V2IncomingEvent): 
   await runtime.engine["experimental.session.compacting"]?.({ sessionID }, output)
   capturedContext.set(sessionID, [...output.context])
   restoredSessions.delete(sessionID)
+  await todoSnapshot?.capture(sessionID)
 }
 
-async function onCompactionEnded(runtime: V2Runtime, event: V2IncomingEvent): Promise<void> {
+async function onCompactionEnded(
+  runtime: V2Runtime,
+  event: V2IncomingEvent,
+  todoSnapshot: ReturnType<typeof createCompactionTodoSnapshot> | undefined,
+): Promise<void> {
   const payload = payloadOf(event)
   if (payload === undefined) return
   const sessionID = stringField(payload, "sessionID")
@@ -69,6 +79,7 @@ async function onCompactionEnded(runtime: V2Runtime, event: V2IncomingEvent): Pr
     CompactionAutocontinueHook | undefined
   await autocontinue?.({ sessionID, ...(summary === undefined ? {} : { message: summary }) }, { enabled: false })
   capturedContext.delete(sessionID)
+  await todoSnapshot?.restore(sessionID)
 }
 
 async function onCompactionFailed(event: V2IncomingEvent): Promise<void> {
@@ -93,13 +104,15 @@ export async function registerCompactionHookAdapters(input: {
   })
   const rawCtx = input.ctx as V2RuntimePluginContext & V2EventSubscriptionContext
   const runtime = input.runtime
+  // task 32: the V1 preserver restores todos through a V1-host module absent on OpenCode 2
+  const todoSnapshot = createCompactionTodoSnapshot(input.ctx)
   subscribeV2RawEvents(
     rawCtx,
     [
-      { types: ["session.compaction.started"], onEvent: (event) => onCompactionStarted(runtime, event) },
+      { types: ["session.compaction.started"], onEvent: (event) => onCompactionStarted(runtime, event, todoSnapshot) },
       {
         types: ["session.compaction.ended"],
-        onEvent: (event) => onCompactionEnded(runtime, event),
+        onEvent: (event) => onCompactionEnded(runtime, event, todoSnapshot),
       },
       { types: ["session.compaction.failed"], onEvent: (event) => onCompactionFailed(event) },
     ],
