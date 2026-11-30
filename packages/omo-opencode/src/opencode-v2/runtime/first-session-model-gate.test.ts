@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from "bun:test"
 import { buildModelMirror, buildProviderMirror } from "../registration/provider-model-contributions"
 import { createFakeV2Context, type FakeV2Context } from "../parity/fake-v2-context"
 import { createFakeV2SideEffects } from "../parity/fake-v2-side-effects"
+import type { FakeRegistration } from "../parity/fake-v2-registry"
 import type { V2RuntimeClock } from "./first-session-gate"
 import { startV2Runtime, type V2EngineHooks, type V2EngineServer, type V2RuntimeDeps } from "./start-v2-runtime"
 import { resetV2ProcessStateForTesting } from "./v2-runtime-deps"
@@ -72,10 +73,17 @@ async function pollTick(manual: ReturnType<typeof createManualClock>): Promise<v
 async function readModelRegistry(ctx: FakeV2Context): Promise<{ requested: ModelRef | undefined; ready: boolean }> {
   let requested: ModelRef | undefined
   let ready = false
-  await ctx.model.transform((editor) => {
-    requested = editor.default.get()
-    ready = requested !== undefined && editor.get(requested.providerID, requested.modelID)?.enabled === true
-  })
+  // The probe read releases its registration (the fake keeps a captured
+  // transform until dispose), so only the code under test can leave one behind.
+  let registration: FakeRegistration | undefined
+  try {
+    registration = await ctx.model.transform((editor) => {
+      requested = editor.default.get()
+      ready = requested !== undefined && editor.get(requested.providerID, requested.modelID)?.enabled === true
+    })
+  } finally {
+    await registration?.dispose()
+  }
   return { requested, ready }
 }
 
@@ -259,6 +267,50 @@ describe("first-session model gate", () => {
       await admitted
       expect(observed.ran, "the admission proceeded after the enable").toBe(true)
       expect(observed.readyAtRun, "the registry served an enabled default at pipeline run").toBe(true)
+    } finally {
+      await runtime.stop()
+    }
+  })
+
+  test("#given an admission that waits through poll ticks #when it settles #then no model transform registered by the gate stays captured", async () => {
+    // The host keeps every transform captured and re-runs it on every rebuild
+    // until dispose, and the registration wave leaves its own captured model
+    // transforms behind, so the observable is the delta across the admission:
+    // the gate must add and dispose, leaving no capture of its own.
+    const ctx = fakeContext()
+    const manual = createManualClock()
+    const observed = freshObservation()
+    const runtime = await bootedRuntime(ctx, manual.clock, realEngineWithPipelineProbe(ctx, observed))
+    try {
+      await configureDefaultModel(ctx, "openai", "gpt-fake")
+      await ctx.session.create({ id: "ses_model_e" })
+      const baseline = ctx.__transformCount("model")
+      const admitted = admit(ctx, "e")
+      await pollTick(manual)
+      await pollTick(manual)
+      await pollTick(manual)
+      expect(observed.ran, "the admission still waits while the default is absent").toBe(false)
+      await materializeModel(ctx, "openai", "gpt-fake")
+      await pollTick(manual)
+      await admitted
+      expect(observed.ran, "the admission proceeded after materialization").toBe(true)
+      expect(ctx.__transformCount("model"), "the waiting admission leaves no captured model transform").toBe(baseline)
+    } finally {
+      await runtime.stop()
+    }
+  })
+
+  test("#given no configured default model #when the first admission returns immediately #then the gate leaves no captured model transform", async () => {
+    const ctx = fakeContext()
+    const manual = createManualClock()
+    const observed = freshObservation()
+    const runtime = await bootedRuntime(ctx, manual.clock, realEngineWithPipelineProbe(ctx, observed))
+    try {
+      await ctx.session.create({ id: "ses_model_f" })
+      const baseline = ctx.__transformCount("model")
+      await admit(ctx, "f")
+      expect(observed.ran, "the pipeline ran without waiting on any model").toBe(true)
+      expect(ctx.__transformCount("model"), "the immediate admission leaves no captured model transform").toBe(baseline)
     } finally {
       await runtime.stop()
     }

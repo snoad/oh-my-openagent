@@ -7,7 +7,7 @@
 import { createAgentDomain, createToolDomain } from "./fake-v2-editors"
 import { createCommandDomain, createMcpDomain, createSkillDomain } from "./fake-v2-mcp-command-skill-domains"
 import { createProviderModelDomains } from "./fake-v2-provider-model-domains"
-import { createDefaultScheduler, createEventStream, createHookRegistry } from "./fake-v2-registry"
+import { createEventStream, createHookRegistry, type FakeScheduler } from "./fake-v2-registry"
 import { createSessionStore } from "./fake-v2-session-store"
 import { createPermissionDomain, createPluginDomain, createShellDomain } from "./fake-v2-support-domains"
 import { createRpcDomain, createStorageDomain } from "./fake-v2-rpc-storage-domains"
@@ -95,11 +95,22 @@ export function createFakeV2Context(options?: FakeV2ContextOptions): FakeV2Conte
     shell: recordDomainMethods(createShellDomain({ registry }), "shell", calls),
     __fire: (domain, name, event, fireOptions) => registry.fire(domain, name, event, fireOptions),
     __registrySizes: () => registry.sizes(),
+    __transformCount: (domain) => registry.transformCount(domain),
     __replay: (domain) => registry.replayTransforms(domain, freshEditors[domain]()),
     __sessions: sessionStore.sessions,
     __pushEvent: (event) => stream.push(event),
     __calls: calls,
     __storage: storage,
     __scheduler: scheduler,
+  }
+}
+
+function createDefaultScheduler(): FakeScheduler {
+  return {
+    now: () => Date.now(),
+    setTimeout: (callback, ms) => {
+      const handle = setTimeout(callback, ms)
+      return () => clearTimeout(handle)
+    },
   }
 }

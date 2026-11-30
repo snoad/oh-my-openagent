@@ -1,4 +1,4 @@
-import type { V2ShimModelDefaultRef, V2ShimModelEditor } from "../client/shim-context"
+import type { V2ShimModelDefaultRef, V2ShimModelEditor, V2ShimModelTransformRegistration } from "../client/shim-context"
 import type { V2RuntimeClock } from "./first-session-gate"
 
 // The model half of the first-session settlement (the second variant of the
@@ -27,7 +27,7 @@ export type FirstSessionModelGateOptions = {
   // narrowed to the model editor transform.
   readonly ctx: {
     readonly model: {
-      readonly transform: (callback: (editor: V2ShimModelEditor) => void) => Promise<unknown>
+      readonly transform: (callback: (editor: V2ShimModelEditor) => void) => Promise<V2ShimModelTransformRegistration>
     }
   }
   readonly boundMs?: number
@@ -46,10 +46,18 @@ async function readDefaultModelReadiness(ctx: FirstSessionModelGateOptions["ctx"
 }> {
   let requested: V2ShimModelDefaultRef | undefined
   let ready = false
-  await ctx.model.transform((editor) => {
-    requested = editor.default.get()
-    ready = requested !== undefined && editor.get(requested.providerID, requested.modelID)?.enabled === true
-  })
+  let registration: V2ShimModelTransformRegistration | undefined
+  try {
+    registration = await ctx.model.transform((editor) => {
+      requested = editor.default.get()
+      ready = requested !== undefined && editor.get(requested.providerID, requested.modelID)?.enabled === true
+    })
+  } finally {
+    // One-shot probe read: the host keeps every transform captured and re-runs
+    // it on every registry rebuild until disposed, so the gate releases the
+    // registration as soon as this read completed, also when the read failed.
+    await registration?.dispose()
+  }
   return { requested, ready }
 }
 

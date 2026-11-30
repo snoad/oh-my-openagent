@@ -85,6 +85,13 @@ export type V2ShimModelEditor = {
   readonly default: { readonly get: () => V2ShimModelDefaultRef | undefined }
 }
 
+// The pinned 2.4.1 promise registration (plugin/src/promise/registration.ts):
+// transform resolves to { dispose } and the host keeps the callback captured,
+// re-running it on every rebuild, until dispose removes it.
+export type V2ShimModelTransformRegistration = {
+  readonly dispose: () => Promise<void>
+}
+
 export type V2ShimContext = {
   readonly session: V2ShimSessionDomain
   readonly agent: {
@@ -105,6 +112,6 @@ export type V2ShimContext = {
   readonly model: {
     readonly list: () => Promise<{ readonly data: ReadonlyArray<V2ShimModelInfo> }>
     readonly default?: () => Promise<{ readonly data: V2ShimModelInfo | null }>
-    readonly transform: (callback: (editor: V2ShimModelEditor) => void) => Promise<unknown>
+    readonly transform: (callback: (editor: V2ShimModelEditor) => void) => Promise<V2ShimModelTransformRegistration>
   }
 }
