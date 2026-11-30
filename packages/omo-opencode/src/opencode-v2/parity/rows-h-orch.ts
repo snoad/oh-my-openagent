@@ -7,6 +7,7 @@ import { hOrchBackgroundRows } from "./rows-h-orch-background"
 import { hOrchDelegationRows } from "./rows-h-orch-delegation"
 // task 35: monitor, openclaw, Claude Code hooks and interactive bash rows
 import { hOrchMonitorRows } from "./rows-h-orch-monitor"
+import { hOrchOpenclawRows } from "./rows-h-orch-openclaw"
 import {
   registerCompactionHookAdapters,
   resetCompactionAdaptationStateForTesting,
@@ -161,4 +162,6 @@ export const hOrchRows: ParityRow[] = [
   ...hOrchDelegationRows,
   // task 35: monitor rows
   ...hOrchMonitorRows,
+  // task 35: openclaw rows
+  ...hOrchOpenclawRows,
 ]
