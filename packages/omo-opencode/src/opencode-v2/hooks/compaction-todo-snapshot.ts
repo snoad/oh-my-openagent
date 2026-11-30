@@ -1,8 +1,4 @@
-import {
-  readSessionTodos,
-  writeSessionTodos,
-  type TodoStoreContext,
-} from "../registration/todo-store"
+import { readSessionTodos, writeSessionTodos, type TodoStoreContext } from "../registration/todo-store"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 
 // The compaction todo snapshot (plan task 32): the V1 compaction-todo
@@ -18,7 +14,10 @@ import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 type SnapshotTodo = Record<string, unknown>
 
 const ATLAS_BOOTSTRAP_IDS = new Set(["orchestrate-plan", "pass-final-wave"])
-const ATLAS_BOOTSTRAP_CONTENTS = new Set(["Complete ALL implementation tasks", "Pass Final Verification Wave - ALL reviewers APPROVE"])
+const ATLAS_BOOTSTRAP_CONTENTS = new Set([
+  "Complete ALL implementation tasks",
+  "Pass Final Verification Wave - ALL reviewers APPROVE",
+])
 
 function isAtlasBootstrapTodo(todo: SnapshotTodo): boolean {
   return (

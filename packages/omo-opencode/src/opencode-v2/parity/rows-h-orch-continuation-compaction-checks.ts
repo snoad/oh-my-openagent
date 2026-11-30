@@ -81,13 +81,10 @@ export async function checkCompactionTodosRestoreOnLoss(): Promise<void> {
       sessionID: COMPACT_SESSION,
       summary: "the finished summary",
     })
-    await waitForObservation(
-      () => {
-        const todos = metadataTodosOf(ctx, COMPACT_SESSION)
-        return Array.isArray(todos) && todos.length === PENDING_TODOS.length ? true : undefined
-      },
-      "restored todo snapshot",
-    )
+    await waitForObservation(() => {
+      const todos = metadataTodosOf(ctx, COMPACT_SESSION)
+      return Array.isArray(todos) && todos.length === PENDING_TODOS.length ? true : undefined
+    }, "restored todo snapshot")
     const restored = metadataTodosOf(ctx, COMPACT_SESSION) as Array<{ content?: string; status?: string }>
     expect(restored.map((todo) => todo.content)).toContain("keep the boulder rolling")
     expect(restored.map((todo) => todo.status)).toContain("pending")
@@ -109,7 +106,9 @@ export async function checkCompactionTodosNoOverwrite(): Promise<void> {
     await seedSessionTodos(ctx, COMPACT_KEEP_SESSION, PENDING_TODOS)
 
     await pushCompactionEvent(ctx, "session.compaction.started", { sessionID: COMPACT_KEEP_SESSION })
-    await seedSessionTodos(ctx, COMPACT_KEEP_SESSION, [{ content: "fresh post compaction work", status: "in_progress" }])
+    await seedSessionTodos(ctx, COMPACT_KEEP_SESSION, [
+      { content: "fresh post compaction work", status: "in_progress" },
+    ])
 
     await pushCompactionEvent(ctx, "session.compaction.ended", {
       sessionID: COMPACT_KEEP_SESSION,
