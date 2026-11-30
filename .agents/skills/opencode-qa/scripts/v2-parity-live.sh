@@ -723,20 +723,31 @@ oqa_pl_capture_mcp_children() {
 
 # The reload edge re-creates the per-location MCP children asynchronously: the
 # respawn can lag the stats line by seconds (measured ~14s with the remote
-# MCPs reconnecting), so the after capture OBSERVES until the count returns to
-# the baseline or the bound expires, then snapshots what it sees; the L-14
-# check still asserts equality, so a timeout fails honestly. Each tick is a
-# real ps observation (no timer primitive), which also throttles the loop.
-oqa_pl_capture_mcp_children_settled() {
-  local out_file="$1" server_pid="$2" baseline="$3" start=$SECONDS count
-  while :; do
-    count="$(ps -e -o pid=,ppid=,args= 2>/dev/null \
-      | awk -v p="$server_pid" '$2 == p && index($0, "lsp-tools-mcp/dist/cli.js") > 0' \
-      | wc -l | tr -d ' ')"
-    [ "$count" = "$baseline" ] && break
-    [ $((SECONDS - start)) -ge 30 ] && break
-  done
-  oqa_pl_capture_mcp_children "$out_file" "$server_pid"
+# MCPs reconnecting). The settle observable is the host log's own MCP
+# readiness line, the same one the steady window trusts (serve.out never
+# carries it): wait for as many NEW `message="mcp connected"` lines after the
+# pre-reload line offset as the pre-reload count, then snapshot eagerly. A
+# wait that hits its bound still captures: the L-14 check asserts equality on
+# what lands, so a leaked or lost child fails honestly. The following tail
+# runs with a known pid and is killed and reaped before the return (a log
+# that stops growing would otherwise leave it behind). OQA_PL_MCP_WAIT_SECS
+# bounds the wait (default 30); the self-test shrinks it. Import-mode safe.
+OQA_PL_MCP_WAIT_SECS="${OQA_PL_MCP_WAIT_SECS:-30}"
+
+oqa_pl_wait_mcp_reconnected() {
+  local host_log="$1" offset="$2" expected="${3:-0}"
+  [ "$expected" -gt 0 ] 2>/dev/null || return 0
+  local fifo_dir fifo tail_pid="" rc=0
+  fifo_dir="$(mktemp -d "${TMPDIR:-/tmp}/oqa-pl-mcp.XXXXXXXX")" || return 1
+  fifo="$fifo_dir/follow"
+  mkfifo "$fifo" || { rm -rf "$fifo_dir"; return 1; }
+  tail -n +"$((offset + 1))" -f "$host_log" > "$fifo" 2>/dev/null &
+  tail_pid=$!
+  timeout -k 5 "$OQA_PL_MCP_WAIT_SECS" grep -m "$expected" 'message="mcp connected"' "$fifo" > /dev/null 2>&1 || rc=$?
+  kill "$tail_pid" 2>/dev/null || true
+  wait "$tail_pid" 2>/dev/null || true
+  rm -rf "$fifo_dir"
+  return "$rc"
 }
 
 # Import mode: the self-test sources this file to exercise the verdict
@@ -1047,9 +1058,6 @@ JSON
     timeout -k 5 60 grep -m1 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/j.events.sse") > /dev/null \
       && oqa_pl_log "the pre-compaction turn closed" \
       || oqa_pl_log "the pre-compaction turn never closed within 60s (failure QA path: L-25 assertions fail)"
-    kill "$j_evt_pid" 2>/dev/null || true
-    wait "$j_evt_pid" 2>/dev/null || true
-    cp "$WORK_DIR/j.events.sse" "$EV_LIVE/events-j.sse" 2>/dev/null || true
     curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' -d '{}' \
       "$OQA_V2_SERVER_URL/api/session/$sid_j/compact" > /dev/null 2>&1 || true
     oqa_pl_log "explicit compaction posted for $sid_j"
@@ -1059,6 +1067,12 @@ JSON
     timeout -k 5 120 grep -q -m1 "hook experimental.compaction.autocontinue fired" <(tail -n +1 -f "$OQA_V2_SANDBOX/serve.out") \
       && oqa_pl_log "the compaction restore marker landed" \
       || oqa_pl_log "the compaction restore marker never landed within 120s (failure QA path: L-25 assertions fail)"
+    # The first stream stays alive across the compact POST so the
+    # session.compaction.started/ended events land in the L-25 capture; it is
+    # killed only after the restore marker.
+    kill "$j_evt_pid" 2>/dev/null || true
+    wait "$j_evt_pid" 2>/dev/null || true
+    cp "$WORK_DIR/j.events.sse" "$EV_LIVE/events-j.sse" 2>/dev/null || true
     rm -f "$WORK_DIR/j2.events.sse"
     ( curl -s -m 120 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/j2.events.sse" 2>/dev/null ) &
     j_evt_pid=$!
@@ -1220,6 +1234,16 @@ JSON
   # fresh registration; scenario d drives the scripted grep tool call and
   # scenario e captures the visible tool set after the config change.
   oqa_pl_log "triggering the plugin reload so the previous runtimes emit their stats lines..."
+  # task 35: pre-reload MCP readiness observable for the L-14 settle wait:
+  # the host-log `mcp connected` count and the line offset the after-capture
+  # follows from (the line the steady window trusts).
+  local mcp_log_now mcp_connected_before mcp_log_offset
+  mcp_log_now="$(oqa_v2_log_path)/opencode.log"
+  mcp_connected_before="$(grep -c 'message="mcp connected"' "$mcp_log_now" 2>/dev/null)"
+  mcp_connected_before="${mcp_connected_before:-0}"
+  mcp_log_offset="$(awk 'END{print NR}' "$mcp_log_now" 2>/dev/null)"
+  mcp_log_offset="${mcp_log_offset:-0}"
+  oqa_pl_log "L-14 pre-reload mcp connected lines: $mcp_connected_before at offset $mcp_log_offset"
   oqa_pl_reload_for_stats "$OQA_V2_SANDBOX/serve.out" "$cfg_dir/opencode.json" "$cfg_body" || true
 
   local sid_d="" sid_e="" st_post
@@ -1257,11 +1281,15 @@ JSON
       > "$EV_LIVE/context-$ctx_key.json" 2>/dev/null || true
   done
 
-  # task 35: L-14 after-reload capture; the d/e scenarios gave the MCP
-  # reconnects time, and the settled capture observes until the count is back
-  # at the baseline (or the bound expires and the check fails on what lands).
-  oqa_pl_capture_mcp_children_settled "$EV_LIVE/process-baseline-after.txt" "$OQA_V2_SERVER_PID" \
-    "$(awk '/^mcp_children:/ {print $2; exit}' "$EV_LIVE/process-baseline-before.txt" 2>/dev/null || echo "")"
+  # task 35: L-14 after-reload capture; the reload respawns the MCP children
+  # asynchronously, so the settle gate waits on the host log's readiness
+  # observable (as many NEW `mcp connected` lines after the pre-reload
+  # offset as the pre-reload count) before the eager snapshot. A timed-out
+  # wait still captures: the L-14 check asserts equality on what lands, so a
+  # leaked or lost child fails honestly.
+  oqa_pl_wait_mcp_reconnected "$mcp_log_now" "$mcp_log_offset" "$mcp_connected_before" \
+    || oqa_pl_log "the mcp reconnect wait hit its ${OQA_PL_MCP_WAIT_SECS}s bound (failure QA path: L-14 asserts equality on what landed)"
+  oqa_pl_capture_mcp_children "$EV_LIVE/process-baseline-after.txt" "$OQA_V2_SERVER_PID"
   oqa_pl_log "L-14 MCP child capture after the reload: $(head -1 "$EV_LIVE/process-baseline-after.txt" 2>/dev/null || echo missing)"
 
   # The registration convergence pin: the host is idle here (every scenario

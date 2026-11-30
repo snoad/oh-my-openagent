@@ -1004,6 +1004,40 @@ driver_tests() {
   fi
   unset OQA_PL_PLUGIN_BUNDLE OQA_PL_RELOAD_POLL_SECS
 
+  # 6f-bis. L-14 settle wait: the wait returns once the expected number of NEW
+  # `mcp connected` lines land after the offset, and holds to its bound when
+  # they never land. The landed case appends through a background node timer
+  # (no sleep); the never case proves the bound through its elapsed time. The
+  # bound is the OQA_PL_MCP_WAIT_SECS variable, shrunk for the self-test.
+  local mdir mlog moffset m_pid m_start m_rc m_elapsed
+  mkdir -p "$TMP/dtmcpwait"
+  mdir="$TMP/dtmcpwait"
+  mlog="$mdir/host.log"
+  OQA_PL_MCP_WAIT_SECS=3
+  printf 'level=INFO message="mcp connected" role=server\nlevel=INFO message="mcp connected" role=server\n' > "$mlog"
+  moffset="$(awk 'END{print NR}' "$mlog")"
+  node -e 'const fs=require("fs");setTimeout(()=>{for(let i=0;i<2;i++)fs.appendFileSync(process.argv[1],"level=INFO message=\"mcp connected\" role=server\n")},400)' "$mlog" &
+  m_pid=$!
+  m_rc=0; oqa_pl_wait_mcp_reconnected "$mlog" "$moffset" 2 || m_rc=$?
+  wait "$m_pid" 2>/dev/null || true
+  if [ "$m_rc" -eq 0 ] && [ "$(grep -c 'message="mcp connected"' "$mlog")" -eq 4 ]; then
+    oqa_st_pass "driver: mcp wait returns once the expected new mcp connected lines land"
+  else
+    bad "driver: mcp wait did not return on the landed lines (rc=$m_rc)"
+    driver_fails=$((driver_fails + 1))
+  fi
+  printf 'level=INFO message="server started" role=server\n' > "$mlog"
+  m_start=$SECONDS
+  m_rc=0; oqa_pl_wait_mcp_reconnected "$mlog" 1 2 || m_rc=$?
+  m_elapsed=$((SECONDS - m_start))
+  if [ "$m_rc" -ne 0 ] && [ "$m_elapsed" -ge 2 ] && [ "$m_elapsed" -le 8 ]; then
+    oqa_st_pass "driver: mcp wait holds to its bound when the lines never land"
+  else
+    bad "driver: mcp wait never-case wrong (rc=$m_rc elapsed=${m_elapsed}s)"
+    driver_fails=$((driver_fails + 1))
+  fi
+  unset OQA_PL_MCP_WAIT_SECS
+
   # 6g-bis. registration idle window (the PR #4 convergence pin, quiet-tail
   # rule): PASS on a quiet host, PASS when events only land in the first half
   # (one absorbed late host change), FAIL on an event in the last half, FAIL
