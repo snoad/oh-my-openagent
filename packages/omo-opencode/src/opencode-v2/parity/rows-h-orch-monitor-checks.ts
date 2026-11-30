@@ -13,13 +13,12 @@ import {
   expectMonitorProbeTokenization,
   monitorProbeCommand,
   waitForMonitorExitRecorded,
+  waitForMonitoredLine,
 } from "./rows-h-orch-monitor-probe"
 import { bootToolFamilyEngine, stopToolFamilyBoot, type ToolFamilyBoot } from "./rows-h-reg-tools"
 
 // The real-engine check bodies of the wave-4 H-ORCH monitor rows (plan task
-// 35): the four monitor_* tools answer through the real engine over the shim
-// and the output injector admits the batch through the prompt-async gate
-// onto the fake ctx. rows-h-orch-monitor.ts holds the row ledger.
+// 35); rows-h-orch-monitor.ts holds the row ledger.
 
 const MON_PARENT = "ses_mon_parent"
 const MON_LINE = "OQA_MONITORED_LINE_42"
@@ -111,8 +110,7 @@ async function checkMonitorToolsAnswerThroughShim(): Promise<void> {
       const admission = monitorAdmissionsOnto(boot.ctx)[0]
       return admission?.text.includes(MON_LINE) === true ? admission : undefined
     }, "monitor output admission")
-    // the probe child exits right after its one line; the stop below answers
-    // against the already exited monitor (the group kill is a no-op there)
+    // the probe exits right after its one line; the stop answers against the already exited monitor
     const list = await waitForMonitorExitRecorded(() =>
       executeMonitorTool(boot, "monitor_list", { include_exited: true }),
     )
@@ -140,12 +138,15 @@ async function checkMonitorInjectorDefersOnBusy(): Promise<void> {
 
     // when: the batch flushes while the parent reads busy through the shim
     // status map; the gate refuses and the injector defers
-    await executeMonitorTool(boot, "monitor_start", { command: monitorProbeCommand(), label: MON_LABEL })
+    const start = await executeMonitorTool(boot, "monitor_start", { command: monitorProbeCommand(), label: MON_LABEL })
+    const monitorID = /monitor_id: (mon_[A-Za-z0-9]+)/.exec(start)?.[1]
+    // the bun probe boots slower than the echo child this row replaced:
+    // observe the line first or the zero assertion below passes vacuously
+    await waitForMonitoredLine(() => executeMonitorTool(boot, "monitor_output", { monitor_id: monitorID ?? "missing" }))
     await settleTurns(120)
     expect(monitorAdmissionsOnto(boot.ctx), "the injector dispatched onto a busy session").toHaveLength(0)
 
-    // the translated session.idle event drives the manager flush; the gate
-    // now admits the batch exactly once and a second idle edge adds nothing
+    // the idle edge drives the manager flush; the batch is admitted exactly once
     markSessionBusy(boot.ctx, MON_PARENT, false)
     boot.ctx.__pushEvent({ type: "session.idle", data: { sessionID: MON_PARENT } })
     await waitForObservation(

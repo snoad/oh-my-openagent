@@ -46,3 +46,18 @@ export async function waitForMonitorExitRecorded(listTool: () => Promise<string>
     await new Promise<void>((resolve) => setTimeout(resolve, 5))
   }
 }
+
+// Bounded observable poll on the real output tool: the probe child is the bun
+// runtime and boots slower than the echo child this row replaced, so a
+// deferral check that only settles turns can judge before the line exists.
+// monitor_output reads the retained ring buffer without draining it, so the
+// poll is side-effect free for the batcher flush it precedes.
+export async function waitForMonitoredLine(outputTool: () => Promise<string>): Promise<string> {
+  const deadline = Date.now() + 4000
+  for (;;) {
+    const output = await outputTool()
+    if (output.includes(MON_LINE)) return output
+    if (Date.now() >= deadline) throw new Error("the monitor output never carried the monitored line within 4000ms")
+    await new Promise<void>((resolve) => setTimeout(resolve, 5))
+  }
+}
