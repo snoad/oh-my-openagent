@@ -248,11 +248,12 @@ describe("startV2Runtime", () => {
     const runtime = await startV2Runtime(ctx, { engineFactory: () => engine, sideEffects })
 
     // then: the runtime resolved only after the armed window fired and its
-    // recompute ran: five adapter-chain recomputes (the plan-source initial
-    // pass plus one awaited recompute per recompute-driving adapter) plus the
-    // one debounced recompute the mid-boot event armed; on the code without
-    // the drain the resolve happens while that window is still armed
-    expect(calls.length, "the debounced recompute ran before the runtime resolved").toBe(6)
+    // recompute ran: six adapter-chain recomputes (the plan-source initial
+    // pass plus one awaited recompute per recompute-driving adapter plus the
+    // awaited post-init restore pass) plus the one debounced recompute the
+    // mid-boot event armed; on the code without the drain the resolve
+    // happens while that window is still armed
+    expect(calls.length, "the debounced recompute ran before the runtime resolved").toBe(7)
     expect(runtime.planSource?.getPlan()?.agents.added["omo-sentinel"]).toBeDefined()
     await runtime.stop()
   })

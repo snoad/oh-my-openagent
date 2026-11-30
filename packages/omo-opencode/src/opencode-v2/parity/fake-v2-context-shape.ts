@@ -90,6 +90,7 @@ export type FakeV2Context = {
   readonly __sessions: ReadonlyMap<string, FakeSessionRecord>
   readonly __pushEvent: (event: FakeV2Event) => void
   readonly __calls: readonly FakeCall[]
+  readonly __registrySizes: () => { readonly hooks: number; readonly transforms: number }
   readonly __storage: ReadonlyMap<string, FakeJsonValue>
   readonly __scheduler: FakeScheduler
 }

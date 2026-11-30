@@ -1,4 +1,5 @@
 import type { V2EngineHooks } from "./start-v2-runtime"
+import type { FirstSessionGate } from "./first-session-gate"
 import { activeV2Runtimes, releaseV2ProcessDep, type V2RuntimeTracker } from "./v2-runtime-deps"
 import type { PlanSource } from "../registration/plan-source"
 
@@ -23,6 +24,9 @@ export type V2Runtime = {
   // the snapshot through it. Assigned by the plan-source adapter after the
   // runtime record is built; optional for the hand-built row harnesses.
   planSource?: PlanSource
+  // The first-session settlement gate; assigned by startV2Runtime before the
+  // adapter chain runs. The hand-built row harnesses omit it.
+  firstSessionGate?: FirstSessionGate
   readonly stop: () => Promise<void>
   stopped: boolean
 }
@@ -34,6 +38,7 @@ export async function stopV2Runtime(runtime: V2Runtime): Promise<void> {
     activeV2Runtimes.delete(runtime.directory)
   }
   runtime.abort.abort()
+  runtime.firstSessionGate?.dispose()
   for (const subscription of runtime.subscriptions ?? []) {
     await subscription.stop()
   }
