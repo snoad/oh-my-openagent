@@ -1117,6 +1117,14 @@ JSON
   oqa_v2_api GET /api/command > "$EV_LIVE/command-api.json" 2>/dev/null || printf '{"data":[]}' > "$EV_LIVE/command-api.json"
   local command_api_capture="$EV_LIVE/command-api.json"
 
+  # task 35: L-14 baseline capture BEFORE the live runner and the reload:
+  # the MCP servers are connected (the steady window proved it) and neither
+  # the runner nor the reload has spawned or reaped a child yet, so the
+  # count is the pre-reload baseline the check compares against.
+  mkdir -p "$EV_LIVE"
+  oqa_pl_capture_mcp_children "$EV_LIVE/process-baseline-before.txt" "$OQA_V2_SERVER_PID"
+  oqa_pl_log "L-14 MCP child baseline captured: $(head -1 "$EV_LIVE/process-baseline-before.txt" 2>/dev/null || echo missing)"
+
   local serve_location="$OQA_V2_SANDBOX/tmp"
   cat > "$WORK_DIR/manifest.json" <<JSON
 {
@@ -1195,10 +1203,6 @@ JSON
   # captures (L-10, L-16): after the reload the plugin is active again with a
   # fresh registration; scenario d drives the scripted grep tool call and
   # scenario e captures the visible tool set after the config change.
-  # task 35: L-14 baseline capture immediately before the reload trigger.
-  mkdir -p "$EV_LIVE"
-  oqa_pl_capture_mcp_children "$EV_LIVE/process-baseline-before.txt" "$OQA_V2_SERVER_PID"
-  oqa_pl_log "L-14 MCP child baseline captured: $(head -1 "$EV_LIVE/process-baseline-before.txt" 2>/dev/null || echo missing)"
   oqa_pl_log "triggering the plugin reload so the previous runtimes emit their stats lines..."
   oqa_pl_reload_for_stats "$OQA_V2_SANDBOX/serve.out" "$cfg_dir/opencode.json" "$cfg_body" || true
 
