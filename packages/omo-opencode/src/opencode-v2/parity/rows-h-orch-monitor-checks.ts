@@ -9,6 +9,11 @@ import { MonitorConfigSchema } from "../../config/schema/monitor"
 
 import type { FakeV2Context } from "./fake-v2-context"
 import { unsafeCast, waitForObservation, settleTurns } from "./rows-h-orch-background-checks"
+import {
+  expectMonitorProbeTokenization,
+  monitorProbeCommand,
+  waitForMonitorExitRecorded,
+} from "./rows-h-orch-monitor-probe"
 import { bootToolFamilyEngine, stopToolFamilyBoot, type ToolFamilyBoot } from "./rows-h-reg-tools"
 
 // The real-engine check bodies of the wave-4 H-ORCH monitor rows (plan task
@@ -96,14 +101,21 @@ async function checkMonitorToolsAnswerThroughShim(): Promise<void> {
   try {
     await boot.ctx.session.create({ id: MON_PARENT })
 
+    // given: the spawn argv shape this row relies on, pinned pure
+    expectMonitorProbeTokenization()
+
     // when
-    const start = await executeMonitorTool(boot, "monitor_start", { command: `echo ${MON_LINE}`, label: MON_LABEL })
+    const start = await executeMonitorTool(boot, "monitor_start", { command: monitorProbeCommand(), label: MON_LABEL })
     const monitorID = /monitor_id: (mon_[A-Za-z0-9]+)/.exec(start)?.[1]
     const listed = await waitForObservation(() => {
       const admission = monitorAdmissionsOnto(boot.ctx)[0]
       return admission?.text.includes(MON_LINE) === true ? admission : undefined
     }, "monitor output admission")
-    const list = await executeMonitorTool(boot, "monitor_list", { include_exited: true })
+    // the probe child exits right after its one line; the stop below answers
+    // against the already exited monitor (the group kill is a no-op there)
+    const list = await waitForMonitorExitRecorded(() =>
+      executeMonitorTool(boot, "monitor_list", { include_exited: true }),
+    )
     const output = await executeMonitorTool(boot, "monitor_output", { monitor_id: monitorID ?? "missing" })
     const stop = await executeMonitorTool(boot, "monitor_stop", { monitor_id: monitorID ?? "missing" })
 
@@ -128,7 +140,7 @@ async function checkMonitorInjectorDefersOnBusy(): Promise<void> {
 
     // when: the batch flushes while the parent reads busy through the shim
     // status map; the gate refuses and the injector defers
-    await executeMonitorTool(boot, "monitor_start", { command: `echo ${MON_LINE}`, label: MON_LABEL })
+    await executeMonitorTool(boot, "monitor_start", { command: monitorProbeCommand(), label: MON_LABEL })
     await settleTurns(120)
     expect(monitorAdmissionsOnto(boot.ctx), "the injector dispatched onto a busy session").toHaveLength(0)
 
