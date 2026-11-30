@@ -26,7 +26,10 @@ export type ContinuationBoot = {
 
 function continuationConfigChain(overrides: Record<string, unknown>) {
   return (_directory: string, _environment?: OmoConfigEnv): PluginConfigValidation => {
+    // comment-checker must stay out of this boot: its hook flips a
+    // process-wide module gate that later test files depend on seeing fresh.
     const config = OhMyOpenCodeConfigSchema.parse({
+      disabled_hooks: ["comment-checker"],
       background_task: { syncPollTimeoutMs: 60000, taskCleanupDelayMs: 60000 },
       ...overrides,
     })

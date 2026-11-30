@@ -52,7 +52,10 @@ export type TeamMemberView = {
 }
 
 function teamConfigChain(baseDir: string, tmuxVisualization = false) {
+  // comment-checker must stay out of this boot: its hook flips a process-wide
+  // module gate that later test files depend on seeing fresh.
   const config = OhMyOpenCodeConfigSchema.parse({
+    disabled_hooks: ["comment-checker"],
     team_mode: {
       enabled: true,
       base_dir: baseDir,
