@@ -2,13 +2,19 @@ import { expect } from "./bun-test-shim"
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, sep } from "node:path"
+import { join } from "node:path"
 
 import { waitForObservation, settleTurns } from "./rows-h-orch-background-checks"
 import { bootToolFamilyEngine, stopToolFamilyBoot, type ToolFamilyBoot } from "./rows-h-reg-tools"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 import { clearClaudeHooksConfigCache, resetPluginHooksState } from "../../hooks/claude-code-hooks/config"
 import { clearPluginExtendedConfigCache } from "../../hooks/claude-code-hooks/config-loader"
+import {
+  claudeCodeHookMarkerTimeoutDiagnostics,
+  hookMarkerCommand,
+  markerPath,
+  type MarkerName,
+} from "./rows-h-orch-claude-code-hooks-diagnostics"
 import type { FakeV2Context } from "./fake-v2-context"
 
 // The real-engine check bodies of the wave-4 H-ORCH Claude Code hooks rows
@@ -19,27 +25,36 @@ import type { FakeV2Context } from "./fake-v2-context"
 
 const CC_SESSION = "ses_cc_hooks"
 
-type MarkerName = "pre" | "post" | "stop" | "compact"
+// A login shell per hook command is tens of milliseconds on a dev box but
+// can take seconds on a CI runner whose /etc/profile.d scripts are heavy, so
+// the four marker waits share one budget instead of the generic 4s bound,
+// and every marker that landed after the old per-marker budget prints its
+// real latency into the CI log.
+const SHARED_MARKER_BUDGET_MS = 45_000
+const SLOW_MARKER_LOG_MS = 4_000
 
-function markerPath(dir: string, name: MarkerName): string {
-  return join(dir, `marker-cc-${name}`)
-}
-
-// The command hook runner shells every command (zsh/bash -lc on POSIX,
-// cmd.exe on Windows, see execute-hook-command.ts), so the marker write uses
-// only what every one of those shells carries: the echo builtin with a
-// quoted, forward-slash absolute path. printf does not exist in cmd.exe and
-// backslash paths would need cmd-only escaping.
-function markerCommandPath(dir: string, name: MarkerName): string {
-  return markerPath(dir, name).split(sep).join("/")
-}
-
-async function waitForMarker(dir: string, name: MarkerName): Promise<string> {
-  return waitForObservation(() => {
-    const path = markerPath(dir, name)
-    if (!existsSync(path)) return undefined
-    return readFileSync(path, "utf8")
-  }, `the ${name} hook marker`)
+async function waitForMarker(dir: string, name: MarkerName, boundMs: number): Promise<string> {
+  const started = Date.now()
+  try {
+    const content = await waitForObservation(
+      () => {
+        const path = markerPath(dir, name)
+        if (!existsSync(path)) return undefined
+        return readFileSync(path, "utf8")
+      },
+      `the ${name} hook marker`,
+      boundMs,
+    )
+    const elapsedMs = Date.now() - started
+    if (elapsedMs > SLOW_MARKER_LOG_MS) {
+      console.log(`[opencode-v2] claude code hook marker ${name} landed after ${String(elapsedMs)}ms`)
+    }
+    return content
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const diagnostics = await claudeCodeHookMarkerTimeoutDiagnostics(dir, name)
+    throw new Error(`${message}; ${diagnostics}`)
+  }
 }
 
 function writeClaudeSettings(dir: string, hooks: Record<string, unknown>): void {
@@ -48,7 +63,7 @@ function writeClaudeSettings(dir: string, hooks: Record<string, unknown>): void 
 }
 
 function hookEntry(dir: string, name: MarkerName): Record<string, unknown> {
-  return { matcher: "*", hooks: [{ type: "command", command: `echo ${name} >> "${markerCommandPath(dir, name)}"` }] }
+  return { matcher: "*", hooks: [{ type: "command", command: hookMarkerCommand(dir, name) }] }
 }
 
 function ccBeforeEvent(): Record<string, unknown> {
@@ -135,11 +150,22 @@ async function checkClaudeCodeMappedHooksRun(): Promise<void> {
       // when: the four mapped surfaces fire through the real adapters
       await fireMappedSurfaces(boot)
 
-      // then
-      expect(await waitForMarker(dir, "pre"), "the PreToolUse hook never ran").toContain("pre")
-      expect(await waitForMarker(dir, "post"), "the PostToolUse hook never ran").toContain("post")
-      expect(await waitForMarker(dir, "stop"), "the Stop hook never ran on the idle edge").toContain("stop")
-      expect(await waitForMarker(dir, "compact"), "the PreCompact hook never ran").toContain("compact")
+      // then: the four marker waits share one login shell budget
+      const budgetDeadline = Date.now() + SHARED_MARKER_BUDGET_MS
+      expect(await waitForMarker(dir, "pre", budgetDeadline - Date.now()), "the PreToolUse hook never ran").toContain(
+        "pre",
+      )
+      expect(await waitForMarker(dir, "post", budgetDeadline - Date.now()), "the PostToolUse hook never ran").toContain(
+        "post",
+      )
+      expect(
+        await waitForMarker(dir, "stop", budgetDeadline - Date.now()),
+        "the Stop hook never ran on the idle edge",
+      ).toContain("stop")
+      expect(
+        await waitForMarker(dir, "compact", budgetDeadline - Date.now()),
+        "the PreCompact hook never ran",
+      ).toContain("compact")
     } finally {
       await stopCcBoot(boot)
     }
