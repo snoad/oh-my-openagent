@@ -15,6 +15,7 @@ import {
   markerPath,
   type MarkerName,
 } from "./rows-h-orch-claude-code-hooks-diagnostics"
+import { claudeCodeHookHandlerProbe, type ClaudeCodeHookProbeDeps } from "./rows-h-orch-claude-code-hooks-handler-probe"
 import type { FakeV2Context } from "./fake-v2-context"
 
 // The real-engine check bodies of the wave-4 H-ORCH Claude Code hooks rows
@@ -33,7 +34,12 @@ const CC_SESSION = "ses_cc_hooks"
 const SHARED_MARKER_BUDGET_MS = 45_000
 const SLOW_MARKER_LOG_MS = 4_000
 
-async function waitForMarker(dir: string, name: MarkerName, boundMs: number): Promise<string> {
+async function waitForMarker(
+  dir: string,
+  name: MarkerName,
+  boundMs: number,
+  probe?: ClaudeCodeHookProbeDeps,
+): Promise<string> {
   const started = Date.now()
   try {
     const content = await waitForObservation(
@@ -52,8 +58,10 @@ async function waitForMarker(dir: string, name: MarkerName, boundMs: number): Pr
     return content
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    const diagnostics = await claudeCodeHookMarkerTimeoutDiagnostics(dir, name)
-    throw new Error(`${message}; ${diagnostics}`)
+    // The probe is only valid inside this catch: the boot is alive and withCcHookEnvironment still holds the row cwd/env.
+    const handlerFacts = probe === undefined ? [] : await claudeCodeHookHandlerProbe(dir, name, probe)
+    const shellFacts = await claudeCodeHookMarkerTimeoutDiagnostics(dir, name)
+    throw new Error(`${message}; ${[...handlerFacts, shellFacts].join("\n")}`)
   }
 }
 
@@ -152,20 +160,13 @@ async function checkClaudeCodeMappedHooksRun(): Promise<void> {
 
       // then: the four marker waits share one login shell budget
       const budgetDeadline = Date.now() + SHARED_MARKER_BUDGET_MS
-      expect(await waitForMarker(dir, "pre", budgetDeadline - Date.now()), "the PreToolUse hook never ran").toContain(
-        "pre",
-      )
-      expect(await waitForMarker(dir, "post", budgetDeadline - Date.now()), "the PostToolUse hook never ran").toContain(
-        "post",
-      )
-      expect(
-        await waitForMarker(dir, "stop", budgetDeadline - Date.now()),
-        "the Stop hook never ran on the idle edge",
-      ).toContain("stop")
-      expect(
-        await waitForMarker(dir, "compact", budgetDeadline - Date.now()),
-        "the PreCompact hook never ran",
-      ).toContain("compact")
+      const probe = { boot, session: CC_SESSION, beforeEvent: ccBeforeEvent }
+      const markerOf = (name: MarkerName): Promise<string> =>
+        waitForMarker(dir, name, budgetDeadline - Date.now(), probe)
+      expect(await markerOf("pre"), "the PreToolUse hook never ran").toContain("pre")
+      expect(await markerOf("post"), "the PostToolUse hook never ran").toContain("post")
+      expect(await markerOf("stop"), "the Stop hook never ran on the idle edge").toContain("stop")
+      expect(await markerOf("compact"), "the PreCompact hook never ran").toContain("compact")
     } finally {
       await stopCcBoot(boot)
     }
