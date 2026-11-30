@@ -14,10 +14,7 @@ import type { TrackedSession } from "../../features/tmux-subagent/types"
 import type { TmuxConfig } from "../../plugin/types"
 import { createV2ClientShim } from "../client/v2-client-shim"
 import type { FakeV2Context } from "./fake-v2-context"
-
-// The absolute worktree root the subprocess probe imports the row harness
-// through: a mkdtemp script cannot resolve the workspace by walking up.
-const REPO_ABS = join(import.meta.dir, "..", "..", "..", "..", "..")
+import { childEnvWithoutPathEntries, ibashAbsentProbeSource } from "./rows-h-orch-interactive-bash-probe"
 
 // The real-engine check bodies of the wave-4 H-ORCH interactive bash rows
 // (plan task 35). The availability gate follows the tmux binary, so the
@@ -141,45 +138,35 @@ async function checkPollingReadsSessionThroughShim(): Promise<void> {
   }
 }
 
+function outputTail(text: string): string {
+  return JSON.stringify(text.length > 600 ? text.slice(-600) : text)
+}
+
 async function checkInteractiveBashAbsentWithNoTmuxBinary(): Promise<void> {
   // given: the availability gate reads Bun.which, whose PATH snapshot comes
   // from the process environ, so tmux absence is injected by probing in a
   // child process booted with tmux unresolvable on PATH
   const probeDir = mkdtempSync(join(tmpdir(), "omo-v2-ibash-absent-"))
   const probePath = join(probeDir, "ibash-absent-probe.ts")
-  writeFileSync(
-    probePath,
-    [
-      `import "${REPO_ABS}/packages/omo-opencode/src/opencode-v2/parity/rows"`,
-      `import { bootToolFamilyEngine, stopToolFamilyBoot } from "${REPO_ABS}/packages/omo-opencode/src/opencode-v2/parity/rows-h-reg-tools"`,
-      `import { resetV2ProcessStateForTesting } from "${REPO_ABS}/packages/omo-opencode/src/opencode-v2/runtime/v2-runtime-deps"`,
-      "",
-      "resetV2ProcessStateForTesting()",
-      "const boot = await bootToolFamilyEngine()",
-      "try {",
-      "  const ids = new Set((await boot.ctx.tool.list()).map((tool) => tool.id))",
-      '  console.log("PROBE " + JSON.stringify({ interactiveBash: ids.has("interactive_bash"), grep: ids.has("grep"), task: ids.has("task") }))',
-      "} finally {",
-      "  await stopToolFamilyBoot(boot)",
-      "  process.exit(0)",
-      "}",
-      "",
-    ].join("\n"),
-  )
+  writeFileSync(probePath, ibashAbsentProbeSource())
   try {
     // when
     const proc = spawn([process.execPath, "run", probePath], {
-      env: { ...process.env, PATH: "/nonexistent-omo-v2-ibash" },
+      env: childEnvWithoutPathEntries(),
       stdout: "pipe",
       stderr: "pipe",
       signal: AbortSignal.timeout(60_000),
     })
     const stdout = await new Response(proc.stdout).text()
-    await proc.exited
+    const stderr = await new Response(proc.stderr).text()
+    const exitCode = await proc.exited
 
     // then
-    const probeLine = stdout.split("\n").find((line) => line.startsWith("PROBE "))
-    expect(probeLine, "the tmux-absent probe never answered").toBeDefined()
+    const probeLine = exitCode === 0 ? stdout.split("\n").find((line) => line.startsWith("PROBE ")) : undefined
+    expect(
+      probeLine,
+      `the tmux-absent probe never answered: exit code ${exitCode}, stderr tail ${outputTail(stderr)}, stdout tail ${outputTail(stdout)}`,
+    ).toBeDefined()
     const probe = JSON.parse((probeLine ?? "PROBE {}").slice("PROBE ".length)) as {
       interactiveBash: boolean
       grep: boolean
