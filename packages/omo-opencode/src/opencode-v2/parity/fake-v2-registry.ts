@@ -104,13 +104,9 @@ export function createHookRegistry(): FakeHookRegistry {
     return fresh
   }
 
-  return {
-    registerHook,
-    fire,
-    registerTransform,
-    replayTransforms,
-    sizes: () => ({ hooks: hooks.length, transforms: transforms.length }),
-  }
+  const sizes: FakeHookRegistry["sizes"] = () => ({ hooks: hooks.length, transforms: transforms.length })
+
+  return { registerHook, fire, registerTransform, replayTransforms, sizes }
 }
 
 type Subscriber = {
@@ -161,11 +157,9 @@ export function createEventStream(): FakeEventStream {
       if (!subscriber.active) continue
       if (subscriber.types && !subscriber.types.has(event.type)) continue
       subscriber.onActivity?.()
-      if (subscriber.resolve) {
-        settle(subscriber, { value: event, done: false })
-      } else {
-        subscriber.queue.push(event)
-      }
+      subscriber.resolve === undefined
+        ? subscriber.queue.push(event)
+        : settle(subscriber, { value: event, done: false })
     }
   }
 
