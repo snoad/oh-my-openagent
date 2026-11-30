@@ -153,25 +153,20 @@ describe("first-session slip", () => {
     }
   })
 
-  test("#given the registry serves the default model only after the hold #when the first session is admitted #then the first request runs with the registry serving that model", async () => {
+  test("#given the registry serves the default model only after the hold #when the first session is admitted #then the first request runs with the host serving that model", async () => {
     // given: the second variant of the CI first-session race (parity run
     // 46477285238): the configured default model openai/gpt-fake is absent
     // from the host registry when the first prompt lands; the fake model
     // server recorded zero requests while the assistant message carried the
     // host fallback opencode/big-pickle. The chat.message probe records the
-    // model registry view the request pipeline actually saw when it ran.
+    // host's own served answer (ctx.model.default) at pipeline run, with the
+    // fallback model materialized first so the served view starts away from
+    // the configured pair.
     const ctx = fakeLocationContext()
-    let defaultAtRun: { providerID: string; modelID: string } | undefined
-    let readyAtRun = false
+    let servedAtRun: { providerID: string; modelID: string } | undefined
     const factory = realEngineWithChatMessageProbe((base) => async (input, output) => {
-      let requested: { providerID: string; modelID: string } | undefined
-      let ready = false
-      await ctx.model.transform((editor) => {
-        requested = editor.default.get()
-        ready = requested !== undefined && editor.get(requested.providerID, requested.modelID)?.enabled === true
-      })
-      defaultAtRun = requested
-      readyAtRun = ready
+      const served = (await ctx.model.default()).data
+      servedAtRun = served === null ? undefined : { providerID: served.providerID, modelID: served.modelID }
       await base?.(input, output)
     })
     const runtime = await startV2Runtime(ctx, {
@@ -180,9 +175,19 @@ describe("first-session slip", () => {
       engineDeps: { loadConfigChain: isolatedChain() },
     })
     try {
+      await ctx.provider.transform((editor) => {
+        editor.add({
+          info: buildProviderMirror("opencode", {}),
+          models: [buildModelMirror("opencode", "big-pickle", {})],
+        })
+      })
       await ctx.model.transform((editor) => {
         editor.default.set("openai", "gpt-fake")
       })
+      expect(
+        (await ctx.model.default()).data?.modelID,
+        "the host served the fallback model before the configured default materialized",
+      ).toBe("big-pickle")
       expect(await ctx.model.list().then((envelope) => envelope.data.map((model) => model.modelID))).not.toContain(
         "gpt-fake",
       )
@@ -212,11 +217,13 @@ describe("first-session slip", () => {
       await admitted
       await materialized
 
-      // then: the request never ran ahead of the registry; it saw the
-      // configured default served, exactly what the host's Model.default
-      // would have carried into the request
-      expect(readyAtRun, "the first request ran with the registry serving the configured default").toBe(true)
-      expect(defaultAtRun).toEqual({ providerID: "openai", modelID: "gpt-fake" })
+      // then: the request never ran ahead of the host; it ran only once the
+      // host's own served answer carried the configured pair, exactly what
+      // the host's Model.default would have carried into the request
+      expect(servedAtRun, "the first request ran with the host serving the configured default").toEqual({
+        providerID: "openai",
+        modelID: "gpt-fake",
+      })
     } finally {
       await runtime.stop()
       releaseAllPromptAsyncReservationsForTesting()

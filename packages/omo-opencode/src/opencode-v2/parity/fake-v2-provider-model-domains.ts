@@ -73,6 +73,23 @@ function createProviderStores(): ProviderStores {
   return { records: new Map(), models: [], defaultModel: undefined }
 }
 
+// The host's supportsText (core/src/model.ts:352 at v2.4.1): a model counts
+// as a text model when neither capability list excludes text.
+function supportsText(model: Pick<FakeModelInfo, "capabilities">): boolean {
+  return (
+    (model.capabilities.input.length === 0 || model.capabilities.input.some((item) => item.startsWith("text"))) &&
+    (model.capabilities.output.length === 0 || model.capabilities.output.some((item) => item.startsWith("text")))
+  )
+}
+
+// The fake's stand-in for the host's materialized available list: the enabled
+// text-capable models the fake registry knows, provider records in insertion
+// order first, then the flat override list.
+function firstAvailableTextModel(stores: ProviderStores): FakeModelInfo | undefined {
+  const fromRecords = [...stores.records.values()].flatMap((record) => [...record.models.values()])
+  return [...fromRecords, ...stores.models].find((model) => model.enabled === true && supportsText(model))
+}
+
 function createProviderEditor(stores: ProviderStores): FakeProviderEditor {
   return {
     list: () => [...stores.records.values()],
@@ -115,6 +132,8 @@ export function createProviderModelDomains(input: {
   readonly model: FakeEditorDomainResult<FakeModelDomain, FakeModelEditor>
 } {
   const live = createProviderStores()
+  // The served-default pin behind FakeModelDomain.__setServedDefault.
+  let servedOverride: FakeModelInfo | null | undefined
   const providerDomain: FakeProviderDomain = {
     async list() {
       return {
@@ -135,12 +154,23 @@ export function createProviderModelDomains(input: {
       return { location: { directory: input.directory }, data: [...live.models] }
     },
     async default() {
+      // The host's own Model.default rule (core/src/model.ts:310-315 at
+      // v2.4.1): the configured default is served when the registry holds it
+      // enabled, otherwise the first available text model.
+      if (servedOverride !== undefined) {
+        return { location: { directory: input.directory }, data: servedOverride }
+      }
+      const editor = createModelEditor(live)
       const selection = live.defaultModel
-      const model = selection ? createModelEditor(live).get(selection.providerID, selection.modelID) : undefined
-      return { location: { directory: input.directory }, data: model ?? null }
+      const configured = selection ? editor.get(selection.providerID, selection.modelID) : undefined
+      const served = configured?.enabled === true ? configured : firstAvailableTextModel(live)
+      return { location: { directory: input.directory }, data: served ?? null }
     },
     transform: (callback) => registerEditorTransform(input.registry, "model", createModelEditor(live), callback),
     async reload() {},
+    __setServedDefault(model) {
+      servedOverride = model
+    },
   }
   return {
     provider: {
