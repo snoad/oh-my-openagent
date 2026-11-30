@@ -67,7 +67,7 @@ export async function waitForAdmittedExecution(args: PromptWaitArgs): Promise<vo
     startWindowMs: Math.min(args.startWindowMs, Math.max(args.overallWaitMs, 1)),
     log: args.log,
   })
-  if (outcome === "started" || outcome === "rewoked") return waitSettled()
+  if (outcome === "started" || outcome === "rewoken") return waitSettled()
   if (outcome === "aborted") {
     const info = await ctx.session.get({ sessionID })
     await interruptIfExecuting(info)

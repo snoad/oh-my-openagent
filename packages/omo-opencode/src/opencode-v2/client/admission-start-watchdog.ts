@@ -13,7 +13,7 @@ import type { V2ShimContext } from "./shim-context"
 // second window that still shows no started execution settles the outcome:
 // the synchronous lane must never answer silently, it fails loud.
 
-export type AdmissionStartOutcome = "started" | "rewoked" | "aborted" | "never-started"
+export type AdmissionStartOutcome = "started" | "rewoken" | "aborted" | "never-started"
 
 export type AdmissionStartWatchArgs = {
   readonly ctx: V2ShimContext
@@ -63,7 +63,7 @@ export async function ensureAdmissionStarted(args: AdmissionStartWatchArgs): Pro
     { sessionID },
   )
   await ctx.session.interrupt({ sessionID, resume: true })
-  if (await waitForStart(args.startWindowMs)) return "rewoked"
+  if (await waitForStart(args.startWindowMs)) return "rewoken"
   if (signal?.aborted) return "aborted"
   log(`v2 client shim: session ${sessionID} still started no execution after the re-wake`, { sessionID })
   return "never-started"
