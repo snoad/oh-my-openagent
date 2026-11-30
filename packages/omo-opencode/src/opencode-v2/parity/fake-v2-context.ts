@@ -4,6 +4,8 @@
 // __pushEvent, __calls, __storage, __scheduler. __calls records every domain method call as
 // "<domain>.<method>" with its arguments.
 
+import { mkdirSync } from "node:fs"
+
 import { createAgentDomain, createToolDomain } from "./fake-v2-editors"
 import { createCommandDomain, createMcpDomain, createSkillDomain } from "./fake-v2-mcp-command-skill-domains"
 import { createProviderModelDomains } from "./fake-v2-provider-model-domains"
@@ -48,6 +50,11 @@ export function createFakeV2Context(options?: FakeV2ContextOptions): FakeV2Conte
     directory: "/tmp/fake-v2",
     project: { id: "prj_fake", directory: "/tmp/fake-v2", canonical: "/tmp/fake-v2" },
   }
+  // The fake ctx owns the invariant a real host gives the plugin: the
+  // location directory exists before the engine boots. Hook commands run
+  // with the plugin ctx directory as their working directory, so a missing
+  // directory silently kills every command hook on a fresh machine.
+  mkdirSync(location.directory, { recursive: true })
   const sessionStore = createSessionStore({
     registry,
     scheduler,

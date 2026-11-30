@@ -7,11 +7,14 @@ import { executeHookCommand } from "@oh-my-opencode/utils/command-executor/execu
 import { findBashPath, findZshPath } from "@oh-my-opencode/utils/command-executor/shell-path"
 
 // Marker naming plus the timeout diagnostics of the wave-4 H-ORCH Claude
-// Code hooks rows: when a marker never lands inside the shared budget the
-// failure message must carry the decisive environment facts (which login
-// shell the runner would pick, whether a direct shell can append to the
-// marker at all and what the real hook runner does with the row command),
-// computed at the failure site so the CI log explains itself.
+// Code hooks rows: when a marker never lands the failure message must carry
+// the decisive environment facts (which login shell the runner would pick,
+// whether a direct shell can append to the marker at all and what the real
+// hook runner does with the row command), computed at the failure site so
+// the CI log explains itself. The historical fresh-machine cause was the
+// hook runner's working directory not existing; createFakeV2Context now
+// creates the fake ctx location directory at boot, and these diagnostics
+// stay for any future missing-marker failure.
 
 export type MarkerName = "pre" | "post" | "stop" | "compact"
 

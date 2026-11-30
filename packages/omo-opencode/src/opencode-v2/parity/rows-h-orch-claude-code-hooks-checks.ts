@@ -26,36 +26,20 @@ import type { FakeV2Context } from "./fake-v2-context"
 
 const CC_SESSION = "ses_cc_hooks"
 
-// A login shell per hook command is tens of milliseconds on a dev box but
-// can take seconds on a CI runner whose /etc/profile.d scripts are heavy, so
-// the four marker waits share one budget instead of the generic 4s bound,
-// and every marker that landed after the old per-marker budget prints its
-// real latency into the CI log.
-const SHARED_MARKER_BUDGET_MS = 45_000
-const SLOW_MARKER_LOG_MS = 4_000
+// The four marker waits use the default waitForObservation bound: a missing
+// marker on a fresh machine (the CI runners) meant the hook runner's working
+// directory did not exist, because nothing created the fake ctx location
+// directory before the engine booted. createFakeV2Context now creates it, so
+// no shared budget is needed; the timeout diagnostics still run on failure
+// and explain the environment whenever a marker is lost again.
 
-async function waitForMarker(
-  dir: string,
-  name: MarkerName,
-  boundMs: number,
-  probe?: ClaudeCodeHookProbeDeps,
-): Promise<string> {
-  const started = Date.now()
+async function waitForMarker(dir: string, name: MarkerName, probe?: ClaudeCodeHookProbeDeps): Promise<string> {
   try {
-    const content = await waitForObservation(
-      () => {
-        const path = markerPath(dir, name)
-        if (!existsSync(path)) return undefined
-        return readFileSync(path, "utf8")
-      },
-      `the ${name} hook marker`,
-      boundMs,
-    )
-    const elapsedMs = Date.now() - started
-    if (elapsedMs > SLOW_MARKER_LOG_MS) {
-      console.log(`[opencode-v2] claude code hook marker ${name} landed after ${String(elapsedMs)}ms`)
-    }
-    return content
+    return await waitForObservation(() => {
+      const path = markerPath(dir, name)
+      if (!existsSync(path)) return undefined
+      return readFileSync(path, "utf8")
+    }, `the ${name} hook marker`)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     // The probe is only valid inside this catch: the boot is alive and withCcHookEnvironment still holds the row cwd/env.
@@ -158,15 +142,12 @@ async function checkClaudeCodeMappedHooksRun(): Promise<void> {
       // when: the four mapped surfaces fire through the real adapters
       await fireMappedSurfaces(boot)
 
-      // then: the four marker waits share one login shell budget
-      const budgetDeadline = Date.now() + SHARED_MARKER_BUDGET_MS
+      // then: the four markers land within the default observation bound
       const probe = { boot, session: CC_SESSION, beforeEvent: ccBeforeEvent }
-      const markerOf = (name: MarkerName): Promise<string> =>
-        waitForMarker(dir, name, budgetDeadline - Date.now(), probe)
-      expect(await markerOf("pre"), "the PreToolUse hook never ran").toContain("pre")
-      expect(await markerOf("post"), "the PostToolUse hook never ran").toContain("post")
-      expect(await markerOf("stop"), "the Stop hook never ran on the idle edge").toContain("stop")
-      expect(await markerOf("compact"), "the PreCompact hook never ran").toContain("compact")
+      expect(await waitForMarker(dir, "pre", probe), "the PreToolUse hook never ran").toContain("pre")
+      expect(await waitForMarker(dir, "post", probe), "the PostToolUse hook never ran").toContain("post")
+      expect(await waitForMarker(dir, "stop", probe), "the Stop hook never ran on the idle edge").toContain("stop")
+      expect(await waitForMarker(dir, "compact", probe), "the PreCompact hook never ran").toContain("compact")
     } finally {
       await stopCcBoot(boot)
     }
