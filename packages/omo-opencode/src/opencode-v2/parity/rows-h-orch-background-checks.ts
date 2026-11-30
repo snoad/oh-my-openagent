@@ -24,7 +24,7 @@ import { createFakeV2Context, type FakeV2Context, type FakeV2ContextOptions } fr
 // real engine tools over the client shim; rows-h-orch-background.ts holds
 // the row ledger and the manager-level rows live in the sibling checks file.
 
-export const BG_ANSWER = "background parity answer"
+const BG_ANSWER = "background parity answer"
 export const BG_PARENT = "ses_bg_parent"
 
 const LAUNCH_TASK_ID = /Background Task ID: (bg_[a-z0-9]+)/
@@ -36,7 +36,7 @@ export function unsafeCast<T>(value: unknown): T {
   return value as T
 }
 
-export function engineToolOf(runtime: DelegationBoot["runtime"], name: string): ToolDefinition {
+function engineToolOf(runtime: DelegationBoot["runtime"], name: string): ToolDefinition {
   const definition = runtime.engine.tool?.[name]
   if (definition === undefined) throw new Error(`the engine carried no ${name} tool after boot`)
   return definition

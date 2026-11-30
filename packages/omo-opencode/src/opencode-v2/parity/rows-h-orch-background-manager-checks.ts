@@ -162,7 +162,7 @@ type InspectorToolStatus = "streaming" | "completed"
 type AssistantEntry = Extract<SessionMessageInfo, { type: "assistant" }>
 type ToolContent = Extract<AssistantEntry["content"][number], { type: "tool" }>
 
-export function seedAssistantToolEntry(
+function seedAssistantToolEntry(
   ctx: FakeV2Context,
   sessionID: string,
   messageID: string,
