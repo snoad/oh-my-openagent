@@ -704,6 +704,25 @@ oqa_pl_abort_digest() {
   fi
 }
 
+# ---- task-35 MCP child-process baseline capture (L-14) -----------------------
+# Counts the direct children of the server pid whose command line carries the
+# lsp-tools-mcp stdio entry (the tier-1 lsp MCP and the tier-2 secret probe
+# both run it) and writes the count plus the child lines to the capture file.
+# One before capture right before the plugin reload trigger and one after the
+# reload settled (the post-reload scenarios give the reconnects time); the
+# L-14 check asserts the count returned to the baseline exactly. Pure ps/awk
+# work, no waiting, import-mode safe.
+oqa_pl_capture_mcp_children() {
+  local out_file="$1" server_pid="$2"
+  {
+    printf 'mcp_children: %s\n' "$(ps -e -o pid=,ppid=,args= 2>/dev/null \
+      | awk -v p="$server_pid" '$2 == p && index($0, "lsp-tools-mcp/dist/cli.js") > 0' \
+      | wc -l | tr -d ' ')"
+    ps -e -o pid=,ppid=,args= 2>/dev/null \
+      | awk -v p="$server_pid" '$2 == p && index($0, "lsp-tools-mcp/dist/cli.js") > 0 {print "child " $1}'
+  } > "$out_file"
+}
+
 # Import mode: the self-test sources this file to exercise the verdict
 # table, the strict gate, the L-18 verdict write-back and the bun/ guard
 # without any OC2 dependency or trap overwrite. Everything above is
@@ -961,6 +980,81 @@ JSON
     oqa_pl_log "no h parent session; the L-26 capture will fail its check"
   fi
 
+  # ---- task 32, L-12 todo continuation: the turn writes one completed and
+  # one pending todo; the boulder continuation fires once on the idle edge
+  # (its directive reaching the fake model requests), the scripted
+  # continuation turn completes every todo and the second execution.succeeded
+  # closes the session idle. The waits are the event-grep pattern, never
+  # timers.
+  local sid_i="" i_evt_pid=""
+  printf '%s\n' '{"steps":[{"tool_call":{"name":"todowrite","arguments":{"todos":[{"content":"parity todo done","status":"completed"},{"content":"parity todo pending","status":"pending"}]}}},{"text":"OQA_I_TURN1 closed with a pending todo"},{"tool_call":{"name":"todowrite","arguments":{"todos":[{"content":"parity todo done","status":"completed"},{"content":"parity todo pending","status":"completed"}]}}},{"text":"OQA_I_ALL_DONE every todo completed"},{"text":"OQA_I_BUFFER spare"}]}' > "$WORK_DIR/scenario-i.json"
+  mkdir -p "$WORK_DIR/req-i"
+  oqa_pl_start_fake "$WORK_DIR/scenario-i.json" "$WORK_DIR/req-i" || true
+  rm -f "$WORK_DIR/i.events.sse"
+  ( curl -s -m 240 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/i.events.sse" 2>/dev/null ) &
+  i_evt_pid=$!
+  oqa_pl_run_once i "v2 parity i" "Write your todo list and finish what you can this turn" "$PROJ_DIR" && sid_i="$OQA_PL_SID" || true
+  mkdir -p "$EV_LIVE"
+  if [ -n "$sid_i" ]; then
+    timeout -k 5 90 grep -q -m1 "TODO CONTINUATION" <(tail -n +1 -f "$WORK_DIR/req-i/requests.jsonl") \
+      && oqa_pl_log "todo continuation directive reached the fake model requests" \
+      || oqa_pl_log "todo continuation directive never reached the fake model requests within 90s (failure QA path: L-12 assertions fail)"
+    timeout -k 5 90 grep -m2 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/i.events.sse") > /dev/null \
+      && oqa_pl_log "the continuation turn closed (second execution.succeeded)" \
+      || oqa_pl_log "the continuation turn never closed within 90s (failure QA path: L-12 assertions fail)"
+    kill "$i_evt_pid" 2>/dev/null || true
+    wait "$i_evt_pid" 2>/dev/null || true
+    cp "$WORK_DIR/i.events.sse" "$EV_LIVE/events-i.sse" 2>/dev/null || true
+    oqa_v2_api GET "/api/session/$sid_i/context" > "$EV_LIVE/context-i.json" 2>/dev/null || true
+    cp "$WORK_DIR/req-i/requests.jsonl" "$EV_LIVE/requests-i.jsonl" 2>/dev/null || true
+    oqa_pl_log "todo continuation step: session=$sid_i"
+  else
+    kill "$i_evt_pid" 2>/dev/null || true
+    wait "$i_evt_pid" 2>/dev/null || true
+    oqa_pl_log "no i session; the L-12 capture will fail its check"
+  fi
+
+  # ---- task 32, L-25 explicit compaction: the turn closes, the driver
+  # POSTs the V2 session compact API, the compaction summary comes from the
+  # fake model and the compaction ended event proves the restore half; the
+  # follow-up prompt proves the session continues. Waits are event greps.
+  local sid_j="" j_evt_pid=""
+  printf '%s\n' '{"steps":[{"text":"OQA_J_ONE first turn before compaction"},{"text":"OQA_J_SUMMARY compaction summary output"},{"text":"OQA_J_AFTER after compaction"},{"text":"OQA_J_BUFFER spare"}]}' > "$WORK_DIR/scenario-j.json"
+  mkdir -p "$WORK_DIR/req-j"
+  oqa_pl_start_fake "$WORK_DIR/scenario-j.json" "$WORK_DIR/req-j" || true
+  rm -f "$WORK_DIR/j.events.sse"
+  ( curl -s -m 240 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/j.events.sse" 2>/dev/null ) &
+  j_evt_pid=$!
+  oqa_pl_run_once j "v2 parity j" "Reply with exactly: OQA_J_ONE" "$PROJ_DIR" && sid_j="$OQA_PL_SID" || true
+  mkdir -p "$EV_LIVE"
+  if [ -n "$sid_j" ]; then
+    timeout -k 5 60 grep -m1 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/j.events.sse") > /dev/null \
+      && oqa_pl_log "the pre-compaction turn closed" \
+      || oqa_pl_log "the pre-compaction turn never closed within 60s (failure QA path: L-25 assertions fail)"
+    curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' -d '{}' \
+      "$OQA_V2_SERVER_URL/api/session/$sid_j/compact" > /dev/null 2>&1 || true
+    oqa_pl_log "explicit compaction posted for $sid_j"
+    timeout -k 5 90 grep -q -m1 "session.compaction.ended" <(tail -n +1 -f "$WORK_DIR/j.events.sse") \
+      && oqa_pl_log "the compaction ended event landed" \
+      || oqa_pl_log "the compaction ended event never landed within 90s (failure QA path: L-25 assertions fail)"
+    curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' \
+      -d '{"text":"Reply with exactly: OQA_J_AFTER"}' \
+      "$OQA_V2_SERVER_URL/api/session/$sid_j/prompt" > /dev/null 2>&1 || true
+    timeout -k 5 60 grep -m2 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/j.events.sse") > /dev/null \
+      && oqa_pl_log "the post-compaction turn closed (second execution.succeeded)" \
+      || oqa_pl_log "the post-compaction turn never closed within 60s (failure QA path: L-25 assertions fail)"
+    kill "$j_evt_pid" 2>/dev/null || true
+    wait "$j_evt_pid" 2>/dev/null || true
+    cp "$WORK_DIR/j.events.sse" "$EV_LIVE/events-j.sse" 2>/dev/null || true
+    oqa_v2_api GET "/api/session/$sid_j/context" > "$EV_LIVE/context-j.json" 2>/dev/null || true
+    cp "$WORK_DIR/req-j/requests.jsonl" "$EV_LIVE/requests-j.jsonl" 2>/dev/null || true
+    oqa_pl_log "explicit compaction step: session=$sid_j"
+  else
+    kill "$j_evt_pid" 2>/dev/null || true
+    wait "$j_evt_pid" 2>/dev/null || true
+    oqa_pl_log "no j session; the L-25 capture will fail its check"
+  fi
+
   oqa_pl_tui_smoke || true
 
   # ---- steady window (the PR #4 post-activation pin): every location's
@@ -1027,7 +1121,9 @@ JSON
     "c": { "sessionID": "$sid_c", "prompt": "Run cat", "requestsFile": "$WORK_DIR/req-c/requests.jsonl", "eventsFile": "$WORK_DIR/c.events.sse", "directory": "$PROJ_DIR", "file": "$PROJ_DIR/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n" },
     "f": { "sessionID": "$sid_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$WORK_DIR/req-f/requests.jsonl", "eventsFile": "$WORK_DIR/f.events.sse", "directory": "$PROJ_DIR" },
     "f2": { "sessionID": "$sid_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$WORK_DIR/req-f2/requests.jsonl", "eventsFile": "$WORK_DIR/f2.events.sse", "directory": "$PROJ_DIR" },
-    "h": { "sessionID": "$sid_h", "prompt": "Launch a background parity probe for the explore subagent and close your turn", "requestsFile": "$EV_LIVE/requests-h.jsonl", "eventsFile": "$WORK_DIR/h.events.sse", "directory": "$PROJ_DIR" }
+    "h": { "sessionID": "$sid_h", "prompt": "Launch a background parity probe for the explore subagent and close your turn", "requestsFile": "$EV_LIVE/requests-h.jsonl", "eventsFile": "$WORK_DIR/h.events.sse", "directory": "$PROJ_DIR" },
+    "i": { "sessionID": "$sid_i", "prompt": "Write your todo list and finish what you can this turn", "requestsFile": "$EV_LIVE/requests-i.jsonl", "eventsFile": "$EV_LIVE/events-i.sse", "directory": "$PROJ_DIR" },
+    "j": { "sessionID": "$sid_j", "prompt": "Reply with exactly: OQA_J_ONE", "requestsFile": "$EV_LIVE/requests-j.jsonl", "eventsFile": "$EV_LIVE/events-j.sse", "directory": "$PROJ_DIR" }
   },
   "locations": [
     { "name": "serve", "directory": "$serve_location" },
@@ -1045,7 +1141,8 @@ JSON
   "secretTokenFile": "$OQA_V2_SANDBOX/tmp/oqa-secret-token.txt",
   "hotAgentId": "$hot_agent",
   "sessionsFile": "$EV_LIVE/sessions.json",
-  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3, "f2": 2, "h": 4 }
+  "processBaseline": { "beforeFile": "$EV_LIVE/process-baseline-before.txt", "afterFile": "$EV_LIVE/process-baseline-after.txt" },
+  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3, "f2": 2, "h": 4, "i": 4, "j": 3 }
 }
 JSON
 
@@ -1089,6 +1186,10 @@ JSON
   # captures (L-10, L-16): after the reload the plugin is active again with a
   # fresh registration; scenario d drives the scripted grep tool call and
   # scenario e captures the visible tool set after the config change.
+  # task 35: L-14 baseline capture immediately before the reload trigger.
+  mkdir -p "$EV_LIVE"
+  oqa_pl_capture_mcp_children "$EV_LIVE/process-baseline-before.txt" "$OQA_V2_SERVER_PID"
+  oqa_pl_log "L-14 MCP child baseline captured: $(head -1 "$EV_LIVE/process-baseline-before.txt" 2>/dev/null || echo missing)"
   oqa_pl_log "triggering the plugin reload so the previous runtimes emit their stats lines..."
   oqa_pl_reload_for_stats "$OQA_V2_SANDBOX/serve.out" "$cfg_dir/opencode.json" "$cfg_body" || true
 
@@ -1126,6 +1227,11 @@ JSON
     [ -n "$ctx_sid" ] && oqa_v2_api GET "/api/session/$ctx_sid/context" \
       > "$EV_LIVE/context-$ctx_key.json" 2>/dev/null || true
   done
+
+  # task 35: L-14 after-reload capture; the d/e scenarios gave the MCP
+  # reconnects time, so the count must have returned to the baseline.
+  oqa_pl_capture_mcp_children "$EV_LIVE/process-baseline-after.txt" "$OQA_V2_SERVER_PID"
+  oqa_pl_log "L-14 MCP child capture after the reload: $(head -1 "$EV_LIVE/process-baseline-after.txt" 2>/dev/null || echo missing)"
 
   # The registration convergence pin: the host is idle here (every scenario
   # finished, the MCP servers connected), so any reload event or recompute in

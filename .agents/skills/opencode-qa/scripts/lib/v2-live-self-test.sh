@@ -264,6 +264,8 @@ LOG
   cat > "$dir/plugin-file.log" <<'LOG'
 [bash-file-read-guard] warned on bash file read command {"sessionID":"ses_stub_c","command":"cat /tmp/probe.txt"}
 [background-agent] Sent deferred parent wake: {"sessionID":"ses_stub_h"}
+[opencode-v2] hook experimental.session.compacting fired
+[opencode-v2] hook experimental.compaction.autocontinue fired
 LOG
   # The registered state: the main scenario A request (tools non-empty)
   # carries the default agent's (sisyphus) system first line as the developer
@@ -307,6 +309,37 @@ JSON
   ]}' > "$dir/sessions-h.json"
   mkdir -p "$dir/req-h"
   printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Launch a background parity probe"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"<system-reminder>\n[BACKGROUND TASK COMPLETED]\n- bg_stubh: parity background probe\n</system-reminder>"}]}],"tools":[]}' > "$dir/req-h/requests.jsonl"
+  # task 32 (L-12, scenario i): the pending-todo session context with the
+  # continuation directive exactly once and the completed continuation turn.
+  cat > "$dir/context-i.json" <<JSON
+{"data":[{"id":"m1","type":"user","text":"Write your todo list and finish what you can this turn"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_tw1","name":"todowrite","state":{"status":"completed","content":[{"type":"text","text":"1 todos"}]}}]},{"id":"m3","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_I_TURN1 closed with a pending todo"}]},{"id":"m4","type":"user","text":"[SYSTEM DIRECTIVE: OH-MY-OPENCODE - TODO CONTINUATION]\n\n[Status: 1/2 completed, 1 remaining]\n\nRemaining tasks:\n- [pending] parity todo pending"},{"id":"m5","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_tw2","name":"todowrite","state":{"status":"completed","content":[{"type":"text","text":"0 todos"}]}}]},{"id":"m6","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_I_ALL_DONE every todo completed"}]}]}
+JSON
+  mkdir -p "$dir/req-i"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Write your todo list and finish what you can this turn"}]}],"tools":[]}' > "$dir/req-i/requests.jsonl"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"[SYSTEM DIRECTIVE: OH-MY-OPENCODE - TODO CONTINUATION]\n\n[Status: 1/2 completed, 1 remaining]\n\nRemaining tasks:\n- [pending] parity todo pending"}]}],"tools":[]}' >> "$dir/req-i/requests.jsonl"
+  # task 32 (L-25, scenario j): the explicit compaction run with the started
+  # and ended events and the post-compaction continuation.
+  cat > "$dir/events-j.sse" <<SSE
+data: {"type":"session.created","data":{"sessionID":"ses_stub_j"}}
+
+data: {"type":"session.execution.succeeded","data":{"sessionID":"ses_stub_j"}}
+
+data: {"type":"session.compaction.started","data":{"sessionID":"ses_stub_j"}}
+
+data: {"type":"session.compaction.ended","data":{"sessionID":"ses_stub_j"}}
+
+data: {"type":"session.execution.succeeded","data":{"sessionID":"ses_stub_j"}}
+
+SSE
+  cat > "$dir/context-j.json" <<JSON
+{"data":[{"id":"m1","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_ONE first turn before compaction"}]},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_AFTER after compaction"}]}]}
+JSON
+  mkdir -p "$dir/req-j"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Reply with exactly: OQA_J_ONE"}]}],"tools":[]}' > "$dir/req-j/requests.jsonl"
+  # L-14 (task 35): the MCP child-process captures around the plugin reload.
+  # Two lsp-tools-mcp stdio children before the reload, the same two after it.
+  printf '%s\n%s\n' 'mcp_children: 2' 'child 41001' 'child 41002' > "$dir/process-baseline-before.txt"
+  printf '%s\n%s\n' 'mcp_children: 2' 'child 41001' 'child 41002' > "$dir/process-baseline-after.txt"
   local sisyphus_line identity_line tools_json
   sisyphus_line="$(oqa_st_sisyphus_first_line)"
   identity_line="$(oqa_st_sisyphus_identity_line)"
@@ -412,7 +445,9 @@ SSE
     "e": {"sessionID": "ses_stub_e", "prompt": "Reply with exactly: OQA_E_FINAL", "requestsFile": "$dir/req-e/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
     "f": {"sessionID": "ses_stub_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$dir/req-f/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
     "f2": {"sessionID": "ses_stub_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$dir/req-f2/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
-    "h": {"sessionID": "ses_stub_h", "prompt": "Launch a background parity probe", "requestsFile": "$dir/req-h/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"}
+    "h": {"sessionID": "ses_stub_h", "prompt": "Launch a background parity probe", "requestsFile": "$dir/req-h/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "i": {"sessionID": "ses_stub_i", "prompt": "Write your todo list and finish what you can this turn", "requestsFile": "$dir/req-i/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "j": {"sessionID": "ses_stub_j", "prompt": "Reply with exactly: OQA_J_ONE", "requestsFile": "$dir/req-j/requests.jsonl", "eventsFile": "$dir/events-j.sse", "directory": "$dir/proj-a"}
   },
   "locations": [
     {"name": "serve", "directory": "$dir/serve"},
@@ -431,6 +466,7 @@ SSE
   "secretTokenFile": "$dir/sandbox-token.txt",
   "sandboxPath": "$dir/sandbox-gone",
   "sessionsFile": "$dir/sessions.json",
+  "processBaseline": { "beforeFile": "$dir/process-baseline-before.txt", "afterFile": "$dir/process-baseline-after.txt" },
   "scriptedSteps": {"a": 1, "b": 2, "c": 2, "d": 2, "e": 1, "f": 3, "f2": 2, "h": 4}
 }
 JSON
@@ -557,6 +593,75 @@ main() {
   l26_case request-missing 'printf "%s\n" "{\"model\":\"gpt-fake\",\"input\":[{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"Launch a background parity probe\"}]}],\"tools\":[]}" > "$dir/req-h/requests.jsonl"' "false"
   l26_case dispatch-twice 'printf "%s\n%s\n" "[background-agent] Sent deferred parent wake: {\"sessionID\":\"ses_stub_h\"}" "[background-agent] Sent deferred parent wake: {\"sessionID\":\"ses_stub_h\"}" >> "$dir/plugin-file.log"' "false"
   l26_case child-missing 'jq ".data |= [.[] | select(.parentID != \"ses_stub_h\")]" "$dir/sessions-h.json" > "$dir/sessions-h.tmp" && mv "$dir/sessions-h.tmp" "$dir/sessions-h.json"' "false"
+
+  # 2d. L-12 (wave-4 todo continuation row, task 32): PASS on the good
+  #     fixtures at --wave 4; FAIL when the continuation never reached the
+  #     fake model, when it landed twice, or when the todos were never
+  #     completed.
+  l12_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-12-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    cp "$dir/context-i.json" "$out/context-i.json"
+    start_stub "$dir" || { oqa_st_fail "L-12 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-12" "$want" "L-12 $label"
+  }
+  l12_case pass "true" "true"
+  l12_case continuation-missing 'grep -v "TODO CONTINUATION" "$dir/req-i/requests.jsonl" > "$dir/req-i/requests.tmp" && mv "$dir/req-i/requests.tmp" "$dir/req-i/requests.jsonl"' "false"
+  l12_case continuation-twice 'cp "$dir/req-i/requests.jsonl" "$dir/req-i/requests.head" && cat "$dir/req-i/requests.head" >> "$dir/req-i/requests.jsonl"' "false"
+  l12_case done-marker-missing 'jq ".data |= [.[] | select(.id != \"m6\")]" "$dir/context-i.json" > "$dir/context-i.tmp" && mv "$dir/context-i.tmp" "$dir/context-i.json"' "false"
+
+  # 2e. L-25 (wave-4 explicit compaction row, task 32): PASS on the good
+  #     fixtures at --wave 4; FAIL when the compaction events are gone, when
+  #     a hook marker fires twice, or when the session never continued.
+  l25_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-25-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    cp "$dir/context-j.json" "$out/context-j.json"
+    start_stub "$dir" || { oqa_st_fail "L-25 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-25" "$want" "L-25 $label"
+  }
+  l25_case pass "true" "true"
+  l25_case ended-missing 'grep -v "session.compaction.ended" "$dir/events-j.sse" > "$dir/events-j.tmp" && mv "$dir/events-j.tmp" "$dir/events-j.sse"' "false"
+  l25_case started-missing 'grep -v "session.compaction.started" "$dir/events-j.sse" > "$dir/events-j.tmp" && mv "$dir/events-j.tmp" "$dir/events-j.sse"' "false"
+  l25_case marker-twice 'printf "%s\n%s\n" "[opencode-v2] hook experimental.session.compacting fired" "[opencode-v2] hook experimental.compaction.autocontinue fired" >> "$dir/plugin-file.log"' "false"
+  l25_case after-missing 'jq ".data |= [.[] | select(.id != \"m2\")]" "$dir/context-j.json" > "$dir/context-j.tmp" && mv "$dir/context-j.tmp" "$dir/context-j.json"' "false"
+
+  # 2d. L-14 (wave-4 process baseline row, task 35): PASS on the good
+  #     fixtures at --wave 4; FAIL when the baseline capture is missing or
+  #     vacuous, when the reload leaks children, or when it loses children.
+  l14_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-14-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    start_stub "$dir" || { oqa_st_fail "L-14 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-14" "$want" "L-14 $label"
+  }
+  l14_case pass "true" "true"
+  l14_case baseline-missing 'rm -f "$dir/process-baseline-before.txt"' "false"
+  l14_case baseline-vacuous 'printf "%s\n" "mcp_children: 0" > "$dir/process-baseline-before.txt"' "false"
+  l14_case after-missing 'rm -f "$dir/process-baseline-after.txt"' "false"
+  l14_case reload-leak 'printf "%s\n" "mcp_children: 3" > "$dir/process-baseline-after.txt"' "false"
+  l14_case reconnect-lost 'printf "%s\n" "mcp_children: 1" > "$dir/process-baseline-after.txt"' "false"
 
   # 3. broken case per strictened check (targeted row must FAIL).
   #    post=1 runs live then post so the cleanup-stats gates are evaluated.
