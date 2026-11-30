@@ -3,6 +3,7 @@ import { expect } from "./bun-test-shim"
 import type { Hooks } from "@opencode-ai/plugin"
 
 import { createFakeV2Context } from "./fake-v2-context"
+import { hOrchBackgroundRows } from "./rows-h-orch-background"
 import { hOrchDelegationRows } from "./rows-h-orch-delegation"
 import {
   registerCompactionHookAdapters,
@@ -153,6 +154,7 @@ export const hOrchRows: ParityRow[] = [
       checkSingleIdleEdge,
     ),
   ]),
+  ...hOrchBackgroundRows,
   ...hOrchFallbackRows,
   ...hOrchDelegationRows,
 ]
