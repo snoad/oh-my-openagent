@@ -1049,15 +1049,20 @@ JSON
   printf '%s\n' '{"steps":[{"text":"OQA_J_ONE first turn before compaction"},{"text":"## Objective\n- parity compaction probe summary"},{"text":"OQA_J_AFTER after compaction"},{"text":"OQA_J_BUFFER spare"}]}' > "$WORK_DIR/scenario-j.json"
   mkdir -p "$WORK_DIR/req-j"
   oqa_pl_start_fake "$WORK_DIR/scenario-j.json" "$WORK_DIR/req-j" || true
-  rm -f "$WORK_DIR/j.events.sse"
-  ( curl -s -m 120 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/j.events.sse" 2>/dev/null ) &
-  j_evt_pid=$!
   oqa_pl_run_once j "v2 parity j" "Reply with exactly: OQA_J_ONE" "$PROJ_DIR" && sid_j="$OQA_PL_SID" || true
   mkdir -p "$EV_LIVE"
   if [ -n "$sid_j" ]; then
     timeout -k 5 60 grep -m1 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/j.events.sse") > /dev/null \
       && oqa_pl_log "the pre-compaction turn closed" \
       || oqa_pl_log "the pre-compaction turn never closed within 60s (failure QA path: L-25 assertions fail)"
+    # run_once owns the pre-turn capture (it rewrites j.events.sse and stops
+    # its own stream right after the turn), so the compaction window gets a
+    # dedicated stream on its own file, started here BEFORE the compact POST
+    # and kept alive until the restore marker: the
+    # session.compaction.started/ended events land in the L-25 capture.
+    rm -f "$WORK_DIR/jc.events.sse"
+    ( curl -s -m 120 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/jc.events.sse" 2>/dev/null ) &
+    j_evt_pid=$!
     curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' -d '{}' \
       "$OQA_V2_SERVER_URL/api/session/$sid_j/compact" > /dev/null 2>&1 || true
     oqa_pl_log "explicit compaction posted for $sid_j"
@@ -1067,12 +1072,10 @@ JSON
     timeout -k 5 120 grep -q -m1 "hook experimental.compaction.autocontinue fired" <(tail -n +1 -f "$OQA_V2_SANDBOX/serve.out") \
       && oqa_pl_log "the compaction restore marker landed" \
       || oqa_pl_log "the compaction restore marker never landed within 120s (failure QA path: L-25 assertions fail)"
-    # The first stream stays alive across the compact POST so the
-    # session.compaction.started/ended events land in the L-25 capture; it is
-    # killed only after the restore marker.
     kill "$j_evt_pid" 2>/dev/null || true
     wait "$j_evt_pid" 2>/dev/null || true
     cp "$WORK_DIR/j.events.sse" "$EV_LIVE/events-j.sse" 2>/dev/null || true
+    cat "$WORK_DIR/jc.events.sse" >> "$EV_LIVE/events-j.sse" 2>/dev/null || true
     rm -f "$WORK_DIR/j2.events.sse"
     ( curl -s -m 120 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/j2.events.sse" 2>/dev/null ) &
     j_evt_pid=$!
