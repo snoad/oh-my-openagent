@@ -51,11 +51,7 @@ export const checkExplicitCompactionLive: LiveCheck = async (ctx) => {
   // the exactly-once semantics hold per runtime and the restore write is
   // idempotent metadata
   const ok =
-    summaryRequests > 0 &&
-    compactingMarkers > 0 &&
-    autocontinueMarkers > 0 &&
-    compactionCompleted &&
-    afterLanded
+    summaryRequests > 0 && compactingMarkers > 0 && autocontinueMarkers > 0 && compactionCompleted && afterLanded
   const evidence = [
     `L-25 ${ok ? "PASS" : "FAIL"}: explicit compaction ran the capture and restore markers and the session continued.`,
     `parent sessionID: ${scenario.sessionID}`,
