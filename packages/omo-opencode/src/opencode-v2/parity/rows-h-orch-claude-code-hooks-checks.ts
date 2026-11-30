@@ -160,7 +160,6 @@ async function checkClaudeCodeHooksAbsentWithoutConfig(): Promise<void> {
 }
 
 export {
-  CC_SESSION as CLAUDE_CODE_HOOKS_SESSION,
   checkClaudeCodeMappedHooksRun,
   checkClaudeCodeHooksAbsentWithoutConfig,
 }

@@ -122,7 +122,6 @@ async function checkOpenclawOffDispatchesNothing(): Promise<void> {
 }
 
 export {
-  OPENCLAW_SESSION as OPENCLAW_PROBE_SESSION,
   checkOpenclawDispatchesTranslatedEvents,
   checkOpenclawOffDispatchesNothing,
 }

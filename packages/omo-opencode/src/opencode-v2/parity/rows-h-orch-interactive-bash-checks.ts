@@ -182,7 +182,6 @@ async function checkInteractiveBashAbsentWithNoTmuxBinary(): Promise<void> {
 }
 
 export {
-  IBASH_SESSION as INTERACTIVE_BASH_SESSION,
   checkInteractiveBashToolLifecycle,
   checkPollingReadsSessionThroughShim,
   checkInteractiveBashAbsentWithNoTmuxBinary,
