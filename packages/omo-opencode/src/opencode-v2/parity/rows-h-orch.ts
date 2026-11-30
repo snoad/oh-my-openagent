@@ -5,6 +5,8 @@ import type { Hooks } from "@opencode-ai/plugin"
 import { createFakeV2Context } from "./fake-v2-context"
 import { hOrchBackgroundRows } from "./rows-h-orch-background"
 import { hOrchDelegationRows } from "./rows-h-orch-delegation"
+// task 35: monitor, openclaw, Claude Code hooks and interactive bash rows
+import { hOrchMonitorRows } from "./rows-h-orch-monitor"
 import {
   registerCompactionHookAdapters,
   resetCompactionAdaptationStateForTesting,
@@ -157,4 +159,6 @@ export const hOrchRows: ParityRow[] = [
   ...hOrchBackgroundRows,
   ...hOrchFallbackRows,
   ...hOrchDelegationRows,
+  // task 35: monitor rows
+  ...hOrchMonitorRows,
 ]
