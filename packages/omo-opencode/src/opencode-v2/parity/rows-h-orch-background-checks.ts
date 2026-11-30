@@ -4,7 +4,6 @@ import type { ToolDefinition } from "@opencode-ai/plugin"
 
 import type { SessionMessageInfo } from "@opencode/client"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
-import { unsafeTestValue } from "../../../../../test-support/unsafe-test-value"
 import { abortWithTimeout } from "../../features/background-agent/abort-with-timeout"
 import { createV2ClientShim } from "../client/v2-client-shim"
 import {
@@ -29,6 +28,13 @@ export const BG_ANSWER = "background parity answer"
 export const BG_PARENT = "ses_bg_parent"
 
 const LAUNCH_TASK_ID = /Background Task ID: (bg_[a-z0-9]+)/
+
+// The row files are non-test sources, so the root test-support cast helper
+// cannot be imported here (the declaration build's rootDir); this is the
+// same one-line cast that helper performs.
+export function unsafeCast<T>(value: unknown): T {
+  return value as T
+}
 
 export function engineToolOf(runtime: DelegationBoot["runtime"], name: string): ToolDefinition {
   const definition = runtime.engine.tool?.[name]
@@ -174,7 +180,7 @@ export async function checkAbortWithTimeoutBound(): Promise<void> {
     return new Promise<never>(() => {})
   }
   const startedAt = Date.now()
-  const outcome = await abortWithTimeout(unsafeTestValue(shim), BG_PARENT, 25)
+  const outcome = await abortWithTimeout(unsafeCast(shim), BG_PARENT, 25)
   expect(outcome, "the hanging abort resolves false at the bound").toBe(false)
   expect(interruptCalls).toBe(1)
   expect(Date.now() - startedAt, "the abort race resolves at the timeout bound, not the overall wait").toBeLessThan(

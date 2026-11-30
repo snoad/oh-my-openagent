@@ -4,7 +4,6 @@ import type { PluginInput } from "@opencode-ai/plugin"
 
 import type { SessionMessageInfo } from "@opencode/client"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
-import { unsafeTestValue } from "../../../../../test-support/unsafe-test-value"
 import { OhMyOpenCodeConfigSchema } from "../../config"
 import { BackgroundManager } from "../../features/background-agent"
 import type { PendingParentWake } from "../../features/background-agent/parent-wake-dedupe"
@@ -12,7 +11,7 @@ import { ParentWakeSessionInspector } from "../../features/background-agent/pare
 import { createV2ClientShim } from "../client/v2-client-shim"
 import { createFakeV2Context, type FakeV2Context } from "./fake-v2-context"
 import { childCompletionOptions } from "./rows-h-orch-delegation-checks"
-import { BG_PARENT, admissionsOnto, settleTurns, waitForObservation } from "./rows-h-orch-background-checks"
+import { BG_PARENT, admissionsOnto, settleTurns, unsafeCast, waitForObservation } from "./rows-h-orch-background-checks"
 
 // The manager-level check bodies of the wave-4 H-ORCH background rows (plan
 // task 31): the real BackgroundManager and inspector over the shim, without
@@ -72,7 +71,7 @@ async function checkBackgroundWakeDedupe(): Promise<void> {
     const childID = [...ctx.__sessions.keys()].find((id) => id !== BG_PARENT) as string
     manager.handleEvent({ type: "session.idle", properties: { sessionID: childID } })
     manager.handleEvent({ type: "session.idle", properties: { sessionID: childID } })
-    await unsafeTestValue<() => Promise<void>>(manager["pollRunningTasks"].bind(manager))()
+    await unsafeCast<() => Promise<void>>(manager["pollRunningTasks"].bind(manager))()
     expect(manager.getTask(taskId)?.status).toBe("completed")
 
     // then: exactly one admitted parent prompt through the gate
@@ -125,7 +124,7 @@ async function checkInspectorSeesToolState(): Promise<void> {
   await ctx.session.create({ id: BG_PARENT, title: "inspected parent" })
   seedAssistantToolEntry(ctx, BG_PARENT, "msg_bg_tool_running", "streaming", 5)
   const shim = createV2ClientShim(ctx, { promptWaitPollMs: 1 })
-  const inspector = new ParentWakeSessionInspector(unsafeTestValue(shim), {
+  const inspector = new ParentWakeSessionInspector(unsafeCast(shim), {
     directory: ctx.location.directory,
     acceptedMessageSkewMs: 1000,
     toolCallDeferMaxMs: 5000,
