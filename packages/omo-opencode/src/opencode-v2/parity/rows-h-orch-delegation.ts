@@ -5,6 +5,11 @@ import {
 } from "./rows-h-orch-delegation-lane-checks"
 import { checkDelegationContinuationLiveness } from "./rows-h-orch-delegation-continuation-checks"
 import { checkDelegationContinuationStartRace } from "./rows-h-orch-delegation-start-race-checks"
+import {
+  checkDelegationContinuationRewakeAsync,
+  checkDelegationContinuationRewakeSync,
+} from "./rows-h-orch-delegation-rewake-checks"
+import { checkDelegationContinuationSnapshotRefresh } from "./rows-h-orch-delegation-cache-checks"
 import { checkDelegationCategoryRouting, checkDelegationCreateMapping } from "./rows-h-orch-delegation-mapping-checks"
 import { defineGroup, type ParityRow } from "./rows"
 
@@ -72,6 +77,36 @@ export const hOrchDelegationRows: ParityRow[] = defineGroup("H-ORCH", [
     wave: 4,
     status: "checked",
     check: checkDelegationContinuationStartRace,
+  },
+  {
+    suffix: "CONTINUATION-REWAKE-SYNC",
+    title:
+      "a host that accepts a continuation admission on a completed session and never runs it gets one interrupt resume:true re-wake, and the synchronous prompt fails loud instead of answering silently (live-run-2 shape)",
+    kind: "hermetic",
+    is: ["IS-8"],
+    wave: 4,
+    status: "checked",
+    check: checkDelegationContinuationRewakeSync,
+  },
+  {
+    suffix: "CONTINUATION-REWAKE-ASYNC",
+    title:
+      "the task-tool async continuation lane keeps its 204 semantics and re-wakes a never-running host once through interrupt resume:true after the start window",
+    kind: "hermetic",
+    is: ["IS-8"],
+    wave: 4,
+    status: "checked",
+    check: checkDelegationContinuationRewakeAsync,
+  },
+  {
+    suffix: "CONTINUATION-CACHE-REFRESH",
+    title:
+      "a messages read that landed mid-execution is not served forever: the snapshot cache refetches when the session row stamps move, so the sync poller sees the completed assistant (live attempt-2 run 1 shape)",
+    kind: "hermetic",
+    is: ["IS-8"],
+    wave: 4,
+    status: "checked",
+    check: checkDelegationContinuationSnapshotRefresh,
   },
   {
     suffix: "CATEGORY-ROUTING",
