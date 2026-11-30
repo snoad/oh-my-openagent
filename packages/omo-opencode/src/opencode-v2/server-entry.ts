@@ -1,6 +1,12 @@
 import * as Plugin from "@opencode/plugin/promise/plugin"
 
-import { startV2Runtime, type V2RuntimeDeps, type V2RuntimePluginContext } from "./runtime/start-v2-runtime"
+import {
+  startV2Runtime,
+  V2AdapterPhaseError,
+  V2EngineStartPhaseError,
+  type V2RuntimeDeps,
+  type V2RuntimePluginContext,
+} from "./runtime/start-v2-runtime"
 import { stopV2Runtime, type V2Runtime } from "./runtime/stop-v2-runtime"
 import { parseHostVersion, type HostVersionInput } from "./version-guard"
 
@@ -29,7 +35,14 @@ export async function startV2EngineWithRetry(
       runtime = await startV2Runtime(context, deps)
       break
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error)
+      // The bound: only an engine-start failure retries. It happens before
+      // any ctx registration, and startV2Runtime already disposed whatever
+      // the failed attempt acquired. An adapter-phase failure leaves ctx-side
+      // registrations whose cleanup cannot be guaranteed, so it propagates.
+      if (error instanceof V2AdapterPhaseError) throw error
+      if (!(error instanceof V2EngineStartPhaseError)) throw error
+      const cause = error.cause
+      const detail = cause instanceof Error ? cause.message : String(cause)
       console.log(`[opencode-v2] engine start failed, retrying in ${String(retryDelayMs)}ms: ${detail}`)
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs))
     }

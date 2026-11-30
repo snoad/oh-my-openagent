@@ -58,6 +58,7 @@ export type FakeHookRegistry = {
   readonly fire: <TEvent>(domain: string, name: string, event: TEvent, options?: FakeHookOptions) => Promise<TEvent>
   readonly registerTransform: (domain: string, callback: StoredTransform) => FakeRegistration
   readonly replayTransforms: <TValue>(domain: string, fresh: TValue) => TValue
+  readonly sizes: () => { readonly hooks: number; readonly transforms: number }
 }
 
 export function createHookRegistry(): FakeHookRegistry {
@@ -103,7 +104,7 @@ export function createHookRegistry(): FakeHookRegistry {
     return fresh
   }
 
-  return { registerHook, fire, registerTransform, replayTransforms }
+  return { registerHook, fire, registerTransform, replayTransforms, sizes: () => ({ hooks: hooks.length, transforms: transforms.length }) }
 }
 
 type Subscriber = {

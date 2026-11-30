@@ -6,7 +6,7 @@ import { validatePluginConfig } from "../../config/validate"
 import { createPluginInterface } from "../../plugin-interface"
 import { createFakeV2Context } from "../parity/fake-v2-context"
 import { createFakeV2SideEffects } from "../parity/fake-v2-side-effects"
-import { startV2Runtime } from "../runtime/start-v2-runtime"
+import { startV2Runtime, V2AdapterPhaseError } from "../runtime/start-v2-runtime"
 import { activeV2Runtimes, resetV2ProcessStateForTesting } from "../runtime/v2-runtime-deps"
 
 const CANONICAL_AGENTS = ["sisyphus", "hephaestus", "prometheus", "atlas"] as const
@@ -57,7 +57,7 @@ describe("registration plan over the real V1 config handler", () => {
     }
   })
 
-  it("#given a plugin interface whose config handler rejects #when startV2Runtime boots #then the boot rejects with that error and logs exactly the registration-failed marker", async () => {
+  it("#given a plugin interface whose config handler rejects #when startV2Runtime boots #then the boot rejects with the adapter-phase wrapper carrying that error and logs exactly the registration-failed marker", async () => {
     // given
     resetV2ProcessStateForTesting()
     const ctx = createFakeV2Context()
@@ -87,6 +87,8 @@ describe("registration plan over the real V1 config handler", () => {
 
     // then
     expect(lines, "the exact registration-failed marker line").toContain("[opencode-v2] registration failed")
-    expect((failure as Error | undefined)?.message).toBe("pipeline boom")
+    expect(failure instanceof V2AdapterPhaseError, "the adapter phase tags the boot failure").toBe(true)
+    const cause = failure instanceof V2AdapterPhaseError ? failure.cause : undefined
+    expect(cause instanceof Error ? cause.message : undefined).toBe("pipeline boom")
   })
 })
