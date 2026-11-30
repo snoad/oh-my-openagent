@@ -104,7 +104,7 @@ export function teamToolOf(booted: TeamBoot, name: string): ToolDefinition {
   return definition
 }
 
-export function memberStateOf(state: RuntimeState, memberName = TEAM_MEMBER): TeamMemberView {
+function memberStateOf(state: RuntimeState, memberName = TEAM_MEMBER): TeamMemberView {
   const member = state.members.find((entry) => entry.name === memberName)
   expect(member, `member ${memberName} exists in the team state`).toBeDefined()
   return member as TeamMemberView

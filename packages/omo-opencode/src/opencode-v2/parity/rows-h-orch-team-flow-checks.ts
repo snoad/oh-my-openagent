@@ -80,9 +80,15 @@ export async function checkTeamLiveOnce(): Promise<void> {
     await send.execute({ teamRunId, to: TEAM_MEMBER, body: SECOND_BODY }, sendContext)
     await settleTurns()
     // then: the hold window refuses it, no further admission of any message
-    expect(admissionsOnto(booted.ctx, memberID).length, "the second message is not admitted inside the hold window").toBe(2)
+    expect(
+      admissionsOnto(booted.ctx, memberID).length,
+      "the second message is not admitted inside the hold window",
+    ).toBe(2)
     const unread = await listUnreadMessages(teamRunId, TEAM_MEMBER, booted.teamConfig)
-    expect(unread.some((message) => message.body === SECOND_BODY), "the second message waits in the mailbox").toBe(true)
+    expect(
+      unread.some((message) => message.body === SECOND_BODY),
+      "the second message waits in the mailbox",
+    ).toBe(true)
   } finally {
     await stopTeam(booted)
   }
