@@ -27,7 +27,7 @@ const REPO_ABS = join(import.meta.dir, "..", "..", "..", "..", "..")
 const IBASH_SESSION = "ses_ibash_probe"
 const TMUX_SESSION_NAME = "omo-v2-ibash-row"
 
-type ExecutableTool = { execute: (args: Record<string, never>, ctx: unknown) => Promise<string> }
+type ExecutableTool = { execute: (args: Record<string, unknown>, ctx: unknown) => Promise<string> }
 
 function engineToolOf(boot: ToolFamilyBoot, name: string): ExecutableTool {
   const tools = unsafeCast<Readonly<Record<string, ExecutableTool | undefined>>>(boot.runtime.engine.tool ?? {})
@@ -105,7 +105,7 @@ async function checkPollingReadsSessionThroughShim(): Promise<void> {
       stableIdlePolls: 0,
     })
     const controller = createSessionPollingController({
-      client: createV2ClientShim(boot.ctx),
+      client: unsafeCast<Parameters<typeof createSessionPollingController>[0]["client"]>(createV2ClientShim(boot.ctx)),
       tmuxConfig: unsafeCast<TmuxConfig>({ enabled: true }),
       directory: boot.ctx.location.directory,
       serverUrl: "http://127.0.0.1:1",
