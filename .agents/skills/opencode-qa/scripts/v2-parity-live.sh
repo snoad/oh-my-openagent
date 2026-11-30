@@ -987,7 +987,7 @@ JSON
   # closes the session idle. The waits are the event-grep pattern, never
   # timers.
   local sid_i="" i_evt_pid=""
-  printf '%s\n' '{"steps":[{"tool_call":{"name":"todowrite","arguments":{"todos":[{"content":"parity todo done","status":"completed"},{"content":"parity todo pending","status":"pending"}]}}},{"text":"OQA_I_TURN1 closed with a pending todo"},{"tool_call":{"name":"todowrite","arguments":{"todos":[{"content":"parity todo done","status":"completed"},{"content":"parity todo pending","status":"completed"}]}}},{"text":"OQA_I_ALL_DONE every todo completed"},{"text":"OQA_I_BUFFER spare"}]}' > "$WORK_DIR/scenario-i.json"
+  printf '%s\n' '{"steps":[{"tool_call":{"name":"todowrite","arguments":{"todos":[{"content":"parity todo done","status":"completed","priority":"medium"},{"content":"parity todo pending","status":"pending","priority":"medium"}]}}},{"text":"OQA_I_TURN1 closed with a pending todo"},{"tool_call":{"name":"todowrite","arguments":{"todos":[{"content":"parity todo done","status":"completed","priority":"medium"},{"content":"parity todo pending","status":"completed","priority":"medium"}]}}},{"text":"OQA_I_ALL_DONE every todo completed"},{"text":"OQA_I_BUFFER spare"}]}' > "$WORK_DIR/scenario-i.json"
   mkdir -p "$WORK_DIR/req-i"
   oqa_pl_start_fake "$WORK_DIR/scenario-i.json" "$WORK_DIR/req-i" || true
   rm -f "$WORK_DIR/i.events.sse"
@@ -996,7 +996,7 @@ JSON
   oqa_pl_run_once i "v2 parity i" "Write your todo list and finish what you can this turn" "$PROJ_DIR" && sid_i="$OQA_PL_SID" || true
   mkdir -p "$EV_LIVE"
   if [ -n "$sid_i" ]; then
-    timeout -k 5 90 grep -q -m1 "TODO CONTINUATION" <(tail -n +1 -f "$WORK_DIR/req-i/requests.jsonl") \
+    timeout -k 5 90 grep -q -m1 "SYSTEM DIRECTIVE: OH-MY-OPENCODE - TODO CONTINUATION" <(tail -n +1 -f "$WORK_DIR/req-i/requests.jsonl") \
       && oqa_pl_log "todo continuation directive reached the fake model requests" \
       || oqa_pl_log "todo continuation directive never reached the fake model requests within 90s (failure QA path: L-12 assertions fail)"
     timeout -k 5 90 grep -m2 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/i.events.sse") > /dev/null \
@@ -1019,11 +1019,11 @@ JSON
   # fake model and the compaction ended event proves the restore half; the
   # follow-up prompt proves the session continues. Waits are event greps.
   local sid_j="" j_evt_pid=""
-  printf '%s\n' '{"steps":[{"text":"OQA_J_ONE first turn before compaction"},{"text":"OQA_J_SUMMARY compaction summary output"},{"text":"OQA_J_AFTER after compaction"},{"text":"OQA_J_BUFFER spare"}]}' > "$WORK_DIR/scenario-j.json"
+  printf '%s\n' '{"steps":[{"text":"OQA_J_ONE first turn before compaction"},{"text":"## Objective\n- parity compaction probe summary"},{"text":"OQA_J_AFTER after compaction"},{"text":"OQA_J_BUFFER spare"}]}' > "$WORK_DIR/scenario-j.json"
   mkdir -p "$WORK_DIR/req-j"
   oqa_pl_start_fake "$WORK_DIR/scenario-j.json" "$WORK_DIR/req-j" || true
   rm -f "$WORK_DIR/j.events.sse"
-  ( curl -s -m 240 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/j.events.sse" 2>/dev/null ) &
+  ( curl -s -m 120 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/j.events.sse" 2>/dev/null ) &
   j_evt_pid=$!
   oqa_pl_run_once j "v2 parity j" "Reply with exactly: OQA_J_ONE" "$PROJ_DIR" && sid_j="$OQA_PL_SID" || true
   mkdir -p "$EV_LIVE"
@@ -1031,21 +1031,30 @@ JSON
     timeout -k 5 60 grep -m1 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/j.events.sse") > /dev/null \
       && oqa_pl_log "the pre-compaction turn closed" \
       || oqa_pl_log "the pre-compaction turn never closed within 60s (failure QA path: L-25 assertions fail)"
-    curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' -d '{}' \
-      "$OQA_V2_SERVER_URL/api/session/$sid_j/compact" > /dev/null 2>&1 || true
-    oqa_pl_log "explicit compaction posted for $sid_j"
-    timeout -k 5 90 grep -q -m1 "session.compaction.ended" <(tail -n +1 -f "$WORK_DIR/j.events.sse") \
-      && oqa_pl_log "the compaction ended event landed" \
-      || oqa_pl_log "the compaction ended event never landed within 90s (failure QA path: L-25 assertions fail)"
-    curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' \
-      -d '{"text":"Reply with exactly: OQA_J_AFTER"}' \
-      "$OQA_V2_SERVER_URL/api/session/$sid_j/prompt" > /dev/null 2>&1 || true
-    timeout -k 5 60 grep -m2 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/j.events.sse") > /dev/null \
-      && oqa_pl_log "the post-compaction turn closed (second execution.succeeded)" \
-      || oqa_pl_log "the post-compaction turn never closed within 60s (failure QA path: L-25 assertions fail)"
     kill "$j_evt_pid" 2>/dev/null || true
     wait "$j_evt_pid" 2>/dev/null || true
     cp "$WORK_DIR/j.events.sse" "$EV_LIVE/events-j.sse" 2>/dev/null || true
+    curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' -d '{}' \
+      "$OQA_V2_SERVER_URL/api/session/$sid_j/compact" > /dev/null 2>&1 || true
+    oqa_pl_log "explicit compaction posted for $sid_j"
+    timeout -k 5 120 grep -q -m1 "hook experimental.session.compacting fired" <(tail -n +1 -f "$OQA_V2_SANDBOX/serve.out") \
+      && oqa_pl_log "the compaction capture marker landed" \
+      || oqa_pl_log "the compaction capture marker never landed within 120s (failure QA path: L-25 assertions fail)"
+    timeout -k 5 120 grep -q -m1 "hook experimental.compaction.autocontinue fired" <(tail -n +1 -f "$OQA_V2_SANDBOX/serve.out") \
+      && oqa_pl_log "the compaction restore marker landed" \
+      || oqa_pl_log "the compaction restore marker never landed within 120s (failure QA path: L-25 assertions fail)"
+    rm -f "$WORK_DIR/j2.events.sse"
+    ( curl -s -m 120 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/j2.events.sse" 2>/dev/null ) &
+    j_evt_pid=$!
+    curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' \
+      -d '{"text":"Reply with exactly: OQA_J_AFTER"}' \
+      "$OQA_V2_SERVER_URL/api/session/$sid_j/prompt" > /dev/null 2>&1 || true
+    timeout -k 5 60 grep -m1 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/j2.events.sse") > /dev/null \
+      && oqa_pl_log "the post-compaction turn closed" \
+      || oqa_pl_log "the post-compaction turn never closed within 60s (failure QA path: L-25 assertions fail)"
+    kill "$j_evt_pid" 2>/dev/null || true
+    wait "$j_evt_pid" 2>/dev/null || true
+    cat "$WORK_DIR/j2.events.sse" >> "$EV_LIVE/events-j.sse" 2>/dev/null || true
     oqa_v2_api GET "/api/session/$sid_j/context" > "$EV_LIVE/context-j.json" 2>/dev/null || true
     cp "$WORK_DIR/req-j/requests.jsonl" "$EV_LIVE/requests-j.jsonl" 2>/dev/null || true
     oqa_pl_log "explicit compaction step: session=$sid_j"

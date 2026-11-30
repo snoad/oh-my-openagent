@@ -247,6 +247,9 @@ server listening on http://127.0.0.1:1
 [opencode-v2] hook tool.execute.before fired
 [opencode-v2] hook tool.execute.after fired
 [opencode-v2] hook experimental.idle fired
+[opencode-v2] hook compaction fired
+[opencode-v2] hook experimental.session.compacting fired
+[opencode-v2] hook experimental.compaction.autocontinue fired
 [oh-my-openagent] ENTRY - plugin loading
 [config-migration] startup completed
 [opencode-v2] engine started
@@ -264,8 +267,6 @@ LOG
   cat > "$dir/plugin-file.log" <<'LOG'
 [bash-file-read-guard] warned on bash file read command {"sessionID":"ses_stub_c","command":"cat /tmp/probe.txt"}
 [background-agent] Sent deferred parent wake: {"sessionID":"ses_stub_h"}
-[opencode-v2] hook experimental.session.compacting fired
-[opencode-v2] hook experimental.compaction.autocontinue fired
 LOG
   # The registered state: the main scenario A request (tools non-empty)
   # carries the default agent's (sisyphus) system first line as the developer
@@ -332,7 +333,7 @@ data: {"type":"session.execution.succeeded","data":{"sessionID":"ses_stub_j"}}
 
 SSE
   cat > "$dir/context-j.json" <<JSON
-{"data":[{"id":"m1","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_ONE first turn before compaction"}]},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_AFTER after compaction"}]}]}
+{"data":[{"id":"m1","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_ONE first turn before compaction"}]},{"type":"compaction","id":"msg_stub_comp","time":{"created":1},"status":"completed","reason":"manual","model":{"id":"gpt-fake","providerID":"openai"},"summary":"## Objective"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_AFTER after compaction"}]}]}
 JSON
   mkdir -p "$dir/req-j"
   printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Reply with exactly: OQA_J_ONE"}]}],"tools":[]}' > "$dir/req-j/requests.jsonl"
@@ -637,7 +638,7 @@ main() {
   l25_case pass "true" "true"
   l25_case ended-missing 'grep -v "session.compaction.ended" "$dir/events-j.sse" > "$dir/events-j.tmp" && mv "$dir/events-j.tmp" "$dir/events-j.sse"' "false"
   l25_case started-missing 'grep -v "session.compaction.started" "$dir/events-j.sse" > "$dir/events-j.tmp" && mv "$dir/events-j.tmp" "$dir/events-j.sse"' "false"
-  l25_case marker-twice 'printf "%s\n%s\n" "[opencode-v2] hook experimental.session.compacting fired" "[opencode-v2] hook experimental.compaction.autocontinue fired" >> "$dir/plugin-file.log"' "false"
+  l25_case marker-twice 'printf "%s\n" "[opencode-v2] hook experimental.compaction.autocontinue fired" >> "$dir/serve.out"' "false"
   l25_case after-missing 'jq ".data |= [.[] | select(.id != \"m2\")]" "$dir/context-j.json" > "$dir/context-j.tmp" && mv "$dir/context-j.tmp" "$dir/context-j.json"' "false"
 
   # 2d. L-14 (wave-4 process baseline row, task 35): PASS on the good

@@ -174,3 +174,12 @@ export async function fireIdleEdge(booted: ContinuationBoot, sessionID: string):
     event: { type: "session.idle", properties: { sessionID } },
   } as Parameters<NonNullable<typeof booted.runtime.engine.event>>[0])
 }
+
+// Fires the host experimental.idle hook, the live 2.4 idle edge the task-32
+// bridge turns into the V1 idle event.
+export async function fireHostIdleHook(
+  ctx: ContinuationBoot["ctx"],
+  sessionID: string,
+): Promise<void> {
+  await ctx.__fire("session", "experimental.idle", { sessionID, background: [] })
+}

@@ -3,11 +3,13 @@ import { expect } from "./bun-test-shim"
 import { AGENT_RECOVERY_PROMPT } from "../../hooks/compaction-context-injector/constants"
 import { resetCompactionAdaptationStateForTesting } from "../hooks/adapt-compaction-hooks"
 import { resetIdleContinuationStateForTesting } from "../hooks/adapt-idle-continuation"
+import { resetHostIdleEdgeBridgeForTesting } from "../hooks/host-idle-edge-bridge"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 import {
   continuationBoot,
   continuationCompletionOptions,
   fireIdleEdge,
+  fireHostIdleHook,
   seedAssistantTurn,
   seedSessionTodos,
   stopContinuation,
@@ -53,12 +55,18 @@ async function bootWithTodos(sessionID: string) {
 export async function checkTodoContinuationAdmitsOnce(): Promise<void> {
   await withIsolatedContinuationEnvironment(async () => {
     resetIdleContinuationStateForTesting()
+    resetHostIdleEdgeBridgeForTesting()
     const booted = await bootWithTodos(TODO_SESSION)
     const { ctx } = booted
     try {
-      await fireIdleEdge(booted, TODO_SESSION)
+      // the live host carries no session.idle event: the first edge arrives
+      // through the experimental.idle hook bridge, fired twice for the same
+      // edge window
+      await fireHostIdleHook(ctx, TODO_SESSION)
+      await fireHostIdleHook(ctx, TODO_SESSION)
       await waitForObservation(
-        () => (admissionTexts(ctx, TODO_SESSION).some((text) => text.includes(CONTINUATION_DIRECTIVE)) ? true : undefined),
+        () =>
+          admissionTexts(ctx, TODO_SESSION).some((text) => text.includes(CONTINUATION_DIRECTIVE)) ? true : undefined,
         "todo continuation admission",
       )
       await settleTurns()
@@ -75,6 +83,7 @@ export async function checkTodoContinuationAdmitsOnce(): Promise<void> {
     } finally {
       await stopContinuation(booted)
       releaseAllPromptAsyncReservationsForTesting()
+      resetHostIdleEdgeBridgeForTesting()
     }
   })
 }
@@ -114,7 +123,8 @@ export async function checkTodoContinuationDedupeWithAutocontinue(): Promise<voi
         data: { sessionID: DEDUPE_SESSION, summary: "the finished summary" },
       })
       await waitForObservation(
-        () => (admissionTexts(ctx, DEDUPE_SESSION).some((text) => text.includes(AGENT_RECOVERY_PROMPT)) ? true : undefined),
+        () =>
+          admissionTexts(ctx, DEDUPE_SESSION).some((text) => text.includes(AGENT_RECOVERY_PROMPT)) ? true : undefined,
         "autocontinue recovery admission",
       )
 
