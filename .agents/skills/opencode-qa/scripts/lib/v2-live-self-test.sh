@@ -263,6 +263,7 @@ timestamp=2026-11-27T00:00:00.100Z level=INFO run=1 message="location services b
 LOG
   cat > "$dir/plugin-file.log" <<'LOG'
 [bash-file-read-guard] warned on bash file read command {"sessionID":"ses_stub_c","command":"cat /tmp/probe.txt"}
+[background-agent] Sent deferred parent wake: {"sessionID":"ses_stub_h"}
 LOG
   # The registered state: the main scenario A request (tools non-empty)
   # carries the default agent's (sisyphus) system first line as the developer
@@ -293,6 +294,19 @@ JSON
 JSON
   mkdir -p "$dir/req-f2"
   printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Continue the earlier delegation child"}]}],"tools":[]}' > "$dir/req-f2/requests.jsonl"
+  # L-26 (task 31, scenario h): the parent context records the wake
+  # notification exactly once, the notification reached the fake model
+  # request, and GET /api/session carries the background child bound to the
+  # parent with the explore title.
+  cat > "$dir/context-h.json" <<JSON
+{"data":[{"id":"m1","type":"user","text":"Launch a background parity probe"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_task_h","name":"task","state":{"status":"completed","content":[{"type":"text","text":"Background task launched.\n\nBackground Task ID: bg_stubh"}]}}]},{"id":"m3","type":"user","text":"<system-reminder>\n[BACKGROUND TASK COMPLETED]\n[ALL BACKGROUND TASKS COMPLETE]\n\n- `bg_stubh`: parity background probe\n</system-reminder>"},{"id":"m4","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_H_WAKE_ACK wake handled"}]}]}
+JSON
+  jq -nc '{data: [
+    {"id":"ses_stub_h","title":"v2 parity h","parentID":null},
+    {"id":"ses_stub_h_child","title":"parity background probe (@explore subagent)","parentID":"ses_stub_h"}
+  ]}' > "$dir/sessions-h.json"
+  mkdir -p "$dir/req-h"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Launch a background parity probe"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"<system-reminder>\n[BACKGROUND TASK COMPLETED]\n- bg_stubh: parity background probe\n</system-reminder>"}]}],"tools":[]}' > "$dir/req-h/requests.jsonl"
   local sisyphus_line identity_line tools_json
   sisyphus_line="$(oqa_st_sisyphus_first_line)"
   identity_line="$(oqa_st_sisyphus_identity_line)"
@@ -397,7 +411,8 @@ SSE
     "d": {"sessionID": "ses_stub_d", "prompt": "Search the project for the word parity", "requestsFile": "$dir/req-d/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
     "e": {"sessionID": "ses_stub_e", "prompt": "Reply with exactly: OQA_E_FINAL", "requestsFile": "$dir/req-e/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
     "f": {"sessionID": "ses_stub_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$dir/req-f/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
-    "f2": {"sessionID": "ses_stub_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$dir/req-f2/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"}
+    "f2": {"sessionID": "ses_stub_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$dir/req-f2/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "h": {"sessionID": "ses_stub_h", "prompt": "Launch a background parity probe", "requestsFile": "$dir/req-h/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"}
   },
   "locations": [
     {"name": "serve", "directory": "$dir/serve"},
@@ -416,7 +431,7 @@ SSE
   "secretTokenFile": "$dir/sandbox-token.txt",
   "sandboxPath": "$dir/sandbox-gone",
   "sessionsFile": "$dir/sessions.json",
-  "scriptedSteps": {"a": 1, "b": 2, "c": 2, "d": 2, "e": 1, "f": 3, "f2": 2}
+  "scriptedSteps": {"a": 1, "b": 2, "c": 2, "d": 2, "e": 1, "f": 3, "f2": 2, "h": 4}
 }
 JSON
   mkdir -p "$dir/sandbox-gone-kept"
@@ -516,6 +531,32 @@ main() {
   l13_case metadata-block-missing 'jq ".data[1].content[0].state.content[0].text = \"Task completed in 4.2s. but the block is gone\"" "$dir/context-f.json" > "$dir/context-f.tmp" && mv "$dir/context-f.tmp" "$dir/context-f.json"' "false"
   l13_case child-session-missing 'jq ".data |= [.[] | select(.parentID != \"ses_stub_f\")]" "$dir/sessions.json" > "$dir/sessions.tmp" && mv "$dir/sessions.tmp" "$dir/sessions.json"' "false"
   l13_case continuation-missing 'jq ".data[1].content[0].state.content[0].text = \"Task completed in 2.1s. but no continuation answer\"" "$dir/context-f2.json" > "$dir/context-f2.tmp" && mv "$dir/context-f2.tmp" "$dir/context-f2.json"' "false"
+
+  # 2c. L-26 (wave-4 background parent wake row, task 31): PASS on the good
+  #     fixtures at --wave 4; FAIL when the wake never lands, when it lands
+  #     twice, when no model request carries it, or when a second accepted
+  #     dispatch marker appears.
+  l26_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-26-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    cp "$dir/context-h.json" "$out/context-h.json"
+    cp "$dir/sessions-h.json" "$out/sessions-h.json"
+    start_stub "$dir" || { oqa_st_fail "L-26 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-26" "$want" "L-26 $label"
+  }
+  l26_case pass "true" "true"
+  l26_case wake-missing 'jq ".data |= [.[] | select(.id != \"m3\")]" "$dir/context-h.json" > "$dir/context-h.tmp" && mv "$dir/context-h.tmp" "$dir/context-h.json"' "false"
+  l26_case wake-twice 'jq ".data += [.data[2]]" "$dir/context-h.json" > "$dir/context-h.tmp" && mv "$dir/context-h.tmp" "$dir/context-h.json"' "false"
+  l26_case request-missing 'printf "%s\n" "{\"model\":\"gpt-fake\",\"input\":[{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"Launch a background parity probe\"}]}],\"tools\":[]}" > "$dir/req-h/requests.jsonl"' "false"
+  l26_case dispatch-twice 'printf "%s\n%s\n" "[background-agent] Sent deferred parent wake: {\"sessionID\":\"ses_stub_h\"}" "[background-agent] Sent deferred parent wake: {\"sessionID\":\"ses_stub_h\"}" >> "$dir/plugin-file.log"' "false"
+  l26_case child-missing 'jq ".data |= [.[] | select(.parentID != \"ses_stub_h\")]" "$dir/sessions-h.json" > "$dir/sessions-h.tmp" && mv "$dir/sessions-h.tmp" "$dir/sessions-h.json"' "false"
 
   # 3. broken case per strictened check (targeted row must FAIL).
   #    post=1 runs live then post so the cleanup-stats gates are evaluated.

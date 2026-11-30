@@ -12,6 +12,7 @@ import { checkMcpSecretNonDisclosure } from "./live-checks-mcp-secret"
 import { checkCommandsListed } from "./live-checks-commands"
 import { checkEventPipeline, checkTranslatorBudget } from "./live-checks-events"
 import { checkTaskToolDelegation } from "./live-checks-delegation"
+import { checkBackgroundParentWake } from "./live-checks-parent-wake"
 import { checkHostNotice, checkLocationEngines } from "./live-checks-host"
 import { checkIsolation } from "./live-checks-isolation"
 
@@ -33,6 +34,7 @@ const CHECKS: Readonly<Record<string, LiveCheck>> = {
   "L-10": checkPluginGrepCall,
   "L-11": checkEventPipeline,
   "L-13": checkTaskToolDelegation,
+  "L-26": checkBackgroundParentWake,
   "L-15": checkIsolation,
   "L-16": checkDisabledToolsEffect,
   "L-20": checkPluginActiveWithin60s,
@@ -53,7 +55,6 @@ const PENDING_REASONS: Readonly<Record<string, string>> = {
     "idle continuation lands with plan task 31 (wave 4); its check also asserts the total fake model requests for the session stay within the scripted steps plus 2",
   "L-14": "plugin reload cleanup lands with plan task 33 (wave 4)",
   "L-25": "explicit compaction parity lands with plan task 31 (wave 4)",
-  "L-26": "background parent wake lands with plan task 32 (wave 4)",
 }
 
 export function resolveLiveCheck(row: ParityRow, wave: number): LiveCheck {

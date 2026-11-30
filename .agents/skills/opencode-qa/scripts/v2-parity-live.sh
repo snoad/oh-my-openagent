@@ -936,6 +936,31 @@ JSON
     oqa_pl_log "no f child session found; the f2 continuation capture will fail its check"
   fi
 
+  # ---- L-26 background parent wake (plan task 31): the parent launches a
+  # background task (run_in_background: true); the child answers from the
+  # next scripted step and the parent launch turn closes from the third;
+  # the manager completion poller wakes the parent and the wake admission
+  # reaches the fake model as the parent's next request (the fourth step).
+  # The wait is the event-grep pattern on the request log, never a timer.
+  local sid_h="" child_h_sid=""
+  printf '%s\n' '{"steps":[{"tool_call":{"name":"task","arguments":{"subagent_type":"explore","description":"parity background probe","prompt":"Reply with exactly: OQA_H_CHILD_FINAL","run_in_background":true}}},{"text":"OQA_H_CHILD_FINAL from the fake child"},{"text":"OQA_H_PARENT_DONE launch turn closed"},{"text":"OQA_H_WAKE_ACK wake handled"}]}' > "$WORK_DIR/scenario-h.json"
+  mkdir -p "$WORK_DIR/req-h"
+  oqa_pl_start_fake "$WORK_DIR/scenario-h.json" "$WORK_DIR/req-h" || true
+  oqa_pl_run_once h "v2 parity h" "Launch a background parity probe for the explore subagent and close your turn" "$PROJ_DIR" && sid_h="$OQA_PL_SID" || true
+  mkdir -p "$EV_LIVE"
+  if [ -n "$sid_h" ]; then
+    child_h_sid="$(oqa_v2_api GET /api/session 2>/dev/null | jq -r --arg p "$sid_h" '[.data[] | select(.parentID == $p)][0].id // empty' 2>/dev/null)"
+    timeout -k 5 90 grep -q -m1 "BACKGROUND TASK COMPLETED" <(tail -n +1 -f "$WORK_DIR/req-h/requests.jsonl") \
+      && oqa_pl_log "background wake marker reached the fake model requests" \
+      || oqa_pl_log "background wake marker never reached the fake model requests within 90s (failure QA path: L-26 assertions fail)"
+    oqa_v2_api GET "/api/session/$sid_h/context" > "$EV_LIVE/context-h.json" 2>/dev/null || true
+    oqa_v2_api GET /api/session > "$EV_LIVE/sessions-h.json" 2>/dev/null || printf '{"data":[]}' > "$EV_LIVE/sessions-h.json"
+    cp "$WORK_DIR/req-h/requests.jsonl" "$EV_LIVE/requests-h.jsonl" 2>/dev/null || true
+    oqa_pl_log "background wake step: parent=$sid_h child=$child_h_sid"
+  else
+    oqa_pl_log "no h parent session; the L-26 capture will fail its check"
+  fi
+
   oqa_pl_tui_smoke || true
 
   # ---- steady window (the PR #4 post-activation pin): every location's
@@ -1001,7 +1026,8 @@ JSON
     "b": { "sessionID": "$sid_b", "prompt": "Read parity-file.txt and reply with its exact content", "requestsFile": "$WORK_DIR/req-b/requests.jsonl", "eventsFile": "$WORK_DIR/b.events.sse", "directory": "$PROJ_DIR" },
     "c": { "sessionID": "$sid_c", "prompt": "Run cat", "requestsFile": "$WORK_DIR/req-c/requests.jsonl", "eventsFile": "$WORK_DIR/c.events.sse", "directory": "$PROJ_DIR", "file": "$PROJ_DIR/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n" },
     "f": { "sessionID": "$sid_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$WORK_DIR/req-f/requests.jsonl", "eventsFile": "$WORK_DIR/f.events.sse", "directory": "$PROJ_DIR" },
-    "f2": { "sessionID": "$sid_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$WORK_DIR/req-f2/requests.jsonl", "eventsFile": "$WORK_DIR/f2.events.sse", "directory": "$PROJ_DIR" }
+    "f2": { "sessionID": "$sid_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$WORK_DIR/req-f2/requests.jsonl", "eventsFile": "$WORK_DIR/f2.events.sse", "directory": "$PROJ_DIR" },
+    "h": { "sessionID": "$sid_h", "prompt": "Launch a background parity probe for the explore subagent and close your turn", "requestsFile": "$EV_LIVE/requests-h.jsonl", "eventsFile": "$WORK_DIR/h.events.sse", "directory": "$PROJ_DIR" }
   },
   "locations": [
     { "name": "serve", "directory": "$serve_location" },
@@ -1019,7 +1045,7 @@ JSON
   "secretTokenFile": "$OQA_V2_SANDBOX/tmp/oqa-secret-token.txt",
   "hotAgentId": "$hot_agent",
   "sessionsFile": "$EV_LIVE/sessions.json",
-  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3, "f2": 2 }
+  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3, "f2": 2, "h": 4 }
 }
 JSON
 
