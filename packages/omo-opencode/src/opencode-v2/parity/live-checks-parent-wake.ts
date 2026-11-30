@@ -71,12 +71,15 @@ export const checkBackgroundParentWake: LiveCheck = async (ctx) => {
     `child session bound to the parent with the explore title: ${childLine}`,
     "",
   ].join("\n")
-  if (child === undefined) return fail("no background child session bound to the parent with the explore title", evidence)
+  if (child === undefined)
+    return fail("no background child session bound to the parent with the explore title", evidence)
   if (wakeAdmissions === 0) return fail("the wake notification never reached the parent session context", evidence)
-  if (wakeAdmissions > 1) return fail(`the parent was woken ${String(wakeAdmissions)} times, not exactly once`, evidence)
+  if (wakeAdmissions > 1)
+    return fail(`the parent was woken ${String(wakeAdmissions)} times, not exactly once`, evidence)
   if (wakeRequests === 0) return fail("the wake admission never became a parent model request", evidence)
   if (wakeDispatches === 0) return fail("the plugin log carries no accepted wake dispatch marker", evidence)
-  if (wakeDispatches > 1) return fail(`the plugin log carries ${String(wakeDispatches)} accepted wake dispatches`, evidence)
+  if (wakeDispatches > 1)
+    return fail(`the plugin log carries ${String(wakeDispatches)} accepted wake dispatches`, evidence)
   return pass(
     "the finished background child woke its parent exactly once: one child session bound to the parent, one wake notification in the parent context, one parent model request carrying it, one accepted wake dispatch marker",
     evidence,
