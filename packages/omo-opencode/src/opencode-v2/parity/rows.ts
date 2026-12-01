@@ -20,6 +20,7 @@ import { hClientRows, hGateRows } from "./rows-h-client"
 import { hClientMessageRows } from "./rows-h-client-messages"
 import { hClientLifecycleRows } from "./rows-h-client-lifecycle"
 import { hClientMiscRows } from "./rows-h-client-misc"
+import { hTuiRpcRows } from "./rows-h-tui-rpc"
 import { hDiRows } from "./rows-h-di"
 import { hLoadRows } from "./rows-h-load"
 import { hReloadRows } from "./rows-h-reload"
@@ -184,6 +185,7 @@ export const PARITY_ROWS: ParityRow[] = [
   ...hClientMessageRows,
   ...hClientLifecycleRows,
   ...hClientMiscRows,
+  ...hTuiRpcRows,
   ...hGateRows,
   ...hDiRows,
   ...hReloadRows,

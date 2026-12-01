@@ -101,6 +101,9 @@ export type V2ShimModelTransformRegistration = {
 }
 
 export type V2ShimContext = {
+  // The pinned 2.4.1 Context carries location; the rpc toast sink registry
+  // (plan task 36) keys on its directory. Optional: the session shim never reads it.
+  readonly location?: { readonly directory: string }
   readonly session: V2ShimSessionDomain
   readonly agent: {
     readonly list: () => Promise<{ readonly data: ReadonlyArray<V2ShimAgentInfo> }>
