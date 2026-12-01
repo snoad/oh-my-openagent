@@ -20,6 +20,8 @@ const cannedSections: OmoStateSections = {
   config: { kind: "valid" },
   jobs: { kind: "none" },
   loop: { kind: "none" },
+  roster: { kind: "rows", rows: [{ label: "atlas", model: "opus" }] },
+  sidebar: { enabled: true },
 }
 
 type ManualTimer = { readonly at: number; callback: () => void; cancelled: boolean }
@@ -75,6 +77,8 @@ async function checkRpcChannel(): Promise<void> {
     const stateBefore = await callOutput(ctx, "state")
     expect(stateBefore.agents).toEqual(cannedSections.agents)
     expect(stateBefore.config).toEqual(cannedSections.config)
+    expect(stateBefore.roster).toEqual(cannedSections.roster)
+    expect(stateBefore.sidebar).toEqual(cannedSections.sidebar)
     expect((stateBefore.toasts as unknown[]).length).toBe(0)
 
     const notice = await callOutput(ctx, "notice")

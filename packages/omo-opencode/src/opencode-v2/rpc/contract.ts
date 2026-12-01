@@ -1,6 +1,12 @@
 import type { Rpc } from "@opencode/plugin"
 
-import type { AgentsState, ConfigState, JobBoardState, LoopState } from "../../features/tui-sidebar/state-types"
+import type {
+  AgentsState,
+  ConfigState,
+  JobBoardState,
+  LoopState,
+  RosterState,
+} from "../../features/tui-sidebar/state-types"
 
 // The omo RPC contract between the OpenCode 2 server part and TUI part (plan
 // task 36 of the opencode-v2-compat plan, GAP-9 transport). The server part
@@ -26,13 +32,23 @@ export type OmoToastInput = {
 
 export type OmoToastRecord = { readonly id: string } & OmoToastInput
 
+// The sidebar gate the V1 TUI derived locally from validatePluginConfig
+// (src/tui.ts:126-128): disabled only when the config sets
+// tui.sidebar.enabled to false explicitly.
+export type OmoSidebarGate = { readonly enabled: boolean }
+
 // The roster sections the V1 sidebar derives (src/tui.ts readView), served
-// verbatim so the TUI side renders the same state types.
+// verbatim so the TUI side renders the same state types. roster and sidebar
+// (plan task 38) are optional on the wire type so a payload of an older
+// server stays assignable; the schema requires them and
+// readOmoStateSections always serves them.
 export type OmoStateSections = {
   readonly agents: AgentsState
   readonly config: ConfigState
   readonly jobs: JobBoardState
   readonly loop: LoopState
+  readonly roster?: RosterState
+  readonly sidebar?: OmoSidebarGate
 }
 
 export type OmoStateOutput = OmoStateSections & {
@@ -53,6 +69,12 @@ const EMPTY_INPUT_SCHEMA = {
 
 const SECTION_SCHEMA = { type: "object" }
 
+const SIDEBAR_GATE_SCHEMA = {
+  type: "object",
+  required: ["enabled"],
+  properties: { enabled: { type: "boolean" } },
+}
+
 const TOAST_SCHEMA = {
   type: "object",
   required: ["id", "message", "variant"],
@@ -65,12 +87,14 @@ export const omoRpcContract = {
       input: EMPTY_INPUT_SCHEMA,
       output: {
         type: "object",
-        required: ["agents", "config", "jobs", "loop", "toasts"],
+        required: ["agents", "config", "jobs", "loop", "roster", "sidebar", "toasts"],
         properties: {
           agents: SECTION_SCHEMA,
           config: SECTION_SCHEMA,
           jobs: SECTION_SCHEMA,
           loop: SECTION_SCHEMA,
+          roster: SECTION_SCHEMA,
+          sidebar: SIDEBAR_GATE_SCHEMA,
           toasts: { type: "array", items: TOAST_SCHEMA },
         },
       },

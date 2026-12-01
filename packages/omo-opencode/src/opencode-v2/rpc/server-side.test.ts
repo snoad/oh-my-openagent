@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test"
+import { mkdirSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { createV2ClientShim } from "../client/v2-client-shim"
 import { createFakeV2Context, type FakeV2Context } from "../parity/fake-v2-context"
@@ -6,6 +9,7 @@ import type { FakeV2Event } from "../parity/fake-v2-registry"
 import { resetOmoToastSinksForTesting, toastSinkFor } from "./channel-registry"
 import type { OmoStateSections } from "./contract"
 import { createOmoRpcChannel, v2RpcChannelAdapterRegistration, type V2OmoRpcChannel } from "./server-side"
+import { readOmoStateSections, sidebarGateOf } from "./state-sections"
 import type { ToastScheduler } from "./toast-queue"
 
 // Manual time: the test advances the injected scheduler (no real timers).
@@ -52,6 +56,24 @@ const cannedSections: OmoStateSections = {
   config: { kind: "valid" },
   jobs: { kind: "none" },
   loop: { kind: "none" },
+  roster: { kind: "rows", rows: [{ label: "sisyphus", model: "glm" }] },
+  sidebar: { enabled: true },
+}
+
+// The V1 roster readers walk the config chain up to HOME, so the real-read
+// test isolates HOME in a throwaway dir (the roster-resolver.test.ts pattern).
+async function withIsolatedHome<T>(run: (root: string) => Promise<T>): Promise<T> {
+  const root = join(tmpdir(), `omo-v2-rpc-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+  const home = process.env.HOME
+  mkdirSync(root, { recursive: true })
+  process.env.HOME = root
+  try {
+    return await run(root)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    if (home === undefined) delete process.env.HOME
+    else process.env.HOME = home
+  }
 }
 
 async function stateOutputOf(ctx: FakeV2Context): Promise<Record<string, unknown>> {
@@ -119,6 +141,8 @@ describe("omo rpc channel", () => {
       expect(state.config).toEqual(cannedSections.config)
       expect(state.jobs).toEqual(cannedSections.jobs)
       expect(state.loop).toEqual(cannedSections.loop)
+      expect(state.roster).toEqual(cannedSections.roster)
+      expect(state.sidebar).toEqual(cannedSections.sidebar)
       expect(Array.isArray(state.toasts)).toBe(true)
       expect(notice).toEqual({ show: false })
       expect(ctx.__calls.filter((call) => call.op === "rpc.call").length).toBeGreaterThanOrEqual(2)
@@ -300,6 +324,32 @@ describe("omo rpc channel", () => {
       // then
       expect((state.toasts as unknown[]).length).toBe(0)
       await channel.dispose()
+    })
+
+    it("serves the roster and sidebar sections from the same directory read", async () => {
+      // given: a throwaway HOME so the config chain reads no real user config
+      await withIsolatedHome(async () => {
+        const ctx = createFakeV2Context()
+        const channel = await startChannel(ctx, {
+          readSections: () => readOmoStateSections({ directory: ctx.location.directory }),
+        })
+
+        // when
+        const state = await stateOutputOf(ctx)
+
+        // then: the V1 readView sections plus the two task-38 keys
+        expect(["rows", "empty"]).toContain(state.roster?.kind)
+        expect(state.sidebar).toEqual({ enabled: true })
+        expect(state.config).toBeDefined()
+        await channel.dispose()
+      })
+    })
+
+    it("derives the sidebar gate from the V1 tui.sidebar.enabled config field", () => {
+      // given / when / then
+      expect(sidebarGateOf({})).toEqual({ enabled: true })
+      expect(sidebarGateOf({ tui: { sidebar: { enabled: true } } })).toEqual({ enabled: true })
+      expect(sidebarGateOf({ tui: { sidebar: { enabled: false } } })).toEqual({ enabled: false })
     })
 
     it("registers the contract through the adapter and cleans up on runtime stop", async () => {
