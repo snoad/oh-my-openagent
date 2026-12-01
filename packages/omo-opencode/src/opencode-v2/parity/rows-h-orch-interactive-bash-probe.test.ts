@@ -10,9 +10,10 @@ import { REPO_ROOT, ibashAbsentProbeSource } from "./rows-h-orch-interactive-bas
 // These assertions pin the generated source itself; the full child-boot row
 // stays in the parity matrix.
 
-function embeddedAbsolutePaths(source: string): string[] {
-  const specifiers = [...source.matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "")
-  return specifiers.filter((path) => path.startsWith("/"))
+const WINDOWS_RUNNER_ROOT = "D:/a/oh-my-openagent/oh-my-openagent"
+
+function embeddedImportSpecifiers(source: string): string[] {
+  return [...source.matchAll(/import "([^"]+)"|from "([^"]+)"/g)].map((match) => match[1] ?? match[2] ?? "")
 }
 
 describe("the tmux-absent probe source", () => {
@@ -36,13 +37,28 @@ describe("the tmux-absent probe source", () => {
   it("roots every embedded absolute path at the forward-slash repo root", () => {
     // given
     const source = ibashAbsentProbeSource()
-    const paths = embeddedAbsolutePaths(source)
+    const specifiers = embeddedImportSpecifiers(source)
 
     // when / then
     expect(source.includes(REPO_ROOT), "the probe source lost the normalized repo root").toBe(true)
-    expect(paths.length, "the tmux-absent probe lost its absolute imports").toBeGreaterThanOrEqual(3)
-    for (const path of paths) {
-      expect(path.startsWith(REPO_ROOT), `${path} is not rooted at ${REPO_ROOT}`).toBe(true)
+    expect(specifiers.length, "the tmux-absent probe lost its absolute imports").toBeGreaterThanOrEqual(3)
+    for (const specifier of specifiers) {
+      expect(specifier.startsWith(REPO_ROOT), `${specifier} is not rooted at ${REPO_ROOT}`).toBe(true)
+    }
+  })
+
+  it("roots every embedded import specifier at the synthetic Windows runner root", () => {
+    // given
+    const source = ibashAbsentProbeSource(WINDOWS_RUNNER_ROOT)
+    const specifiers = embeddedImportSpecifiers(source)
+
+    // when / then
+    expect(source.includes("\\"), "the drive-letter probe source contains a backslash").toBe(false)
+    expect(specifiers.length, "the drive-letter probe lost its absolute imports").toBeGreaterThanOrEqual(3)
+    for (const specifier of specifiers) {
+      expect(specifier.startsWith(WINDOWS_RUNNER_ROOT), `${specifier} is not rooted at ${WINDOWS_RUNNER_ROOT}`).toBe(
+        true,
+      )
     }
   })
 })

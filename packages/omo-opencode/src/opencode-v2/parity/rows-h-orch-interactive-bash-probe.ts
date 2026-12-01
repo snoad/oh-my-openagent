@@ -11,12 +11,13 @@ export const REPO_ROOT = join(import.meta.dir, "..", "..", "..", "..", "..")
 
 // The tmux-absent child probe source. Shared by the IBASH-ABSENT check and
 // rows-h-orch-interactive-bash-probe.test.ts so the generated source the row
-// boots is exactly the source the test proves backslash-free.
-export function ibashAbsentProbeSource(): string {
+// boots is exactly the source the test proves backslash-free. The optional
+// root lets the test synthesize the Windows runner shape on every platform.
+export function ibashAbsentProbeSource(root: string = REPO_ROOT): string {
   return [
-    `import "${REPO_ROOT}/packages/omo-opencode/src/opencode-v2/parity/rows"`,
-    `import { bootToolFamilyEngine, stopToolFamilyBoot } from "${REPO_ROOT}/packages/omo-opencode/src/opencode-v2/parity/rows-h-reg-tools"`,
-    `import { resetV2ProcessStateForTesting } from "${REPO_ROOT}/packages/omo-opencode/src/opencode-v2/runtime/v2-runtime-deps"`,
+    `import "${root}/packages/omo-opencode/src/opencode-v2/parity/rows"`,
+    `import { bootToolFamilyEngine, stopToolFamilyBoot } from "${root}/packages/omo-opencode/src/opencode-v2/parity/rows-h-reg-tools"`,
+    `import { resetV2ProcessStateForTesting } from "${root}/packages/omo-opencode/src/opencode-v2/runtime/v2-runtime-deps"`,
     "",
     "resetV2ProcessStateForTesting()",
     "const boot = await bootToolFamilyEngine()",
