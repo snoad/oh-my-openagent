@@ -1,8 +1,8 @@
 import { expect } from "./bun-test-shim"
 
 import { omoRpcContract } from "../rpc/contract"
-import { callOpencodeV2TuiSetup, createFakeOmoHost } from "../tui/fake-tui-host"
 import { tuiSetupModuleMarker } from "../tui/module-marker"
+import { callOpencodeV2TuiSetup, createFakeOmoHost } from "./fake-v2-tui-host"
 import { defineGroup, type ParityRow } from "./rows"
 
 // Wave-5 H-TUI setup row (plan task 37): the rewritten V2 tui entry

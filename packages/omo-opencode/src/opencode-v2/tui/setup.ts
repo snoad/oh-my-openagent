@@ -1,11 +1,11 @@
-import { omoRpcContract } from "../rpc/contract"
 import { buildUnsupportedHostNotice, OPENCODE_V2_NOTICE_DURATION_MS } from "../startup-notice"
 import { parseHostVersion } from "../version-guard"
 import { registerTuiModules, tuiModules, type TuiModuleRegistration } from "./module-list"
 import { tuiSetupModuleMarker } from "./module-marker"
 import { logTuiSetup } from "./setup-log"
-import { createToastDelivery, realTuiPollScheduler, type ToastDelivery, type TuiPollScheduler } from "./toast-poller"
-import type { OmoToastPushEvent, OmoTuiRpcClient, TuiSetupContext } from "./tui-context-types"
+import { createToastDelivery, realTuiPollScheduler, type TuiPollScheduler } from "./toast-poller"
+import { createToastPushBinder, readOmoRpcClient } from "./toast-push"
+import type { TuiSetupContext } from "./tui-context-types"
 
 // The lazy V2 TUI setup (plan task 37). This module evaluates only when an
 // OpenCode 2 TUI host calls the entry's setup; a V1 TUI host that loads
@@ -42,44 +42,6 @@ function showFloorToast(context: TuiSetupContext): void {
   })
 }
 
-function isOmoRpcClient(value: unknown): value is OmoTuiRpcClient {
-  if (typeof value !== "object" || value === null) return false
-  if (!("state" in value) || !("notice" in value) || !("events" in value)) return false
-  const { state, notice } = value
-  if (typeof state !== "function" || typeof notice !== "function") return false
-  const { events } = value
-  if (typeof events !== "object" || events === null) return false
-  if (!("on" in events) || typeof events.on !== "function") return false
-  if (!("subscribe" in events) || typeof events.subscribe !== "function") return false
-  return true
-}
-
-// The pinned client changes after a server restart, so the contract client
-// is resolved from context.client at the moment of every call.
-function readOmoRpcClient(context: TuiSetupContext): OmoTuiRpcClient | undefined {
-  const candidate: unknown = context.client?.rpc(omoRpcContract)
-  if (!isOmoRpcClient(candidate)) return undefined
-  return candidate
-}
-
-// External clients receive events from every location; a push that carries a
-// location foreign to this TUI is ignored, one without a location matches.
-function toastPushMatchesLocation(event: OmoToastPushEvent, context: TuiSetupContext): boolean {
-  const eventDirectory = event.location?.directory
-  if (eventDirectory === undefined) return true
-  const ownDirectory = context.location?.directory
-  return ownDirectory !== undefined && ownDirectory === eventDirectory
-}
-
-function subscribeOmoToastPush(context: TuiSetupContext, delivery: ToastDelivery): (() => void) | undefined {
-  const client = readOmoRpcClient(context)
-  if (client === undefined) return undefined
-  return client.events.on("toast", (event) => {
-    if (!toastPushMatchesLocation(event, context)) return undefined
-    return delivery.deliver()
-  })
-}
-
 export async function setupV2Tui(context: TuiSetupContext, deps: TuiSetupDeps = {}): Promise<() => void> {
   tuiSetupModuleMarker.evaluated = true
   const notify = deps.notify ?? ((line: string) => console.warn(line))
@@ -92,6 +54,11 @@ export async function setupV2Tui(context: TuiSetupContext, deps: TuiSetupDeps = 
   showFloorToast(context)
   const scheduler = deps.scheduler ?? realTuiPollScheduler
   const modules = deps.modules ?? tuiModules
+  const pushBinder = createToastPushBinder({
+    context,
+    readClient: () => readOmoRpcClient(context),
+    deliver: () => delivery.deliver(),
+  })
   const delivery = createToastDelivery({
     context,
     scheduler,
@@ -101,11 +68,12 @@ export async function setupV2Tui(context: TuiSetupContext, deps: TuiSetupDeps = 
       if (client === undefined) return Promise.reject(new Error("omo rpc client unavailable"))
       return client.state({})
     },
+    onTick: () => pushBinder.rebind(),
   })
   const disposeModules = registerTuiModules(context, { showOmoToast: delivery.show }, modules)
-  const stopPush = subscribeOmoToastPush(context, delivery)
+  pushBinder.rebind()
   logTuiSetup(
-    { supported: true, push: stopPush !== undefined, modules: modules.filter((module) => module !== undefined).length },
+    { supported: true, push: pushBinder.active(), modules: modules.filter((module) => module !== undefined).length },
     notify,
   )
   await delivery.ready
@@ -115,7 +83,7 @@ export async function setupV2Tui(context: TuiSetupContext, deps: TuiSetupDeps = 
     if (disposed) return
     disposed = true
     disposeModules()
-    stopPush?.()
+    pushBinder.stop()
     delivery.dispose()
   }
 }

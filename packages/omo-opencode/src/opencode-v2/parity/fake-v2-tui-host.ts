@@ -1,14 +1,16 @@
 import { omoRpcContract, type OmoStateOutput, type OmoToastRecord } from "../rpc/contract"
 import { opencodeV2Tui } from "../tui-entry"
-import type { TuiPollScheduler } from "./toast-poller"
-import type { OmoToastPushEvent, TuiSetupContext } from "./tui-context-types"
+import type { TuiPollScheduler } from "../tui/toast-poller"
+import type { OmoToastPushEvent, TuiClientSlice, TuiSetupContext } from "../tui/tui-context-types"
 
 // The hermetic TUI host shared by the entry tests and the H-TUI-SETUP parity
 // row: a manual awaitable scheduler (no real timers), an in-memory omo rpc
 // state answered behind the real contract object, and a recording toast
 // sink. The hand-written client mirrors the structural slice the setup
 // consumes; every state read resolves from the live `toasts` array the same
-// way the pinned client re-reads after a server restart.
+// way the pinned client re-reads after a server restart. replaceClient swaps
+// in a fresh client instance with its own event registry the way a server
+// restart replaces the pinned host client.
 
 export type TuiManualScheduler = TuiPollScheduler & {
   readonly intervals: readonly number[]
@@ -23,6 +25,8 @@ export type FakeShownToast = {
   readonly duration?: number
 }
 
+type FakePushHandler = (event: OmoToastPushEvent) => Promise<void> | void
+
 export type FakeTuiHost = {
   readonly context: TuiSetupContext
   readonly shown: FakeShownToast[]
@@ -30,7 +34,9 @@ export type FakeTuiHost = {
   readonly toasts: OmoToastRecord[]
   readonly stateReads: { count: number }
   readonly definitions: unknown[]
-  readonly pushHandlers: Array<(event: OmoToastPushEvent) => Promise<void> | void>
+  readonly pushHandlers: FakePushHandler[]
+  readonly replacedPushHandlers: readonly (readonly FakePushHandler[])[]
+  readonly replaceClient: () => void
   readonly failNextState: { value: boolean }
   readonly queueToast: (toast: OmoToastRecord) => void
   readonly firePush: (event?: OmoToastPushEvent) => Promise<void>
@@ -85,20 +91,17 @@ export function createFakeOmoHost(options?: {
   const toasts: OmoToastRecord[] = [...(options?.toasts ?? [])]
   const stateReads = { count: 0 }
   const definitions: unknown[] = []
-  const pushHandlers: Array<(event: OmoToastPushEvent) => Promise<void> | void> = []
+  const registries: FakePushHandler[][] = []
+  const replacedRegistries: FakePushHandler[][] = []
   const failNextState = { value: false }
   const scheduler = createManualTuiScheduler()
-  const context: TuiSetupContext = {
-    app: { version: options?.version ?? "2.4.1" },
-    location: options?.location,
-    ui: {
-      toast: {
-        show: (toastOptions) => {
-          shown.push({ ...toastOptions })
-        },
-      },
-    },
-    client: {
+
+  const currentRegistry = (): FakePushHandler[] => registries.at(-1) ?? []
+
+  const createClient = (): TuiClientSlice => {
+    const handlers: FakePushHandler[] = []
+    registries.push(handlers)
+    return {
       rpc: (definition) => {
         definitions.push(definition)
         return {
@@ -112,17 +115,33 @@ export function createFakeOmoHost(options?: {
           },
           notice: async () => ({ show: false }),
           events: {
-            on: (_name: string, handler: (event: OmoToastPushEvent) => Promise<void> | void) => {
-              pushHandlers.push(handler)
+            on: (_name: string, handler: FakePushHandler) => {
+              handlers.push(handler)
               return () => {
-                const index = pushHandlers.indexOf(handler)
-                if (index >= 0) pushHandlers.splice(index, 1)
+                const index = handlers.indexOf(handler)
+                if (index >= 0) handlers.splice(index, 1)
               }
             },
             subscribe: async function* (): AsyncIterable<OmoToastPushEvent> {},
           },
         }
       },
+    }
+  }
+
+  let currentClient: TuiClientSlice = createClient()
+  const context: TuiSetupContext = {
+    app: { version: options?.version ?? "2.4.1" },
+    location: options?.location,
+    ui: {
+      toast: {
+        show: (toastOptions) => {
+          shown.push({ ...toastOptions })
+        },
+      },
+    },
+    get client() {
+      return currentClient
     },
   }
   return {
@@ -132,14 +151,21 @@ export function createFakeOmoHost(options?: {
     toasts,
     stateReads,
     definitions,
-    pushHandlers,
+    get pushHandlers() {
+      return currentRegistry()
+    },
+    replacedPushHandlers: replacedRegistries,
+    replaceClient: () => {
+      replacedRegistries.push(currentRegistry())
+      currentClient = createClient()
+    },
     failNextState,
     queueToast: (toast) => {
       toasts.push(toast)
     },
     firePush: async (event) => {
       const pushEvent: OmoToastPushEvent = event ?? { type: "rpc.omo.toast", data: {} }
-      for (const handler of [...pushHandlers]) await handler(pushEvent)
+      for (const handler of [...currentRegistry()]) await handler(pushEvent)
     },
   }
 }

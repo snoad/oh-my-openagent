@@ -8,7 +8,12 @@ import type { TuiSetupContext } from "./tui-context-types"
 // real timers in tests), the caller re-resolves the client at the moment of
 // every read (it changes when the server restarts), a rejected state read
 // keeps the last state for the next tick, and dispose stops the poll and
-// clears the shown memory.
+// clears the shown memory. The optional onTick hook runs before each deliver
+// so the setup can rebind the push without the poller knowing about pushes.
+// Failure logging is streak-aware: the first failure of a streak and any
+// changed message log once, repeated identical failures stay silent, and a
+// success that ends a streak writes one recovery line; the streak count
+// travels in the line as data.
 
 export type TuiPollScheduler = {
   readonly setTimeout: (callback: () => void | Promise<void>, ms: number) => () => void
@@ -39,6 +44,7 @@ export type ToastDeliveryInput = {
   readonly readState: () => Promise<OmoStateOutput>
   readonly scheduler: TuiPollScheduler
   readonly notify: (line: string) => void
+  readonly onTick?: () => void
 }
 
 export function createToastDelivery(input: ToastDeliveryInput): ToastDelivery {
@@ -47,6 +53,7 @@ export function createToastDelivery(input: ToastDeliveryInput): ToastDelivery {
   let delivering = false
   let cancelTimer: (() => void) | undefined
   let failuresInARow = 0
+  let lastFailureMessage: string | undefined
 
   const show = (toast: OmoToastRecord): void => {
     if (shown.has(toast.id)) return
@@ -63,17 +70,23 @@ export function createToastDelivery(input: ToastDeliveryInput): ToastDelivery {
     if (disposed || delivering) return
     delivering = true
     try {
+      input.onTick?.()
       const state = await input.readState()
+      if (failuresInARow > 0) {
+        input.notify(`[opencode-v2:tui] state poll recovered (${String(failuresInARow)} in a row)`)
+      }
       failuresInARow = 0
+      lastFailureMessage = undefined
       for (const toast of state.toasts) show(toast)
     } catch (error) {
       // The queue keeps its last known state; the next poll or push retries.
+      // Only the first failure of a streak and a changed message log.
       failuresInARow += 1
-      input.notify(
-        `[opencode-v2:tui] state poll failed (${String(failuresInARow)} in a row): ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      )
+      const message = error instanceof Error ? error.message : String(error)
+      if (lastFailureMessage !== message) {
+        lastFailureMessage = message
+        input.notify(`[opencode-v2:tui] state poll failed (${String(failuresInARow)} in a row): ${message}`)
+      }
     } finally {
       delivering = false
     }

@@ -3,8 +3,8 @@ import { describe, expect, it } from "bun:test"
 
 import { POLL_INTERVAL_MS } from "../features/tui-sidebar/constants"
 import tuiModule from "../tui"
+import { callOpencodeV2TuiSetup, createFakeOmoHost } from "./parity/fake-v2-tui-host"
 import { OPENCODE_V2_NOTICE_DURATION_MS } from "./startup-notice"
-import { callOpencodeV2TuiSetup, createFakeOmoHost } from "./tui/fake-tui-host"
 import type { TuiModuleRegistration } from "./tui/module-list"
 import { tuiSetupModuleMarker } from "./tui/module-marker"
 import { setupV2Tui } from "./tui/setup"
@@ -183,6 +183,43 @@ describe("OpenCode 2 TUI entry", () => {
     // then
     expect(host.shown.map((toast) => toast.message)).toEqual(["pushed", "elsewhere", "pushed", "elsewhere"])
     secondCleanup()
+    cleanup()
+  })
+
+  it("#given a client replaced after setup #when a poll tick runs #then the toast push rebinds onto the new client silently", async () => {
+    // given: setup is bound to the initial client and logged once
+    const host = createFakeOmoHost({
+      toasts: [{ id: "omo-toast-0001", message: "initial", variant: "info" }],
+    })
+    const lines: string[] = []
+    const setupLines = (): string[] => lines.filter((line) => line.startsWith("[opencode-v2:tui] setup"))
+    const cleanup = await setupV2Tui(host.context, {
+      scheduler: host.scheduler,
+      notify: (line) => lines.push(line),
+    })
+    expect(setupLines()).toHaveLength(1)
+    expect(host.pushHandlers).toHaveLength(1)
+
+    // when: the host swaps the client the way a server restart replaces it
+    host.replaceClient()
+
+    // then: the stale binding still sits armed on the old client before the tick
+    expect(host.replacedPushHandlers.at(0)).toHaveLength(1)
+
+    // when: the next poll tick observes the new client
+    await host.scheduler.advance(1)
+
+    // then: the old client's registry emptied, the new client's registry holds the push, the log is untouched
+    expect(host.replacedPushHandlers.at(0)).toHaveLength(0)
+    expect(host.pushHandlers).toHaveLength(1)
+    expect(setupLines()).toHaveLength(1)
+
+    // when: a push arrives on the new client
+    host.queueToast({ id: "omo-toast-0002", message: "rebound", variant: "info" })
+    await host.firePush()
+
+    // then: the push delivers through the rebound subscription
+    expect(host.shown.map((toast) => toast.message)).toEqual(["initial", "rebound"])
     cleanup()
   })
 
