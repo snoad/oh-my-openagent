@@ -5,6 +5,7 @@ import {
   type V2EventSubscriptionContext,
 } from "../events/subscribe-v2-events"
 import type { V2RuntimeClock, FirstSessionGate } from "./first-session-gate"
+import type { FirstSessionChurnTracker } from "./first-session-churn-tracker"
 import type { V2Runtime } from "./stop-v2-runtime"
 import type { V2RuntimePluginContext } from "./start-v2-runtime"
 
@@ -43,6 +44,9 @@ export type FirstSessionRegistryObserverOptions = {
     readonly completedAtMs: () => number | undefined
   }
   readonly modelGate: { readonly lastConfiguredRead: () => V2ShimModelDefaultRef | undefined } | undefined
+  // Records every observed provider/model event on the quiet rule's clock,
+  // independent of the log window and the line cap below.
+  readonly churn?: FirstSessionChurnTracker
   readonly signal?: AbortSignal
   readonly notify?: (line: string) => void
 }
@@ -74,6 +78,7 @@ export function createFirstSessionRegistryObserver(
   const listener = {
     types: [...REGISTRY_OBSERVER_EVENT_TYPES],
     onEvent: async (): Promise<void> => {
+      options.churn?.markRegistryEvent()
       if (!options.gate.withinChurnWindow()) return
       if (emitted >= TIMELINE_LINE_CAP) return
       const completedAt = options.gate.completedAtMs()
@@ -112,6 +117,7 @@ export function wireFirstSessionRegistryObserver(input: {
   readonly clock: V2RuntimeClock
   readonly ctx: V2RuntimePluginContext
   readonly gate: Pick<FirstSessionGate, "withinChurnWindow" | "completedAtMs">
+  readonly churn?: FirstSessionChurnTracker
   readonly runtime: Pick<V2Runtime, "firstSessionModelGate" | "subscriptions" | "abort">
 }): void {
   const observer = createFirstSessionRegistryObserver({
@@ -119,6 +125,7 @@ export function wireFirstSessionRegistryObserver(input: {
     ctx: input.ctx as V2RuntimePluginContext & FirstSessionRegistryObserverContext,
     gate: input.gate,
     modelGate: input.runtime.firstSessionModelGate,
+    churn: input.churn,
     signal: input.runtime.abort.signal,
   })
   input.runtime.subscriptions?.push(observer.subscription)

@@ -22,6 +22,7 @@ import { v2McpRegistrationAdapter } from "./adapter-mcp-registration"
 import { v2PermissionRegistrationAdapter } from "./adapter-permission-registration"
 import { v2ProviderModelAdapterRegistration } from "./provider-model-adapter"
 import { markHook } from "./hook-markers"
+import { createReplayStartMark } from "./first-session-churn-tracker"
 import type { V2Runtime } from "./stop-v2-runtime"
 import type { V2RuntimePluginContext } from "./start-v2-runtime"
 
@@ -156,6 +157,7 @@ const v2PlanSourceAdapterRegistration: V2AdapterRegistration = {
       const source = await createPlanSource(ctx as V2RuntimePluginContext & PlanSourceContext, runtime.engine, {
         signal: runtime.abort.signal,
         directory: ctx.location.directory,
+        markEventArmedReplay: createReplayStartMark(() => runtime.firstSessionChurnTracker?.markReplayStart()),
       })
       runtime.planSource = source
       runtime.subscriptions?.push(source.subscription)

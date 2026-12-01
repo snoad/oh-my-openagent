@@ -17,6 +17,7 @@ import {
   type V2RuntimeTracker,
 } from "./v2-runtime-deps"
 import { createFirstSessionGate, realV2RuntimeClock, type V2RuntimeClock } from "./first-session-gate"
+import { createFirstSessionChurnTracker } from "./first-session-churn-tracker"
 import { createFirstSessionModelGate } from "./first-session-model-gate"
 import { wireFirstSessionRegistryObserver } from "./first-session-registry-observer"
 import type { V2ListedPlugin } from "./v2-plugin-identity"
@@ -146,14 +147,16 @@ export async function startV2Runtime(ctx: V2RuntimePluginContext, deps: V2Runtim
     stop: () => stopV2Runtime(runtime),
   }
   const clock = deps.clock ?? realV2RuntimeClock
+  const churn = createFirstSessionChurnTracker(clock)
+  runtime.firstSessionChurnTracker = churn
   const gate = createFirstSessionGate({
     clock,
     churnWindowMs: FIRST_SESSION_CHURN_WINDOW_MS,
     holdBoundMs: FIRST_SESSION_HOLD_BOUND_MS,
   })
   runtime.firstSessionGate = gate
-  runtime.firstSessionModelGate = createFirstSessionModelGate({ clock, ctx })
-  wireFirstSessionRegistryObserver({ clock, ctx, gate, runtime })
+  runtime.firstSessionModelGate = createFirstSessionModelGate({ clock, ctx, churn })
+  wireFirstSessionRegistryObserver({ clock, ctx, gate, runtime, churn })
   activeV2Runtimes.set(directory, runtime)
   try {
     for (const registration of v2AdapterRegistrations) {

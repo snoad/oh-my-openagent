@@ -44,6 +44,15 @@ async function logResolveLine(input: {
         ? undefined
         : models.find((model) => model.providerID === configured.providerID && model.modelID === configured.modelID)
     const served = (await input.ctx.model.default?.())?.data
+    const servedOrDefault = served ?? undefined
+    const selectedDiffers =
+      configured !== undefined &&
+      (selected.providerID !== configured.providerID || selected.modelID !== configured.modelID)
+    const servedMatches =
+      servedOrDefault !== undefined &&
+      configured !== undefined &&
+      servedOrDefault.providerID === configured.providerID &&
+      servedOrDefault.modelID === configured.modelID
     console.warn(
       `[opencode-v2] model resolve: kind=${input.event.kind ?? "na"} agent=${input.event.agent ?? "na"} ` +
         `selected=${registryPairLabel(selected)} configured=${registryPairLabel(configured)} ` +
@@ -51,6 +60,21 @@ async function logResolveLine(input: {
         `servedPackage=${registryPackageLabel(served?.package)} ` +
         `present=${entry === undefined ? "false" : "true"}`,
     )
+    // The round-7 residual: the fallback picked another model while the
+    // configured default was served with a package, so a host registry replay
+    // overlapped the resolution. Loud, log only.
+    if (
+      selectedDiffers &&
+      servedMatches &&
+      registryPackageLabel(servedOrDefault?.package) !== "none" &&
+      entry !== undefined
+    ) {
+      console.warn(
+        `[opencode-v2] model resolve: the host selected ${registryPairLabel(selected)} ` +
+          `while the configured default ${registryPairLabel(configured)} is served with a package; ` +
+          `a host registry replay overlapped the resolution`,
+      )
+    }
   } catch (error) {
     console.warn(
       `[opencode-v2] model resolve: observation read failed: ${error instanceof Error ? error.message : String(error)}`,
