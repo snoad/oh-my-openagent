@@ -24,6 +24,9 @@
         // Run by path (`bun <file> --wave <n> --api <url>`) by the opencode-qa live parity drivers
         // v2-parity-live.sh and lib/v2-live-self-test.sh; nothing imports it.
         "src/opencode-v2/parity/live-runner.ts",
+        // The committed tmux-absent child the IBASH-ABSENT parity row boots by path
+        // (`bun run <file>` with tmux unresolvable on PATH); nothing imports it.
+        "src/opencode-v2/parity/rows-h-orch-interactive-bash-absent-child.ts",
       ],
       "ignoreFiles": [
         // pre-existing at origin dev 4686e425b5: a file nothing imports or runs

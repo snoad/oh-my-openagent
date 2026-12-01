@@ -1,7 +1,5 @@
 import { expect } from "./bun-test-shim"
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { unsafeCast, settleTurns } from "./rows-h-orch-background-checks"
@@ -14,7 +12,7 @@ import type { TrackedSession } from "../../features/tmux-subagent/types"
 import type { TmuxConfig } from "../../plugin/types"
 import { createV2ClientShim } from "../client/v2-client-shim"
 import type { FakeV2Context } from "./fake-v2-context"
-import { childEnvWithoutPathEntries, ibashAbsentProbeSource } from "./rows-h-orch-interactive-bash-probe"
+import { childEnvWithoutPathEntries } from "./rows-h-orch-interactive-bash-probe"
 
 // The real-engine check bodies of the wave-4 H-ORCH interactive bash rows
 // (plan task 35). The availability gate follows the tmux binary, so the
@@ -145,39 +143,36 @@ function outputTail(text: string): string {
 async function checkInteractiveBashAbsentWithNoTmuxBinary(): Promise<void> {
   // given: the availability gate reads Bun.which, whose PATH snapshot comes
   // from the process environ, so tmux absence is injected by probing in a
-  // child process booted with tmux unresolvable on PATH
-  const probeDir = mkdtempSync(join(tmpdir(), "omo-v2-ibash-absent-"))
-  const probePath = join(probeDir, "ibash-absent-probe.ts")
-  writeFileSync(probePath, ibashAbsentProbeSource())
-  try {
-    // when
-    const proc = spawn([process.execPath, "run", probePath], {
-      env: childEnvWithoutPathEntries(),
-      stdout: "pipe",
-      stderr: "pipe",
-      signal: AbortSignal.timeout(60_000),
-    })
-    const stdout = await new Response(proc.stdout).text()
-    const stderr = await new Response(proc.stderr).text()
-    const exitCode = await proc.exited
+  // child process booted with tmux unresolvable on PATH. The child is the
+  // committed entry module beside this check: the check must only ever pass
+  // its path as an argv, never embed an absolute specifier in source, or
+  // Windows keys the imported rows.ts twice and the probe dies in a TDZ.
+  const probePath = join(import.meta.dir, "rows-h-orch-interactive-bash-absent-child.ts")
+  // when
+  const proc = spawn([process.execPath, "run", probePath], {
+    env: childEnvWithoutPathEntries(),
+    stdout: "pipe",
+    stderr: "pipe",
+    signal: AbortSignal.timeout(60_000),
+  })
+  const stdout = await new Response(proc.stdout).text()
+  const stderr = await new Response(proc.stderr).text()
+  const exitCode = await proc.exited
 
-    // then
-    const probeLine = exitCode === 0 ? stdout.split("\n").find((line) => line.startsWith("PROBE ")) : undefined
-    expect(
-      probeLine,
-      `the tmux-absent probe never answered: exit code ${exitCode}, stderr tail ${outputTail(stderr)}, stdout tail ${outputTail(stdout)}`,
-    ).toBeDefined()
-    const probe = JSON.parse((probeLine ?? "PROBE {}").slice("PROBE ".length)) as {
-      interactiveBash: boolean
-      grep: boolean
-      task: boolean
-    }
-    expect(probe.interactiveBash, "interactive_bash registered without tmux on PATH").toBe(false)
-    expect(probe.grep, "the plugin lost its default tools without tmux").toBe(true)
-    expect(probe.task, "the plugin lost the task tool without tmux").toBe(true)
-  } finally {
-    rmSync(probeDir, { recursive: true, force: true })
+  // then
+  const probeLine = exitCode === 0 ? stdout.split("\n").find((line) => line.startsWith("PROBE ")) : undefined
+  expect(
+    probeLine,
+    `the tmux-absent probe never answered: exit code ${exitCode}, stderr tail ${outputTail(stderr)}, stdout tail ${outputTail(stdout)}`,
+  ).toBeDefined()
+  const probe = JSON.parse((probeLine ?? "PROBE {}").slice("PROBE ".length)) as {
+    interactiveBash: boolean
+    grep: boolean
+    task: boolean
   }
+  expect(probe.interactiveBash, "interactive_bash registered without tmux on PATH").toBe(false)
+  expect(probe.grep, "the plugin lost its default tools without tmux").toBe(true)
+  expect(probe.task, "the plugin lost the task tool without tmux").toBe(true)
 }
 
 export {

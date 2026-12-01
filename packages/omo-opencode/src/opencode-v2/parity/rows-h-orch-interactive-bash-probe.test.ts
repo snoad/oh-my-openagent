@@ -1,22 +1,25 @@
 import { describe, expect, it } from "bun:test"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 
+import { childEnvWithoutPathEntries } from "./rows-h-orch-interactive-bash-probe"
 import { PARITY_ROWS } from "./rows"
-import { REPO_ROOT, ibashAbsentProbeSource } from "./rows-h-orch-interactive-bash-probe"
 
-// The tmux-absent probe is generated source written to a temp file: on
-// Windows a backslash repo root is parsed as string escapes inside the
-// import specifiers, so the probe dies before its PROBE line and the
-// IBASH-ABSENT row reports a missing answer instead of its tool assertions.
-// These assertions pin the generated source itself; the full child-boot row
-// stays in the parity matrix.
+// The tmux-absent probe boots a committed child entry by path (`bun run
+// <file>`): generated source keyed every repo module twice on Windows
+// (absolute specifier vs the repo's relative resolution) and the second
+// rows.ts evaluation crashed the row in a TDZ. These pins are source pins of
+// committed files, the same kind as the generated-source pins they replace;
+// the real child boot stays in the parity matrix.
 
-const WINDOWS_RUNNER_ROOT = "D:/a/oh-my-openagent/oh-my-openagent"
+const CHILD_ENTRY_NAME = "rows-h-orch-interactive-bash-absent-child.ts"
+const CHILD_ENTRY_PATH = join(import.meta.dir, CHILD_ENTRY_NAME)
 
-function embeddedImportSpecifiers(source: string): string[] {
-  return [...source.matchAll(/import "([^"]+)"|from "([^"]+)"/g)].map((match) => match[1] ?? match[2] ?? "")
+function importSpecifiersOf(source: string): string[] {
+  return [...source.matchAll(/import\s+"([^"]+)"|from\s+"([^"]+)"/g)].map((match) => match[1] ?? match[2] ?? "")
 }
 
-describe("the tmux-absent probe source", () => {
+describe("the tmux-absent child entry", () => {
   it("keeps the IBASH-ABSENT row landed on the parity matrix", () => {
     // given
     const row = PARITY_ROWS.find((entry) => entry.id === "H-ORCH-IBASH-ABSENT")
@@ -26,39 +29,61 @@ describe("the tmux-absent probe source", () => {
     expect(typeof row?.check, "the IBASH-ABSENT row lost its check").toBe("function")
   })
 
-  it("embeds no backslash so a Windows drive-letter root cannot mangle the import specifiers", () => {
+  it("exists at the exact path the check spawns", () => {
     // given
-    const source = ibashAbsentProbeSource()
+    const source = readFileSync(CHILD_ENTRY_PATH, "utf8")
+    const checksSource = readFileSync(join(import.meta.dir, "rows-h-orch-interactive-bash-checks.ts"), "utf8")
 
     // when / then
-    expect(source.includes("\\"), "the generated tmux-absent probe source contains a backslash").toBe(false)
+    expect(source, "the committed child entry is missing").not.toBe("")
+    expect(
+      checksSource.includes(`join(import.meta.dir, "${CHILD_ENTRY_NAME}")`),
+      "the IBASH-ABSENT check stopped spawning the committed child entry",
+    ).toBe(true)
   })
 
-  it("roots every embedded absolute path at the forward-slash repo root", () => {
+  it("carries no absolute import specifier", () => {
     // given
-    const source = ibashAbsentProbeSource()
-    const specifiers = embeddedImportSpecifiers(source)
+    const source = readFileSync(CHILD_ENTRY_PATH, "utf8")
+    const specifiers = importSpecifiersOf(source)
 
     // when / then
-    expect(source.includes(REPO_ROOT), "the probe source lost the normalized repo root").toBe(true)
-    expect(specifiers.length, "the tmux-absent probe lost its absolute imports").toBeGreaterThanOrEqual(3)
+    expect(specifiers.length, "the child entry lost its imports").toBeGreaterThanOrEqual(3)
     for (const specifier of specifiers) {
-      expect(specifier.startsWith(REPO_ROOT), `${specifier} is not rooted at ${REPO_ROOT}`).toBe(true)
+      expect(
+        /^(\/|[A-Za-z]:)/.test(specifier),
+        `${specifier} is an absolute import specifier; Windows keys it as a second module`,
+      ).toBe(false)
     }
   })
 
-  it("roots every embedded import specifier at the synthetic Windows runner root", () => {
+  it("enters the parity cycle at rows.ts before the named imports", () => {
     // given
-    const source = ibashAbsentProbeSource(WINDOWS_RUNNER_ROOT)
-    const specifiers = embeddedImportSpecifiers(source)
+    const source = readFileSync(CHILD_ENTRY_PATH, "utf8")
+    const specifiers = importSpecifiersOf(source)
 
     // when / then
-    expect(source.includes("\\"), "the drive-letter probe source contains a backslash").toBe(false)
-    expect(specifiers.length, "the drive-letter probe lost its absolute imports").toBeGreaterThanOrEqual(3)
-    for (const specifier of specifiers) {
-      expect(specifier.startsWith(WINDOWS_RUNNER_ROOT), `${specifier} is not rooted at ${WINDOWS_RUNNER_ROOT}`).toBe(
-        true,
-      )
+    expect(specifiers[0], "the child entry must import ./rows first, exactly like a test file").toBe("./rows")
+  })
+
+  it("drops every casing of the path variable and sets exactly one PATH", () => {
+    // given
+    const saved = { ...process.env }
+    process.env.PATH = "/usr/bin"
+    process.env.Path = "C:\\Windows\\System32"
+    try {
+      // when
+      const env = childEnvWithoutPathEntries()
+
+      // then
+      const pathKeys = Object.keys(env).filter((key) => key.toLowerCase() === "path")
+      expect(pathKeys, "the child environ kept a second casing of the path variable").toEqual(["PATH"])
+      expect(env.PATH, "the child environ lost its tmux-free search path").toBe("/nonexistent-omo-v2-ibash")
+    } finally {
+      for (const key of Object.keys(process.env)) {
+        if (key.toLowerCase() === "path") delete process.env[key]
+      }
+      Object.assign(process.env, saved)
     }
   })
 })
