@@ -13,14 +13,47 @@ export type FakeRpcDefinition = {
   events?: Record<string, unknown>
 }
 
-export type FakeRpcCallContext = {
-  signal: AbortSignal
-  error: (message: string) => FakeRpcError
+// The local handler-error brand: the pinned schema brands HandlerErrorFor with
+// a unique symbol (schema/dist/rpc.d.ts L68, L78-82) so the server can tell a
+// handler error apart from a successful output; the fake mirrors that split.
+const FAKE_RPC_HANDLER_ERROR = Symbol("fakeRpcHandlerError")
+
+export type FakeRpcError = {
+  readonly type: string
+  readonly message: string
+  readonly [FAKE_RPC_HANDLER_ERROR]: true
+  readonly data?: unknown
 }
 
-export type FakeRpcError = { readonly data: { readonly message: string } }
+// The pinned ErrorFactory takes (type, message, ...data) and the branded
+// handler error carries type, message and the optional data field
+// (schema/dist/rpc.d.ts L93-98).
+export type FakeRpcCallContext = {
+  signal: AbortSignal
+  error: (type: string, message: string, ...data: unknown[]) => FakeRpcError
+}
 
 export type FakeRpcHandlers = Record<string, (input: unknown, context: FakeRpcCallContext) => Promise<unknown>>
+
+// The pinned client throw shape (host packages/client/src/promise/rpc.ts
+// L114-119 at tag v2.4.1): type and message always, data only when defined.
+function throwShapeOf(error: FakeRpcError): {
+  type: string
+  message: string
+  data?: unknown
+} {
+  return error.data === undefined
+    ? { type: error.type, message: error.message }
+    : { type: error.type, message: error.message, data: error.data }
+}
+
+function isBrandedHandlerError(value: unknown): value is FakeRpcError {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { readonly [FAKE_RPC_HANDLER_ERROR]?: unknown })[FAKE_RPC_HANDLER_ERROR] === true
+  )
+}
 
 export interface FakeRpcDomain {
   call(input: { rpcID: string; method: string; input?: unknown }): Promise<{ output?: unknown }>
@@ -51,10 +84,23 @@ export function createRpcDomain(input: {
       const handlers = registrations.get(callInput.rpcID)
       const handler = handlers?.[callInput.method]
       if (!handler) throw new Error(`fake v2: no rpc handler ${callInput.rpcID}.${callInput.method}`)
-      const output = await handler(callInput.input, {
+      const context: FakeRpcCallContext = {
         signal: new AbortController().signal,
-        error: (message: string) => ({ data: { message } }),
-      })
+        error: (type, message, ...data) => ({
+          type,
+          message,
+          ...(data[0] === undefined ? {} : { data: data[0] }),
+          [FAKE_RPC_HANDLER_ERROR]: true,
+        }),
+      }
+      let output: unknown
+      try {
+        output = await handler(callInput.input, context)
+      } catch (error) {
+        if (isBrandedHandlerError(error)) throw throwShapeOf(error)
+        throw error
+      }
+      if (isBrandedHandlerError(output)) throw throwShapeOf(output)
       return { output }
     },
     async register(definition, handlers) {
@@ -62,7 +108,8 @@ export function createRpcDomain(input: {
       return {
         dispose: async () => void registrations.delete(definition.id),
         events: {
-          emit: async (name: string, data: unknown) => input.stream.push({ type: `rpc.${name}`, data }),
+          emit: async (name: string, data: unknown) =>
+            input.stream.push({ type: `rpc.${definition.id}.${name}`, data }),
         },
       }
     },

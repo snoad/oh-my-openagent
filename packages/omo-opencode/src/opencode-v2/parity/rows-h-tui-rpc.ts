@@ -3,6 +3,7 @@ import { expect } from "./bun-test-shim"
 import { createV2ClientShim } from "../client/v2-client-shim"
 import { createFakeV2Context } from "./fake-v2-context"
 import { defineGroup, type ParityRow } from "./rows"
+import type { FakeV2Event } from "./fake-v2-registry"
 import type { OmoStateSections } from "../rpc/contract"
 import { createOmoRpcChannel } from "../rpc/server-side"
 import type { ToastScheduler } from "../rpc/toast-queue"
@@ -10,8 +11,9 @@ import type { ToastScheduler } from "../rpc/toast-queue"
 // Wave-5 H-TUI rpc rows (plan task 36): the omo RPC contract between the
 // OpenCode 2 server part and TUI part, driven end to end over the fake ctx
 // rpc domain: the real server-side module registers the contract, the shim
-// enqueues a toast, a state caller sees it, and it expires on the injected
-// scheduler. GAP-9 transport; maps IS-9 (the H-TUI group).
+// enqueues a toast, a state caller sees it, the queue change pushes one
+// rpc.omo.toast event, and the toast expires on the injected scheduler.
+// GAP-9 transport; maps IS-9 (the H-TUI group).
 
 const cannedSections: OmoStateSections = {
   agents: { kind: "list", agents: [{ name: "build", status: "busy" }] },
@@ -78,6 +80,16 @@ async function checkRpcChannel(): Promise<void> {
     const notice = await callOutput(ctx, "notice")
     expect(notice.show).toBe(true)
 
+    const pushed: FakeV2Event[] = []
+    const iterator = ctx.event.subscribe({ types: ["rpc.omo.toast"] })[Symbol.asyncIterator]()
+    const collect = (async () => {
+      for (;;) {
+        const result = await iterator.next()
+        if (result.done) return
+        pushed.push(result.value)
+      }
+    })()
+
     const shown = await shim.tui.showToast({ body: { message: "row toast", variant: "info", duration: 500 } })
     expect(shown.data).toBe(true)
 
@@ -85,6 +97,13 @@ async function checkRpcChannel(): Promise<void> {
     const toasts = stateWithToast.toasts as Array<{ id: string; message: string }>
     expect(toasts.map((toast) => toast.message)).toEqual(["row toast"])
     expect(typeof toasts[0]?.id).toBe("string")
+
+    // The enqueue pushed exactly one event; the state calls pushed none.
+    await iterator.return?.()
+    await collect
+    expect(pushed.length).toBe(1)
+    expect(pushed[0]?.type).toBe("rpc.omo.toast")
+    expect(pushed[0]?.data).toEqual({})
 
     scheduler.advance(500 + 60_000)
     const stateAfterExpiry = await callOutput(ctx, "state")

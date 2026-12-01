@@ -16,17 +16,34 @@ import { createToastQueue, type ToastQueue, type ToastScheduler } from "./toast-
 
 // The omo RPC channel server half (plan task 36): registers the contract on
 // the ctx rpc domain, serves omo.state from the roster sections plus the
-// toast queue and omo.notice from the version-floor decision, and exposes the
-// queue as the per-directory toast sink the client shim enqueues into. The
-// handlers never throw past the registration: a failing state read answers
-// the declared unavailable error and the next caller is served unchanged.
+// toast queue and omo.notice from the version-floor decision, pushes the
+// toast event on every queue change, and exposes the queue as the
+// per-directory toast sink the client shim enqueues into. The handlers never
+// throw past the registration: a failing state read answers the declared
+// unavailable error and the next caller is served unchanged.
+
+// Structural mirror of the pinned ErrorFactory slice
+// (node_modules/.bun/@opencode+plugin@2.4.1+f45f8a5223a2d166/node_modules/@opencode/schema/dist/rpc.d.ts:93-98,
+// ErrorArguments = [type, message, ...data]): the first argument is the
+// declared error name, not the message. The returned handler error mirrors
+// the pinned HandlerErrorFor loosely (type is the declared name, data is
+// present when the schema demands it), so the fake ctx branded error stays
+// assignable across the register boundary.
+export type OmoHandlerError = {
+  readonly type: string
+  readonly message: string
+  readonly data?: unknown
+}
 
 export type OmoRpcCallContext = {
   readonly signal: AbortSignal
-  readonly error: (message: string) => { readonly data: { readonly message: string } }
+  readonly error: (type: "unavailable", message: string, data: { readonly message: string }) => OmoHandlerError
 }
 
-export type OmoRpcRegistration = { readonly dispose: () => Promise<void> }
+export type OmoRpcRegistration = {
+  readonly dispose: () => Promise<void>
+  readonly events: { readonly emit: (name: "toast", data: Record<string, never>) => Promise<void> }
+}
 
 // Structural mirror of the pinned RpcDomain.register slice
 // (promise/rpc.d.ts:17-22); the fake ctx rpc domain satisfies it, the real
@@ -39,7 +56,7 @@ export type OmoRpcRegisterContext = {
         readonly methods?: Record<string, unknown>
         readonly events?: Record<string, unknown>
       },
-      handlers: Record<string, (input: never, context: OmoRpcCallContext) => Promise<unknown>>,
+      handlers: Record<string, (input: unknown, context: OmoRpcCallContext) => Promise<unknown>>,
     ): Promise<OmoRpcRegistration>
   }
 }
@@ -58,6 +75,7 @@ export type OmoRpcChannelInput = {
   readonly readSections: () => Promise<OmoStateSections>
   readonly readNotice?: () => Promise<OmoNoticeOutput>
   readonly scheduler?: ToastScheduler
+  readonly onEmitError?: (error: unknown) => void
 }
 
 const realToastScheduler: ToastScheduler = {
@@ -66,6 +84,13 @@ const realToastScheduler: ToastScheduler = {
     const handle = setTimeout(callback, ms)
     return () => clearTimeout(handle)
   },
+}
+
+// The runtime adapter logging convention (console.warn + the [opencode-v2]
+// prefix, as in V2/runtime/adapters.ts and start-v2-runtime.ts); the injected
+// onEmitError replaces it where tests need to observe the call.
+function logEmitError(error: unknown): void {
+  console.warn(`[opencode-v2] rpc toast event emit failed: ${error instanceof Error ? error.message : String(error)}`)
 }
 
 // Mirrors src/opencode-v2/tui-entry.ts: no reported version shows nothing.
@@ -80,17 +105,20 @@ function floorNoticeOf(hostVersion: HostVersionInput | undefined): OmoNoticeOutp
 
 export async function createOmoRpcChannel(input: OmoRpcChannelInput): Promise<V2OmoRpcChannel> {
   const queue = createToastQueue({ scheduler: input.scheduler ?? realToastScheduler })
+  const onEmitError = input.onEmitError ?? logEmitError
   const handlers = {
-    state: async (_input: never, context: OmoRpcCallContext) => {
+    state: async (_input: unknown, context: OmoRpcCallContext) => {
       try {
         const sections = await input.readSections()
         const output: OmoStateOutput = { ...sections, toasts: queue.current() }
         return output
       } catch (error) {
-        return context.error(error instanceof Error ? error.message : String(error))
+        return context.error("unavailable", "omo state unavailable", {
+          message: error instanceof Error ? error.message : String(error),
+        })
       }
     },
-    notice: async (_input: never) =>
+    notice: async (_input: unknown) =>
       input.readNotice !== undefined ? await input.readNotice() : floorNoticeOf(input.hostVersion),
   }
   const registration = await input.ctx.rpc.register(omoRpcContract, handlers)
@@ -99,6 +127,7 @@ export async function createOmoRpcChannel(input: OmoRpcChannelInput): Promise<V2
     queue,
     enqueue: (toast) => {
       queue.enqueue(toast)
+      void registration.events.emit("toast", {}).catch(onEmitError)
     },
     dispose: async () => {
       removeToastSink(input.directory)

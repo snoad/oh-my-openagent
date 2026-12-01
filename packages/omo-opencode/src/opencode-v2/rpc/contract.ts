@@ -6,12 +6,14 @@ import type { AgentsState, ConfigState, JobBoardState, LoopState } from "../../f
 // task 36 of the opencode-v2-compat plan, GAP-9 transport). The server part
 // registers it with ctx.rpc.register; the TUI part has no rpc member on its
 // context (pinned tui/context.d.ts:483-499) and calls the methods through its
-// HTTP client (context.client.rpc). Methods only, no events: the pinned
-// server registration exposes events.emit (promise/rpc.d.ts:12-16), but the
-// pinned @opencode/client API is not installed in this repository, so a
-// client-side event subscription cannot be verified from the pinned
-// declarations; the TUI stays on the 1s poll
-// (features/tui-sidebar/constants.ts POLL_INTERVAL_MS) until they are.
+// HTTP client (context.client.rpc). The pinned client does expose
+// server-to-caller events: events.subscribe(name, options?) and
+// events.on(name, handler, options?) on RpcClient
+// (node_modules/.bun/@opencode+plugin@2.4.1+f45f8a5223a2d166/node_modules/@opencode/client/dist/promise/rpc.d.ts:14-16),
+// so the contract declares the toast push event and the server emits it
+// whenever the queue changes; the TUI side consumes the push (task 37) and
+// keeps the V1 sidebar 1s poll (features/tui-sidebar/constants.ts
+// POLL_INTERVAL_MS) as the fallback.
 
 export type OmoToastVariant = "info" | "success" | "warning" | "error"
 
@@ -73,7 +75,12 @@ export const omoRpcContract = {
         },
       },
       errors: {
-        unavailable: { type: "object", additionalProperties: false },
+        unavailable: {
+          type: "object",
+          properties: { message: { type: "string" } },
+          required: ["message"],
+          additionalProperties: false,
+        },
       },
     },
     notice: {
@@ -90,5 +97,7 @@ export const omoRpcContract = {
       },
     },
   },
-  events: {},
+  events: {
+    toast: { schema: { type: "object", additionalProperties: false } },
+  },
 } satisfies Rpc.PortableDefinition

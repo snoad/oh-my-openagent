@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test"
 
 import { createV2ClientShim } from "../client/v2-client-shim"
 import { createFakeV2Context, type FakeV2Context } from "../parity/fake-v2-context"
+import type { FakeV2Event } from "../parity/fake-v2-registry"
 import { resetOmoToastSinksForTesting, toastSinkFor } from "./channel-registry"
 import type { OmoStateSections } from "./contract"
 import { createOmoRpcChannel, v2RpcChannelAdapterRegistration, type V2OmoRpcChannel } from "./server-side"
@@ -38,6 +39,12 @@ function createManualScheduler(start = 0): ToastScheduler & { readonly advance: 
 // dispatch over the fake ctx rpc domain, the shim showToast routing, the
 // no-TUI log behavior, caller isolation, and the runtime adapter cleanup.
 
+// One macrotask boundary so an already-rejected emit promise settles before
+// the assertion (no fixed sleeps).
+function yieldMacrotask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 const TOAST_LOG_MARKER = "[opencode-v2] toast"
 
 const cannedSections: OmoStateSections = {
@@ -69,6 +76,7 @@ async function startChannel(
     readonly readSections?: () => Promise<OmoStateSections>
     readonly hostVersion?: { readonly version?: string }
     readonly scheduler?: ToastScheduler
+    readonly onEmitError?: (error: unknown) => void
   },
 ): Promise<V2OmoRpcChannel> {
   return createOmoRpcChannel({
@@ -77,6 +85,7 @@ async function startChannel(
     hostVersion: overrides?.hostVersion,
     readSections: overrides?.readSections ?? (async () => cannedSections),
     scheduler: overrides?.scheduler,
+    onEmitError: overrides?.onEmitError,
   })
 }
 
@@ -191,10 +200,14 @@ describe("omo rpc channel", () => {
       await shim.tui.showToast({ body: { message: "survivor", variant: "warning" } })
 
       // when the first caller's state read rejects inside the handler
-      const failed = await ctx.rpc.call({ rpcID: "omo", method: "state" })
+      const failed = ctx.rpc.call({ rpcID: "omo", method: "state" })
 
-      // then the caller receives the error object and the channel stays registered
-      expect(failed.output).toEqual({ data: { message: "sections read boom" } })
+      // then the caller observes the pinned client throw shape and the channel stays registered
+      await expect(failed).rejects.toEqual({
+        type: "unavailable",
+        message: "omo state unavailable",
+        data: { message: "sections read boom" },
+      })
       expect(toastSinkFor(ctx.location.directory)).toBeDefined()
 
       // when the next caller asks again
@@ -205,6 +218,70 @@ describe("omo rpc channel", () => {
       expect(sectionsFailures).toBe(1)
       expect(toasts.map((toast) => toast.message)).toEqual(["survivor"])
       expect(state.agents).toEqual(cannedSections.agents)
+      await channel.dispose()
+    })
+
+    it("emits exactly one rpc.omo.toast event per enqueued toast and none for state calls", async () => {
+      // given
+      const ctx = createFakeV2Context()
+      const channel = await startChannel(ctx)
+      const shim = createV2ClientShim(ctx, { log: () => {} })
+      const received: FakeV2Event[] = []
+      const iterator = ctx.event.subscribe({ types: ["rpc.omo.toast"] })[Symbol.asyncIterator]()
+      const collect = (async () => {
+        for (;;) {
+          const result = await iterator.next()
+          if (result.done) return
+          received.push(result.value)
+        }
+      })()
+
+      // when one toast is enqueued and two state calls are served
+      await shim.tui.showToast({ body: { message: "pushed", variant: "info" } })
+      await stateOutputOf(ctx)
+      await stateOutputOf(ctx)
+      await iterator.return?.()
+      await collect
+
+      // then the queue change pushed one event and the state reads pushed none
+      expect(received.length).toBe(1)
+      expect(received[0]?.type).toBe("rpc.omo.toast")
+      expect(received[0]?.data).toEqual({})
+      await channel.dispose()
+    })
+
+    it("keeps the enqueue intact when the toast emit rejects, and reports to the injected sink", async () => {
+      // given
+      const ctx = createFakeV2Context()
+      const originalRegister = ctx.rpc.register.bind(ctx.rpc)
+      const emitFailure = new Error("emit transport boom")
+      ctx.rpc.register = async (definition, handlers) => {
+        const registration = await originalRegister(definition, handlers)
+        return {
+          dispose: registration.dispose,
+          events: {
+            emit: async () => {
+              throw emitFailure
+            },
+          },
+        }
+      }
+      const emitErrors: unknown[] = []
+      const channel = await startChannel(ctx, { onEmitError: (error) => emitErrors.push(error) })
+      const shim = createV2ClientShim(ctx, { log: () => {} })
+
+      // when the shim enqueues a toast whose emit rejects
+      const shown = await shim.tui.showToast({ body: { message: "rejected push", variant: "error" } })
+
+      // then the enqueue answered true and the toast still reached the queue
+      expect(shown.data).toBe(true)
+      const state = await stateOutputOf(ctx)
+      expect((state.toasts as Array<{ message: string }>).map((toast) => toast.message)).toEqual(["rejected push"])
+
+      // and the rejection reached the injected logging sink exactly once
+      await yieldMacrotask()
+      expect(emitErrors.length).toBe(1)
+      expect(emitErrors[0]).toBe(emitFailure)
       await channel.dispose()
     })
 
