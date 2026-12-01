@@ -5,12 +5,12 @@ import { registerTuiModules, tuiModules } from "./module-list"
 import { rosterModule } from "./roster-module"
 
 describe("V2 TUI module list leaves", () => {
-  it("#given the shipped module list #when its slots are inspected #then it holds exactly the roster and btw-side leaves, both absent today", () => {
+  it("#given the shipped module list #when its slots are inspected #then it holds exactly the roster and btw-side leaves in order", () => {
     // given / when / then
     expect(tuiModules).toEqual([rosterModule, btwSideModule])
     expect(tuiModules).toHaveLength(2)
     expect(rosterModule).toBeUndefined()
-    expect(btwSideModule).toBeUndefined()
+    expect(btwSideModule?.id).toBe("btw-side")
   })
 
   it("#given the shipped module list of absent leaves #when modules register on a host context #then nothing registers and the cleanup is a repeatable no-op", () => {

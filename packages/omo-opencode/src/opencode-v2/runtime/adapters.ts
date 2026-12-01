@@ -23,6 +23,8 @@ import { v2PermissionRegistrationAdapter } from "./adapter-permission-registrati
 import { v2ProviderModelAdapterRegistration } from "./provider-model-adapter"
 // task 36: the omo RPC channel between the server part and the TUI part
 import { v2RpcChannelAdapterRegistration } from "../rpc/server-side"
+// task 39: the omo-btw RPC channel between the server part and the TUI part
+import { v2BtwRpcAdapterRegistration } from "../rpc/btw/server-side-btw"
 import { markHook } from "./hook-markers"
 import { createReplayStartMark } from "./first-session-churn-tracker"
 import type { V2Runtime } from "./stop-v2-runtime"
@@ -191,4 +193,6 @@ export const v2AdapterRegistrations: readonly V2AdapterRegistration[] = [
   v2CommandRegistrationAdapter,
   // task 36: the omo rpc channel
   v2RpcChannelAdapterRegistration,
+  // task 39: the omo-btw rpc channel
+  v2BtwRpcAdapterRegistration,
 ]
