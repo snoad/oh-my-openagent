@@ -924,6 +924,33 @@ driver_tests() {
     bad "driver: L-18 FAIL verdict not applied"; driver_fails=$((driver_fails + 1))
   fi
 
+  # 6d-bis. L-17 verdict write-back into results.json (mirror of 6d).
+  mkdir -p "$TMP/dt3"
+  jq -n '[{"row":"L-17","wave":5,"pass":"pending","owner":"v2-tui-smoke.sh (stays pending with --skip-tui)","summary":"pending","evidence":"e"}]' \
+    > "$TMP/dt3/results.json"
+  printf 'PASS: x\nL-17 (PASS): v2 TUI smoke under tmux (markers ok)\n' > "$TMP/dt3/tui-smoke-l17.out"
+  EV_LIVE="$TMP/dt3" oqa_pl_apply_tui_verdict "$TMP/dt3/tui-smoke-l17.out"
+  if [ "$(jq -r '.[] | select(.row == "L-17") | .pass' "$TMP/dt3/results.json")" = "true" ] \
+     && [ "$(jq -r '.[] | select(.row == "L-17") | .evidence' "$TMP/dt3/results.json")" = "$TMP/dt3/tui-smoke-l17.out" ]; then
+    oqa_st_pass "driver: L-17 PASS verdict written into results.json"
+  else
+    bad "driver: L-17 PASS verdict not applied"; driver_fails=$((driver_fails + 1))
+  fi
+  printf 'L-17 (FAIL): v2 TUI smoke under tmux (markers missing, pane roster row missing)\n' > "$TMP/dt3/tui-smoke-l17.out"
+  EV_LIVE="$TMP/dt3" oqa_pl_apply_tui_verdict "$TMP/dt3/tui-smoke-l17.out"
+  if [ "$(jq -r '.[] | select(.row == "L-17") | .pass' "$TMP/dt3/results.json")" = "false" ]; then
+    oqa_st_pass "driver: L-17 FAIL verdict written into results.json"
+  else
+    bad "driver: L-17 FAIL verdict not applied"; driver_fails=$((driver_fails + 1))
+  fi
+  printf 'no verdict line here\n' > "$TMP/dt3/tui-smoke-l17.out"
+  EV_LIVE="$TMP/dt3" oqa_pl_apply_tui_verdict "$TMP/dt3/tui-smoke-l17.out" || true
+  if [ "$(jq -r '.[] | select(.row == "L-17") | .pass' "$TMP/dt3/results.json")" = "false" ]; then
+    oqa_st_pass "driver: a missing L-17 verdict line leaves the row untouched (stays pending)"
+  else
+    bad "driver: missing-verdict case mutated the L-17 row"; driver_fails=$((driver_fails + 1))
+  fi
+
   # 6e. bun/ junk guard: FAIL only when bun/ appeared and was absent before.
   mkdir -p "$TMP/dtrepo"
   REPO_ROOT="$TMP/dtrepo" REPO_BUN_DIR_BEFORE="0"
