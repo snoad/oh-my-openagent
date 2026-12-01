@@ -13,6 +13,7 @@ import { checkCodex, gatherCodexSummary } from "./codex"
 import { gatherEditionDistTags, resolveLatestVersion } from "./latest-version"
 import { CODEX_COMPONENTS_CHECK_ID, CODEX_COMPONENTS_CHECK_NAME, checkCodexComponents } from "./codex-components"
 import { checkCodexRuntimeWrapper } from "./codex-runtime-wrapper"
+import { checkOpencode2Host, OPENCODE2_CHECK_ID, OPENCODE2_CHECK_NAME } from "../../../opencode-v2/cli/doctor-opencode2"
 
 export type { CheckDefinition }
 export * from "./model-resolution-types"
@@ -23,6 +24,7 @@ export { gatherEditionDistTags, resolveLatestVersion }
 export function getAllCheckDefinitions(): CheckDefinition[] {
   return [
     { id: "browser-provider", name: "Browser Provider", check: checkBrowserProvider },
+    { id: OPENCODE2_CHECK_ID, name: OPENCODE2_CHECK_NAME, check: checkOpencode2Host },
     {
       id: CHECK_IDS.SYSTEM,
       name: CHECK_NAMES[CHECK_IDS.SYSTEM],
