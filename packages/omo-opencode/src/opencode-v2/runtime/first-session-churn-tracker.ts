@@ -6,11 +6,19 @@ import type { V2RuntimeClock } from "./first-session-gate"
 // observable signal of a host config replay; the registry events follow by
 // 36 to 300 ms), and markRegistryEvent records the latest provider.updated
 // or model.updated event. The model gate releases only after both signals
-// have been quiet for 2000 ms; never observed counts as quiet.
+// have been quiet for 2000 ms; never observed counts as quiet. The gate's own
+// admission probe (one register plus one dispose, each publishing a
+// model.updated on the host) pauses the registry marks around its
+// register-to-dispose span when the probe runs exempt; markReplayStart is
+// never paused.
 
 export type FirstSessionChurnTracker = {
   readonly markReplayStart: () => void
   readonly markRegistryEvent: () => void
+  /** Suppress markRegistryEvent until the paired resume; nests by depth. */
+  readonly pauseRegistryMarks: () => void
+  /** Resume registry marking after a pause; two pauses need two resumes. */
+  readonly resumeRegistryMarks: () => void
   /** The clock ms of the latest replay start; undefined before the first mark. */
   readonly lastReplayStartedAtMs: () => number | undefined
   /** The clock ms of the latest registry event; undefined before the first mark. */
@@ -20,12 +28,20 @@ export type FirstSessionChurnTracker = {
 export function createFirstSessionChurnTracker(clock: V2RuntimeClock): FirstSessionChurnTracker {
   let lastReplayStartedAt: number | undefined
   let lastRegistryEventAt: number | undefined
+  let pauseDepth = 0
   return {
     markReplayStart: () => {
       lastReplayStartedAt = clock.now()
     },
     markRegistryEvent: () => {
+      if (pauseDepth > 0) return
       lastRegistryEventAt = clock.now()
+    },
+    pauseRegistryMarks: () => {
+      pauseDepth += 1
+    },
+    resumeRegistryMarks: () => {
+      pauseDepth = Math.max(0, pauseDepth - 1)
     },
     lastReplayStartedAtMs: () => lastReplayStartedAt,
     lastRegistryEventAtMs: () => lastRegistryEventAt,

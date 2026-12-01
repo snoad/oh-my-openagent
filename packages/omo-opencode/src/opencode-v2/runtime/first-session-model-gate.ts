@@ -7,6 +7,7 @@ import type {
 import { registryPackageLabel, registryPairLabel } from "./first-session-registry-observer"
 import type { V2RuntimeClock } from "./first-session-gate"
 import { latestChurnSignalAtMs, type FirstSessionChurnTracker } from "./first-session-churn-tracker"
+import { probeConfiguredDefault } from "./first-session-configured-default-probe"
 
 // The model half of the first-session settlement: inside the gate's churn
 // window the admission holds until the host serves the configured default
@@ -30,7 +31,15 @@ import { latestChurnSignalAtMs, type FirstSessionChurnTracker } from "./first-se
 // pair is probed through a disposed editor transform ONCE per admission: the
 // host publishes model.updated on every transform registration and disposal
 // (model.ts notify dedupes by object identity), so a per-poll transform
-// would reset the quiet clock the gate waits on; at the bound one loud line
+// would reset the quiet clock the gate waits on. The probe mode is decided
+// from the quiet rule's own signals before the probe: when churn was already
+// observed and the registry has been quiet for the full window, the probe
+// runs exempt and its register-to-dispose span pauses the registry marks, so
+// the probe pair cannot reset the clock it would otherwise hold the
+// admission on; while a storm is recent, or before any signal was observed
+// (the prompt may land before its own location's first replay), the probe
+// keeps counting, because that pair is what holds the admission until the
+// storm is visible. At the bound one loud line
 // proceeds the admission as the host would, and the check never rejects.
 
 export type FirstSessionModelGate = {
@@ -50,8 +59,11 @@ export type FirstSessionModelGateOptions = {
       readonly default?: () => Promise<{ readonly data: V2ShimModelInfo | null }>
     }
   }
-  // The replay/registry churn timestamps the quiet rule reads.
-  readonly churn: Pick<FirstSessionChurnTracker, "lastReplayStartedAtMs" | "lastRegistryEventAtMs">
+  // The replay/registry churn timestamps the quiet rule reads; the pause and
+  // resume pair brackets the probe's register-to-dispose span in exempt mode
+  // (optional so gate fakes that only read the timestamps keep compiling).
+  readonly churn: Pick<FirstSessionChurnTracker, "lastReplayStartedAtMs" | "lastRegistryEventAtMs"> &
+    Partial<Pick<FirstSessionChurnTracker, "pauseRegistryMarks" | "resumeRegistryMarks">>
   readonly boundMs?: number
   readonly pollIntervalMs?: number
   readonly notify?: (line: string) => void
@@ -81,27 +93,6 @@ function isReady(requested: V2ShimModelDefaultRef | undefined, served: ServedDef
 // hasPackage (core/src/model-resolver.ts:473): Boolean(model.package).
 function isPackaged(info: { readonly package?: string } | undefined): boolean {
   return typeof info?.package === "string" && info.package.length > 0
-}
-
-// One configured-default probe per admission: a disposed editor read (the
-// host publishes model.updated on every transform registration and disposal,
-// so this probe runs once and the later polls call ctx.model.default() only,
-// which never notifies).
-async function probeConfiguredDefault(
-  ctx: FirstSessionModelGateOptions["ctx"],
-): Promise<V2ShimModelDefaultRef | undefined> {
-  let requested: V2ShimModelDefaultRef | undefined
-  let registration: V2ShimModelTransformRegistration | undefined
-  try {
-    registration = await ctx.model.transform((editor) => {
-      requested = editor.default.get()
-    })
-  } finally {
-    // One-shot probe read: dispose immediately, also on failure (the host
-    // re-runs every captured transform on every registry rebuild).
-    await registration?.dispose()
-  }
-  return requested
 }
 
 // The host's materialized served default; a read-only domain call.
@@ -140,6 +131,12 @@ export function createFirstSessionModelGate(options: FirstSessionModelGateOption
     async awaitReady() {
       const startedAt = clock.now()
       let polls = 0
+      // The probe mode is decided BEFORE the probe, from the quiet rule's own
+      // signals: exempt only when churn was already observed and the registry
+      // has been quiet for the full window.
+      const quietBefore = quietAgeMs()
+      const probeExempt = quietBefore !== undefined && quietBefore >= QUIET_MS
+      const probeLabel = probeExempt ? "exempt" : "counted"
       const release = (
         reason: string,
         requested: V2ShimModelDefaultRef | undefined,
@@ -152,14 +149,14 @@ export function createFirstSessionModelGate(options: FirstSessionModelGateOption
         notify(
           `[opencode-v2] first-session model gate: released after ${String(clock.now() - startedAt)}ms ` +
             `reason=${reason} configured=${configured} served=${servedPair} package=${servedPackage} ` +
-            `polls=${String(polls)} quiet=${ageLabel(quiet)}`,
+            `polls=${String(polls)} quiet=${ageLabel(quiet)} probe=${probeLabel}`,
         )
       }
       const deadline = startedAt + boundMs
       // The configured pair is probed once per admission; every later poll
       // only calls ctx.model.default(), so the gate's own polling cannot
       // publish model.updated and reset the quiet clock it waits on.
-      const requested = await probeConfiguredDefault(options.ctx)
+      const requested = await probeConfiguredDefault(options.ctx, churn, probeExempt)
       for (;;) {
         polls += 1
         lastConfigured = requested
