@@ -9,11 +9,11 @@ describe("V2 TUI module list leaves", () => {
     // given / when / then
     expect(tuiModules).toEqual([rosterModule, btwSideModule])
     expect(tuiModules).toHaveLength(2)
-    expect(rosterModule).toBeUndefined()
+    expect(rosterModule?.id).toBe("sidebar-roster")
     expect(btwSideModule?.id).toBe("btw-side")
   })
 
-  it("#given the shipped module list of absent leaves #when modules register on a host context #then nothing registers and the cleanup is a repeatable no-op", () => {
+  it("#given the shipped module list and a host context without an rpc client #when modules register #then no toast is shown and the cleanup is a repeatable no-op", () => {
     // given
     const showCalls: unknown[] = []
 
