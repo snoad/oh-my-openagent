@@ -2,7 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { guardRunAgainstOpencode2, OPENCODE2_RUN_EXIT_CODE, type Opencode2HostGuardDeps } from "../../cli/run/opencode2-host-guard"
+import {
+  guardRunAgainstOpencode2,
+  OPENCODE2_RUN_EXIT_CODE,
+  type Opencode2HostGuardDeps,
+} from "../../cli/run/opencode2-host-guard"
 import { cleanupOpenCodePluginConfigEntries } from "../../cli/cleanup-opencode-config"
 import { expect } from "./bun-test-shim"
 

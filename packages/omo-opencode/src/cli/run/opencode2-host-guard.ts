@@ -7,8 +7,7 @@ export type Opencode2HostGuardDeps = {
 }
 
 export type Opencode2HostGuardDecision =
-  | { readonly action: "allow" }
-  | { readonly action: "block"; readonly exitCode: number; readonly version: string }
+  { readonly action: "allow" } | { readonly action: "block"; readonly exitCode: number; readonly version: string }
 
 export const OPENCODE2_RUN_EXIT_CODE = 1
 

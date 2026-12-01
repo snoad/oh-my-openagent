@@ -60,9 +60,8 @@ export const V2_LIMITS: V2Limit[] = [
         throw new Error("LIM-4: the pinned TUI context does not declare the reactive keymap layer seam")
       }
       for (const absent of ["_internalKeyInput", "intercept(", "clearPendingSequence"]) {
-        if (contextDeclaration.includes(absent)) {
+        if (contextDeclaration.includes(absent))
           throw new Error(`LIM-4: the pinned TUI context unexpectedly declares ${absent}`)
-        }
       }
     },
   },
@@ -139,7 +138,8 @@ export const V2_LIMITS: V2Limit[] = [
     id: "LIM-17",
     status: "candidate",
     is: ["IS-10", "IS-11", "IS-13"],
-    reason: "a shared V1 plus V2 machine where a CLI install prunes the OpenCode 2 plugin cache copy",
+    reason:
+      "a shared V1 plus V2 machine where a CLI install prunes the OpenCode 2 plugin cache copy: DISPROVEN by the task-42 probe (EV/task-42/probe.txt) - OpenCode 2 installs package plugins under <cache>/opencode/npm/<spec>, which the postinstall prune parents (cache top level, cache/packages) never touch, and the host reinstalls the entry on its next startup after an external deletion; removal from this ledger is task 43's close",
   },
   {
     id: "LIM-18",

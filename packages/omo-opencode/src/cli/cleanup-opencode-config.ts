@@ -180,10 +180,14 @@ export function cleanupOpenCodePluginConfigEntries(opts: { configDir?: string } 
 
   for (const target of [
     { file: TUI_CONFIG_FILE, property: "plugin", isOurs: isOmoManagedTuiEntry },
-    { file: CLI_CONFIG_FILE, property: "plugins", isOurs: (entry: unknown) => {
-      const name = cliPluginPackageName(entry)
-      return name !== null && isServerPluginEntry(name)
-    } },
+    {
+      file: CLI_CONFIG_FILE,
+      property: "plugins",
+      isOurs: (entry: unknown) => {
+        const name = cliPluginPackageName(entry)
+        return name !== null && isServerPluginEntry(name)
+      },
+    },
   ]) {
     const filePath = join(configDir, target.file)
     if (!existsSync(filePath)) continue

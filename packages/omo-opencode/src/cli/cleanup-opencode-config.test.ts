@@ -87,7 +87,7 @@ describe("cleanupOpenCodePluginConfigEntries", () => {
       "opencode.jsonc",
       [
         "{",
-        '  // the model pin comment must survive',
+        "  // the model pin comment must survive",
         '  "model": "openai/gpt-fake",',
         '  "plugin": ["oh-my-openagent@beta", "kept/other"],',
         "}",
@@ -107,10 +107,7 @@ describe("cleanupOpenCodePluginConfigEntries", () => {
 
   it("#given a tui.json entry of this plugin #when cleaning #then the tui entry is removed and the theme survives", () => {
     // given
-    writeConfig(
-      "tui.json",
-      JSON.stringify({ plugin: ["oh-my-openagent/tui", "some-other/tui"], theme: "dark" }),
-    )
+    writeConfig("tui.json", JSON.stringify({ plugin: ["oh-my-openagent/tui", "some-other/tui"], theme: "dark" }))
 
     // when
     const result = cleanupOpenCodePluginConfigEntries({ configDir })
@@ -160,9 +157,10 @@ describe("cleanupOpenCodePluginConfigEntries", () => {
 
     // then
     expect(result.changed, "nothing was cleaned").toBe(false)
-    expect(result.skipped.map((entry) => entry.file), "opencode.json is reported as skipped").toContain(
-      "opencode.json",
-    )
+    expect(
+      result.skipped.map((entry) => entry.file),
+      "opencode.json is reported as skipped",
+    ).toContain("opencode.json")
     expect(readFileSync(join(configDir, "opencode.json"), "utf-8"), "the malformed file is byte-identical").toBe(
       malformed,
     )
