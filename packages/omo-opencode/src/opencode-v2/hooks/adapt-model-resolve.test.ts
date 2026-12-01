@@ -5,26 +5,63 @@ import { V2_LIMITS } from "../parity/v2-limits"
 import { recordSessionModelOverride, resetSessionModelOverridesForTesting } from "./model-override-store"
 import { registerModelResolveAdapter, type V2ModelResolveEvent } from "./adapt-model-resolve"
 import { registerPromptHookAdapter } from "./adapt-prompt-hook"
+import type { FirstSessionGate } from "../runtime/first-session-gate"
+import type { FirstSessionModelGate } from "../runtime/first-session-model-gate"
 
 const SESSION = "ses_model_resolve"
 
-function resolveEvent(input: { readonly providerID: string; readonly modelID: string }): V2ModelResolveEvent {
-  return { sessionID: SESSION, model: { id: input.modelID, providerID: input.providerID } }
+function resolveEvent(input: {
+  readonly providerID: string
+  readonly modelID: string
+  readonly kind?: string
+  readonly agent?: string
+}): V2ModelResolveEvent {
+  return {
+    sessionID: SESSION,
+    kind: input.kind,
+    agent: input.agent,
+    model: { id: input.modelID, providerID: input.providerID },
+  }
 }
 
-function createHarness(): ReturnType<typeof createFakeV2Context> {
+function stubGate(withinChurnWindow: () => boolean): FirstSessionGate {
+  return {
+    admission: async () => {},
+    setupComplete: () => {},
+    setupFailed: () => {},
+    dispose: () => {},
+    withinChurnWindow,
+    completedAtMs: () => 1000,
+  }
+}
+
+function stubModelGate(configured: { providerID: string; modelID: string } | undefined): FirstSessionModelGate {
+  return {
+    awaitReady: async () => {},
+    lastConfiguredRead: () => configured,
+  }
+}
+
+function createHarness(input?: {
+  readonly gate?: {
+    readonly withinChurnWindow: () => boolean
+    readonly configured?: { providerID: string; modelID: string } | undefined
+  }
+}): ReturnType<typeof createFakeV2Context> {
   const ctx = createFakeV2Context()
-  registerModelResolveAdapter({
-    ctx,
-    runtime: {
-      directory: ctx.location.directory,
-      engine: {},
-      tracker: { releasedDeps: new Set(), sharedHandles: [] },
-      abort: new AbortController(),
-      stop: async () => {},
-      stopped: false,
-    },
-  })
+  const runtime: Parameters<typeof registerModelResolveAdapter>[0]["runtime"] = {
+    directory: ctx.location.directory,
+    engine: {},
+    tracker: { releasedDeps: new Set(), sharedHandles: [] },
+    abort: new AbortController(),
+    stop: async () => {},
+    stopped: false,
+  }
+  if (input?.gate !== undefined) {
+    runtime.firstSessionGate = stubGate(input.gate.withinChurnWindow)
+    runtime.firstSessionModelGate = stubModelGate(input.gate.configured)
+  }
+  registerModelResolveAdapter({ ctx, runtime })
   return ctx
 }
 
@@ -111,5 +148,88 @@ describe("adapt-model-resolve #given the limits ledger", () => {
     expect(lim3?.status).toBe("candidate")
     expect(lim3?.apiEvidence).toContain("experimental.model.resolve")
     expect(lim3?.apiEvidence).toContain("@opencode/plugin")
+  })
+})
+
+describe("adapt-model-resolve #given an open churn window and a gate-read configured pair", () => {
+  test("#when the resolve hook fires #then exactly one resolve line names kind, agent, selected, configured, served and present", async () => {
+    resetSessionModelOverridesForTesting()
+    const ctx = createHarness({
+      gate: { withinChurnWindow: () => true, configured: { providerID: "openai", modelID: "gpt-fake" } },
+    })
+    const warnings: string[] = []
+    const originalWarn = console.warn
+    console.warn = (...values: unknown[]) => {
+      warnings.push(values.map((value) => String(value)).join(" "))
+    }
+    try {
+      await ctx.__fire("session", "experimental.model.resolve", {
+        ...resolveEvent({ providerID: "openai", modelID: "gpt-6" }),
+        kind: "primary",
+        agent: "atlas",
+      })
+    } finally {
+      console.warn = originalWarn
+    }
+    const lines = warnings.filter((line) => line.includes("model resolve: kind="))
+    expect(lines, "exactly one resolve line for the resolve instant").toHaveLength(1)
+    expect(lines[0], "the line names the request kind").toContain("kind=primary")
+    expect(lines[0], "the line names the agent").toContain("agent=atlas")
+    expect(lines[0], "the line names the selected model").toContain("selected=openai/gpt-6")
+    expect(lines[0], "the line names the configured pair").toContain("configured=openai/gpt-fake")
+    expect(lines[0], "the line names the absent served default on the bare fake").toContain("servedDefault=none")
+    expect(lines[0], "the line names the absent served package").toContain("servedPackage=none")
+    expect(lines[0], "the line names the configured model absent from the empty registry").toContain("present=false")
+  })
+})
+
+describe("adapt-model-resolve #given a closed churn window", () => {
+  test("#when the resolve hook fires #then no resolve line and no override behavior change", async () => {
+    resetSessionModelOverridesForTesting()
+    const ctx = createHarness({ gate: { withinChurnWindow: () => false } })
+    const warnings: string[] = []
+    const originalWarn = console.warn
+    console.warn = (...values: unknown[]) => {
+      warnings.push(values.map((value) => String(value)).join(" "))
+    }
+    try {
+      await ctx.__fire("session", "experimental.model.resolve", {
+        ...resolveEvent({ providerID: "openai", modelID: "gpt-6" }),
+        kind: "title",
+        agent: "oracle",
+      })
+    } finally {
+      console.warn = originalWarn
+    }
+    expect(
+      warnings.filter((line) => line.includes("model resolve: kind=")),
+      "no line outside the window",
+    ).toHaveLength(0)
+  })
+})
+
+describe("adapt-model-resolve #given a resolve event without kind and agent", () => {
+  test("#when the resolve hook fires inside the window #then the line reports na for the missing fields", async () => {
+    resetSessionModelOverridesForTesting()
+    const ctx = createHarness({ gate: { withinChurnWindow: () => true, configured: undefined } })
+    const warnings: string[] = []
+    const originalWarn = console.warn
+    console.warn = (...values: unknown[]) => {
+      warnings.push(values.map((value) => String(value)).join(" "))
+    }
+    try {
+      await ctx.__fire(
+        "session",
+        "experimental.model.resolve",
+        resolveEvent({ providerID: "openai", modelID: "gpt-6" }),
+      )
+    } finally {
+      console.warn = originalWarn
+    }
+    const lines = warnings.filter((line) => line.includes("model resolve: kind="))
+    expect(lines, "exactly one resolve line").toHaveLength(1)
+    expect(lines[0], "the line reports the missing kind as na").toContain("kind=na")
+    expect(lines[0], "the line reports the missing agent as na").toContain("agent=na")
+    expect(lines[0], "the line reports the never-read configured pair as none").toContain("configured=none")
   })
 })

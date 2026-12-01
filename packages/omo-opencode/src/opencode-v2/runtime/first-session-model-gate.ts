@@ -4,6 +4,7 @@ import type {
   V2ShimModelInfo,
   V2ShimModelTransformRegistration,
 } from "../client/shim-context"
+import { registryPackageLabel, registryPairLabel } from "./first-session-registry-observer"
 import type { V2RuntimeClock } from "./first-session-gate"
 
 // The model half of the first-session settlement: inside the gate's churn
@@ -40,6 +41,8 @@ import type { V2RuntimeClock } from "./first-session-gate"
 export type FirstSessionModelGate = {
   /** Resolves when the host serves the configured default with a package, or at the bound. */
   readonly awaitReady: () => Promise<void>
+  /** The configured pair the last readiness poll read; the registry timeline shares it. */
+  readonly lastConfiguredRead: () => V2ShimModelDefaultRef | undefined
 }
 
 export type FirstSessionModelGateOptions = {
@@ -118,6 +121,7 @@ export function createFirstSessionModelGate(options: FirstSessionModelGateOption
   const boundMs = options.boundMs ?? DEFAULT_BOUND_MS
   const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS
   const notify = options.notify ?? ((line: string) => console.warn(line))
+  let lastConfigured: V2ShimModelDefaultRef | undefined
 
   const waitOnce = (): Promise<void> =>
     new Promise((resolve) => {
@@ -125,11 +129,37 @@ export function createFirstSessionModelGate(options: FirstSessionModelGateOption
     })
 
   return {
+    lastConfiguredRead: () => lastConfigured,
     async awaitReady() {
-      const deadline = clock.now() + boundMs
+      const startedAt = clock.now()
+      let polls = 0
+      const release = (
+        reason: string,
+        requested: V2ShimModelDefaultRef | undefined,
+        served: ServedDefault | undefined,
+      ) => {
+        const configured = requested === undefined ? "none" : registryPairLabel(requested)
+        const servedPair = served === undefined ? "none" : `${served.providerID}/${served.modelID}`
+        const servedPackage = registryPackageLabel(served?.package)
+        notify(
+          `[opencode-v2] first-session model gate: released after ${String(clock.now() - startedAt)}ms ` +
+            `reason=${reason} configured=${configured} served=${servedPair} package=${servedPackage} ` +
+            `polls=${String(polls)}`,
+        )
+      }
+      const deadline = startedAt + boundMs
       for (;;) {
         const { requested, served, ready } = await readConfiguredDefaultReadiness(options.ctx)
-        if (requested === undefined || ready) return
+        polls += 1
+        lastConfigured = requested
+        if (requested === undefined) {
+          release("nothing-configured", undefined, undefined)
+          return
+        }
+        if (ready) {
+          release("served", requested, served)
+          return
+        }
         if (clock.now() >= deadline) {
           const servedPair = served === undefined ? "none" : `${served.providerID}/${served.modelID}`
           const servedPackage =
@@ -142,6 +172,7 @@ export function createFirstSessionModelGate(options: FirstSessionModelGateOption
               `(last served ${servedPair} package=${servedPackage}) ` +
               `within the ${String(boundMs)}ms bound; proceeding with the host default model selection`,
           )
+          release("bound", requested, served)
           return
         }
         await waitOnce()

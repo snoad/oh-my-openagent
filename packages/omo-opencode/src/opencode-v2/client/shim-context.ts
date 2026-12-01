@@ -54,6 +54,9 @@ export type V2ShimToolInfo = {
 export type V2ShimProviderInfo = {
   readonly id: string
   readonly name: string
+  // The provider record's package (the pinned 2.4.1 Provider.Info carries it);
+  // absent on editor-side entries that carry none.
+  readonly package?: string
 }
 
 export type V2ShimMcpServer = {
@@ -75,6 +78,9 @@ export type V2ShimModelInfo = {
   // (package: model.package ?? provider?.package, core/src/model.ts:212);
   // absent on editor-side model entries that carry no own package.
   readonly package?: string
+  // The model entry's enabled flag (the pinned 2.4.1 Model.Info carries it);
+  // absent when a ctx slice omits it.
+  readonly enabled?: boolean
 }
 
 // The model editor read view the first-session model gate consumes (the

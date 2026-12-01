@@ -40,6 +40,8 @@ export type FirstSessionGate = {
   readonly dispose: () => void
   /** True while the clock is inside the post-setup churn window. */
   readonly withinChurnWindow: () => boolean
+  /** The clock ms at which setup completed; undefined before setupComplete. */
+  readonly completedAtMs: () => number | undefined
 }
 
 type Waiter = {
@@ -112,5 +114,6 @@ export function createFirstSessionGate(options: FirstSessionGateOptions): FirstS
       settle(boundError("the runtime stopped while an admission was waiting for the plugin setup"))
     },
     withinChurnWindow: () => finalAt !== undefined && clock.now() < finalAt,
+    completedAtMs: () => (finalAt === undefined ? undefined : finalAt - options.churnWindowMs),
   }
 }

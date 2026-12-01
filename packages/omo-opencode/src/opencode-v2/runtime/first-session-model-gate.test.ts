@@ -262,4 +262,92 @@ describe("first-session model gate", () => {
       await runtime.stop()
     }
   })
+
+  test("#given no configured default model #when awaitReady returns at once #then exactly one release line names the nothing-configured reason with one poll", async () => {
+    const ctx = fakeContext()
+    const manual = createManualClock()
+    const observed = freshObservation()
+    const warned = captureConsoleWarn()
+    const runtime = await bootedRuntime(ctx, manual.clock, realEngineWithPipelineProbe(ctx, observed))
+    try {
+      await ctx.session.create({ id: "ses_model_g1" })
+      await admit(ctx, "g1")
+      warned.restore()
+      expect(observed.ran, "the pipeline ran without waiting on any model").toBe(true)
+      const releases = warned.lines.filter((line) => line.includes("first-session model gate: released after"))
+      expect(releases, "exactly one release line for the immediate return").toHaveLength(1)
+      expect(releases[0], "the release line names the nothing-configured reason").toContain("reason=nothing-configured")
+      expect(releases[0], "the release line names no configured pair").toContain("configured=none")
+      expect(releases[0], "the release line names no served default").toContain("served=none")
+      expect(releases[0], "the release line names no package").toContain("package=none")
+      expect(releases[0], "the release line names one poll").toContain("polls=1")
+      expect(releases[0], "the release line names the zero waited ms").toContain("released after 0ms")
+    } finally {
+      warned.restore()
+      await runtime.stop()
+    }
+  })
+
+  test("#given the configured default missing then packaged #when the admission is released by the served default #then the release line names the served reason with waited ms and polls", async () => {
+    const ctx = fakeContext()
+    const manual = createManualClock()
+    const observed = freshObservation()
+    const warned = captureConsoleWarn()
+    const runtime = await bootedRuntime(ctx, manual.clock, realEngineWithPipelineProbe(ctx, observed))
+    try {
+      await configureDefaultModel(ctx, "openai", "gpt-fake")
+      await ctx.session.create({ id: "ses_model_g2" })
+      const admitted = admit(ctx, "g2")
+      await pollTick(manual)
+      await pollTick(manual)
+      await materializeModel(ctx, "openai", "gpt-fake")
+      await landProviderPackage(ctx, "openai", "aisdk:openai")
+      await pollTick(manual)
+      await admitted
+      warned.restore()
+      expect(observed.ran, "the admission proceeded after materialization").toBe(true)
+      const releases = warned.lines.filter((line) => line.includes("first-session model gate: released after"))
+      expect(releases, "exactly one release line for the served return").toHaveLength(1)
+      expect(releases[0], "the release line names the served reason").toContain("reason=served")
+      expect(releases[0], "the release line names the configured pair").toContain("configured=openai/gpt-fake")
+      expect(releases[0], "the release line names the served pair").toContain("served=openai/gpt-fake")
+      expect(releases[0], "the release line names the served package").toContain("package=aisdk:openai")
+      expect(releases[0], "the release line names the three polls").toContain("polls=3")
+      expect(releases[0], "the release line names the waited ms of three poll intervals").toContain(
+        "released after 750ms",
+      )
+    } finally {
+      warned.restore()
+      await runtime.stop()
+    }
+  })
+
+  test("#given the configured default enabled but never packaged #when the bound elapses #then the release line names the bound reason with the bound waited ms and the poll count", async () => {
+    const ctx = fakeContext()
+    const manual = createManualClock()
+    const observed = freshObservation()
+    const warned = captureConsoleWarn()
+    const runtime = await bootedRuntime(ctx, manual.clock, realEngineWithPipelineProbe(ctx, observed))
+    try {
+      await configureDefaultModel(ctx, "openai", "gpt-fake")
+      await materializeModel(ctx, "openai", "gpt-fake")
+      await ctx.session.create({ id: "ses_model_g3" })
+      const admitted = admit(ctx, "g3")
+      for (let tick = 0; tick < 40; tick += 1) await pollTick(manual)
+      await admitted
+      warned.restore()
+      expect(observed.ran, "the admission proceeded at the bound").toBe(true)
+      const releases = warned.lines.filter((line) => line.includes("first-session model gate: released after"))
+      expect(releases, "exactly one release line for the bound return").toHaveLength(1)
+      expect(releases[0], "the release line names the bound reason").toContain("reason=bound")
+      expect(releases[0], "the release line names the configured pair").toContain("configured=openai/gpt-fake")
+      expect(releases[0], "the release line names nothing served while no model is packaged").toContain("served=none")
+      expect(releases[0], "the release line names the missing package").toContain("package=none")
+      expect(releases[0], "the release line names the 40 polls").toContain("polls=40")
+      expect(releases[0], "the release line names the 10000ms waited").toContain("released after 10000ms")
+    } finally {
+      warned.restore()
+      await runtime.stop()
+    }
+  })
 })

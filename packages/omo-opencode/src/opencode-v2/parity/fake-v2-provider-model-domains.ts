@@ -76,10 +76,9 @@ function createProviderStores(): ProviderStores {
 // The host's supportsText (core/src/model.ts:352 at v2.4.1): a model counts
 // as a text model when neither capability list excludes text.
 function supportsText(model: Pick<FakeModelInfo, "capabilities">): boolean {
-  return (
-    (model.capabilities.input.length === 0 || model.capabilities.input.some((item) => item.startsWith("text"))) &&
-    (model.capabilities.output.length === 0 || model.capabilities.output.some((item) => item.startsWith("text")))
-  )
+  const textOf = (items: readonly string[]): boolean =>
+    items.length === 0 || items.some((item) => item.startsWith("text"))
+  return textOf(model.capabilities.input) && textOf(model.capabilities.output)
 }
 
 // hasPackage (core/src/model-resolver.ts:473): Boolean(model.package).
@@ -159,7 +158,9 @@ export function createProviderModelDomains(input: {
   }
   const modelDomain: FakeModelDomain = {
     async list() {
-      return { location: { directory: input.directory }, data: [...live.models] }
+      // Pinned 2.4.1 contract: the domain list answers every materialized candidate, records first then overrides.
+      const fromRecords = [...live.records.values()].flatMap((record) => [...record.models.values()])
+      return { location: { directory: input.directory }, data: [...fromRecords, ...live.models] }
     },
     async default() {
       // The materialized serve rule the runner's first fallback branch

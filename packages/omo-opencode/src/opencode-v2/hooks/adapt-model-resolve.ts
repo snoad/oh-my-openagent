@@ -1,5 +1,8 @@
 import { consumeSessionModelOverride } from "./model-override-store"
 import { sessionHookTarget } from "./adapt-prompt-hook"
+import { registryPackageLabel, registryPairLabel } from "../runtime/first-session-registry-observer"
+import type { FirstSessionGate } from "../runtime/first-session-gate"
+import type { FirstSessionModelGate } from "../runtime/first-session-model-gate"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 
@@ -14,7 +17,45 @@ import type { V2Runtime } from "../runtime/stop-v2-runtime"
 
 export type V2ModelResolveEvent = {
   readonly sessionID: string
+  readonly kind?: string
+  readonly agent?: string
   readonly model: { id: string; providerID: string; variant?: string }
+}
+
+// Resolve-instant timeline line (round-6 instrumentation, log only): inside
+// the first-session gate's churn window, one line per model resolution
+// showing the host-selected model, the configured pair the model gate last
+// read and the host's materialized default answer at the resolve instant.
+// Read-only domain calls only; a failed read logs one line and the override
+// application still runs.
+async function logResolveLine(input: {
+  readonly ctx: V2RuntimePluginContext
+  readonly gate: FirstSessionGate | undefined
+  readonly modelGate: FirstSessionModelGate | undefined
+  readonly event: V2ModelResolveEvent
+}): Promise<void> {
+  if (input.gate === undefined || !input.gate.withinChurnWindow()) return
+  const configured = input.modelGate?.lastConfiguredRead()
+  const selected = { providerID: input.event.model.providerID, modelID: input.event.model.id }
+  try {
+    const models = (await input.ctx.model.list()).data
+    const entry =
+      configured === undefined
+        ? undefined
+        : models.find((model) => model.providerID === configured.providerID && model.modelID === configured.modelID)
+    const served = (await input.ctx.model.default?.())?.data
+    console.warn(
+      `[opencode-v2] model resolve: kind=${input.event.kind ?? "na"} agent=${input.event.agent ?? "na"} ` +
+        `selected=${registryPairLabel(selected)} configured=${registryPairLabel(configured)} ` +
+        `servedDefault=${registryPairLabel(served ?? undefined)} ` +
+        `servedPackage=${registryPackageLabel(served?.package)} ` +
+        `present=${entry === undefined ? "false" : "true"}`,
+    )
+  } catch (error) {
+    console.warn(
+      `[opencode-v2] model resolve: observation read failed: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
 }
 
 async function runModelResolve(event: V2ModelResolveEvent): Promise<void> {
@@ -35,5 +76,12 @@ export async function registerModelResolveAdapter(input: {
   readonly runtime: V2Runtime
 }): Promise<void> {
   const hookCtx = sessionHookTarget(input.ctx)
-  await hookCtx.session.hook("experimental.model.resolve", (event: V2ModelResolveEvent) => runModelResolve(event))
+  await hookCtx.session.hook("experimental.model.resolve", (event: V2ModelResolveEvent) => {
+    return logResolveLine({
+      ctx: input.ctx,
+      gate: input.runtime.firstSessionGate,
+      modelGate: input.runtime.firstSessionModelGate,
+      event,
+    }).then(() => runModelResolve(event))
+  })
 }
