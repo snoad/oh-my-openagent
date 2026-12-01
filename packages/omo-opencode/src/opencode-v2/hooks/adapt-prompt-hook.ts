@@ -95,15 +95,22 @@ function ownToolLossesOf(
 }
 
 // The first-session settlement: the admission cannot outrun the registration
-// state. Inside the gate's post-setup churn window, a cheap tool-registry
-// read detects the host-side wipe (the CI first-session race); a detected
-// loss restores through the plan source (recompute detects, the drain runs
-// the armed re-apply) before this admission continues.
+// state, and it cannot outrun the host model registry either. Inside the
+// gate's post-setup churn window, the model half waits while the configured
+// default model is not yet served by the registry (the CI first-session
+// model race: the host's own Model.default would otherwise fall through to
+// its free fallback model); it runs BEFORE the tool step so a registry wipe
+// landing during the model wait is still caught by the tool check below.
+// The tool-registry read then detects the host-side wipe (the CI
+// first-session race); a detected loss restores through the plan source
+// (recompute detects, the drain runs the armed re-apply) before this
+// admission continues.
 async function runFirstSessionSettlement(ctx: V2RuntimePluginContext, runtime: V2Runtime): Promise<void> {
   const gate = runtime.firstSessionGate
   if (gate === undefined) return
   await gate.admission({
     verify: async () => {
+      await runtime.firstSessionModelGate?.awaitReady()
       const planSource = runtime.planSource
       if (planSource === undefined) return
       const losses = ownToolLossesOf(await ctx.tool.list(), planSource.ownToolMarkers)

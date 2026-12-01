@@ -10,23 +10,31 @@
 # {"status":"error","content":null,"error":{"type":"unknown","message":...}}
 # with the V1 guard message byte-for-byte, and the cleanup stats lines are
 # present in serve.out. Coverage:
-#   good live run    L-01/L-02/L-03/L-04/L-05/L-06/L-07/L-08/L-09/L-11/L-20/
-#                    L-21/L-22/L-23/L-24 PASS (the stub models the registered
-#                    state: the agents captures derive from the V1 baseline
-#                    fixtures, the main scenario A request carries the
-#                    sisyphus system first line and the registered tool set
-#                    minus the disabled_tools entry, GET /api/mcp lists the
-#                    four tier-1 servers and the connected secret probe, the
-#                    L-05 tools/list half drives the REAL lsp server, and
-#                    GET /api/command lists the expected fixture commands
-#                    with the stub appending the interception marker on a
-#                    command submission),
-#                    L-15/L-18 pending
-#   good post run    L-15 PASS (ambient sessions tolerated; absent system
-#                    opencode = version clause not applicable), L-11 PASS
-#                    (stats line, translated > 0), L-24 PASS (bound holds),
-#                    L-10 PASS (scripted grep call, string result), L-16 PASS
-#                    (disabled_tools entry across the host config change)
+ #   good live run    L-01/L-02/L-03/L-04/L-05/L-06/L-07/L-08/L-09/L-11/L-20/
+ #                    L-21/L-22/L-23/L-24 PASS (the stub models the registered
+ #                    state: the agents captures derive from the V1 baseline
+ #                    fixtures, the main scenario A request carries the
+ #                    sisyphus system first line and the registered tool set
+ #                    minus the disabled_tools entry, GET /api/mcp lists the
+ #                    four tier-1 servers and the connected secret probe, the
+ #                    L-05 tools/list half drives the REAL lsp server, and
+ #                    GET /api/command lists the expected fixture commands
+ #                    with the stub appending the interception marker on a
+ #                    command submission),
+ #                    L-15/L-18 pending
+ #   good post run    L-15 PASS (ambient sessions tolerated; absent system
+ #                    opencode = version clause not applicable), L-11 PASS
+ #                    (stats line, translated > 0), L-24 PASS (bound holds),
+ #                    L-10 PASS (scripted grep call, string result), L-16 PASS
+ #                    (disabled_tools entry across the host config change)
+ #   wave-4 run       L-13 PASS at --wave 4 (task 30 scenario f: the sync
+ #                    task tool result carries the V1 <task_metadata> block,
+ #                    the session list carries the child bound to the parent
+ #                    with the explore title, and the f2 task_id continuation
+ #                    carries the SECOND answer without the stale first);
+ #                    FAIL when the metadata block is stripped from the parent
+ #                    context, the child session is removed from the session
+ #                    list, or the continuation answer is gone
 #   broken runs      one targeted mutation per FAIL case (see the case list
 #                    in main: L-05 server/tool missing, L-23 token leak plus
 #                    the two vacuous-pass guards) plus the L-15
@@ -109,6 +117,17 @@ run_runner() {
   local dir="$1" manifest="$2" out="$3" extra="${4:-}"
   mkdir -p "$out"
   ( cd "$REPO_ROOT" && bun "$RUNNER" --wave 3 --api "http://127.0.0.1:$STUB_PORT" \
+      --password stub-pass --plugin-log "$dir/serve.out" --host-log "$dir/host.log" \
+      --manifest "$manifest" --out "$out" $extra ) > "$out/runner.out" 2>&1
+  return $?
+}
+
+# The wave-4 variant (task 30): same runner invocation at a different wave so
+# the wave-4 live rows (L-13) execute against the stub.
+run_runner_wave() {
+  local wave="$1" dir="$2" manifest="$3" out="$4" extra="${5:-}"
+  mkdir -p "$out"
+  ( cd "$REPO_ROOT" && bun "$RUNNER" --wave "$wave" --api "http://127.0.0.1:$STUB_PORT" \
       --password stub-pass --plugin-log "$dir/serve.out" --host-log "$dir/host.log" \
       --manifest "$manifest" --out "$out" $extra ) > "$out/runner.out" 2>&1
   return $?
@@ -228,6 +247,9 @@ server listening on http://127.0.0.1:1
 [opencode-v2] hook tool.execute.before fired
 [opencode-v2] hook tool.execute.after fired
 [opencode-v2] hook experimental.idle fired
+[opencode-v2] hook compaction fired
+[opencode-v2] hook experimental.session.compacting fired
+[opencode-v2] hook experimental.compaction.autocontinue fired
 [oh-my-openagent] ENTRY - plugin loading
 [config-migration] startup completed
 [opencode-v2] engine started
@@ -244,6 +266,7 @@ timestamp=2026-11-27T00:00:00.100Z level=INFO run=1 message="location services b
 LOG
   cat > "$dir/plugin-file.log" <<'LOG'
 [bash-file-read-guard] warned on bash file read command {"sessionID":"ses_stub_c","command":"cat /tmp/probe.txt"}
+[background-agent] Sent deferred parent wake: {"sessionID":"ses_stub_h"}
 LOG
   # The registered state: the main scenario A request (tools non-empty)
   # carries the default agent's (sisyphus) system first line as the developer
@@ -256,6 +279,68 @@ LOG
   jq -c '{data: [.[] | {name: ., description: "stub command"}]}' \
     "$REPO_ROOT/packages/omo-opencode/src/opencode-v2/parity/fixtures/expected/commands.json" \
     > "$dir/command.json"
+  # L-13 (task 30, scenario f): the parent context carries the sync task
+  # tool result with the V1 <task_metadata> block, and GET /api/session
+  # carries the child session bound to the parent with the explore title.
+  cat > "$dir/context-f.json" <<JSON
+{"data":[{"id":"m1","type":"user","text":"Delegate a parity probe to the explore subagent"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_task_f","name":"task","state":{"status":"completed","content":[{"type":"text","text":"Task completed in 4.2s.\n\n---\n\nOQA_F_CHILD_FINAL from the fake child\n\n<task_metadata>\nsession_id: ses_stub_f_child\ntask_id: sync_ses_stu\nsubagent: explore\n</task_metadata>"}]}}]}]}
+JSON
+  jq -nc '{data: [
+    {"id":"ses_stub_f","title":"v2 parity f","parentID":null},
+    {"id":"ses_stub_f_child","title":"parity delegation probe (@explore subagent)","parentID":"ses_stub_f"},
+    {"id":"ses_stub_locb","title":"v2 parity locb","parentID":null}
+  ]}' > "$dir/sessions.json"
+  mkdir -p "$dir/req-f"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Delegate a parity probe"}]}],"tools":[]}' > "$dir/req-f/requests.jsonl"
+  cat > "$dir/context-f2.json" <<JSON
+{"data":[{"id":"m1","type":"user","text":"Continue the earlier delegation child by its task id"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_task_f2","name":"task","state":{"status":"completed","content":[{"type":"text","text":"Task completed in 2.1s.\n\n---\n\nOQA_F2_CONT_FINAL second answer\n\n<task_metadata>\nsession_id: ses_stub_f_child\ntask_id: sync_ses_stu\nsubagent: explore\n</task_metadata>"}]}}]}]}
+JSON
+  mkdir -p "$dir/req-f2"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Continue the earlier delegation child"}]}],"tools":[]}' > "$dir/req-f2/requests.jsonl"
+  # L-26 (task 31, scenario h): the parent context records the wake
+  # notification exactly once, the notification reached the fake model
+  # request, and GET /api/session carries the background child bound to the
+  # parent with the explore title.
+  cat > "$dir/context-h.json" <<JSON
+{"data":[{"id":"m1","type":"user","text":"Launch a background parity probe"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_task_h","name":"task","state":{"status":"completed","content":[{"type":"text","text":"Background task launched.\n\nBackground Task ID: bg_stubh"}]}}]},{"id":"m3","type":"user","text":"<system-reminder>\n[BACKGROUND TASK COMPLETED]\n[ALL BACKGROUND TASKS COMPLETE]\n\n- `bg_stubh`: parity background probe\n</system-reminder>"},{"id":"m4","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_H_WAKE_ACK wake handled"}]}]}
+JSON
+  jq -nc '{data: [
+    {"id":"ses_stub_h","title":"v2 parity h","parentID":null},
+    {"id":"ses_stub_h_child","title":"parity background probe (@explore subagent)","parentID":"ses_stub_h"}
+  ]}' > "$dir/sessions-h.json"
+  mkdir -p "$dir/req-h"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Launch a background parity probe"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"<system-reminder>\n[BACKGROUND TASK COMPLETED]\n- bg_stubh: parity background probe\n</system-reminder>"}]}],"tools":[]}' > "$dir/req-h/requests.jsonl"
+  # task 32 (L-12, scenario i): the pending-todo session context with the
+  # continuation directive exactly once and the completed continuation turn.
+  cat > "$dir/context-i.json" <<JSON
+{"data":[{"id":"m1","type":"user","text":"Write your todo list and finish what you can this turn"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_tw1","name":"todowrite","state":{"status":"completed","content":[{"type":"text","text":"1 todos"}]}}]},{"id":"m3","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_I_TURN1 closed with a pending todo"}]},{"id":"m4","type":"user","text":"[SYSTEM DIRECTIVE: OH-MY-OPENCODE - TODO CONTINUATION]\n\n[Status: 1/2 completed, 1 remaining]\n\nRemaining tasks:\n- [pending] parity todo pending"},{"id":"m5","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_tw2","name":"todowrite","state":{"status":"completed","content":[{"type":"text","text":"0 todos"}]}}]},{"id":"m6","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_I_ALL_DONE every todo completed"}]}]}
+JSON
+  mkdir -p "$dir/req-i"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Write your todo list and finish what you can this turn"}]}],"tools":[]}' > "$dir/req-i/requests.jsonl"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"[SYSTEM DIRECTIVE: OH-MY-OPENCODE - TODO CONTINUATION]\n\n[Status: 1/2 completed, 1 remaining]\n\nRemaining tasks:\n- [pending] parity todo pending"}]}],"tools":[]}' >> "$dir/req-i/requests.jsonl"
+  # task 32 (L-25, scenario j): the explicit compaction run with the started
+  # and ended events and the post-compaction continuation.
+  cat > "$dir/events-j.sse" <<SSE
+data: {"type":"session.created","data":{"sessionID":"ses_stub_j"}}
+
+data: {"type":"session.execution.succeeded","data":{"sessionID":"ses_stub_j"}}
+
+data: {"type":"session.compaction.started","data":{"sessionID":"ses_stub_j"}}
+
+data: {"type":"session.compaction.ended","data":{"sessionID":"ses_stub_j"}}
+
+data: {"type":"session.execution.succeeded","data":{"sessionID":"ses_stub_j"}}
+
+SSE
+  cat > "$dir/context-j.json" <<JSON
+{"data":[{"id":"m1","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_ONE first turn before compaction"}]},{"type":"compaction","id":"msg_stub_comp","time":{"created":1},"status":"completed","reason":"manual","model":{"id":"gpt-fake","providerID":"openai"},"summary":"## Objective"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_J_AFTER after compaction"}]}]}
+JSON
+  mkdir -p "$dir/req-j"
+  printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Reply with exactly: OQA_J_ONE"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"You MUST summarize the conversation above into a structured summary"}]}],"tools":[]}' > "$dir/req-j/requests.jsonl"
+  # L-14 (task 35): the MCP child-process captures around the plugin reload.
+  # Two lsp-tools-mcp stdio children before the reload, the same two after it.
+  printf '%s\n%s\n' 'mcp_children: 2' 'child 41001' 'child 41002' > "$dir/process-baseline-before.txt"
+  printf '%s\n%s\n' 'mcp_children: 2' 'child 41001' 'child 41002' > "$dir/process-baseline-after.txt"
   local sisyphus_line identity_line tools_json
   sisyphus_line="$(oqa_st_sisyphus_first_line)"
   identity_line="$(oqa_st_sisyphus_identity_line)"
@@ -358,7 +443,12 @@ SSE
     "b": {"sessionID": "ses_stub_b", "prompt": "Read parity-file.txt", "requestsFile": "$dir/req-b/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
     "c": {"sessionID": "ses_stub_c", "prompt": "Run cat", "requestsFile": "$dir/req-b/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
     "d": {"sessionID": "ses_stub_d", "prompt": "Search the project for the word parity", "requestsFile": "$dir/req-d/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
-    "e": {"sessionID": "ses_stub_e", "prompt": "Reply with exactly: OQA_E_FINAL", "requestsFile": "$dir/req-e/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"}
+    "e": {"sessionID": "ses_stub_e", "prompt": "Reply with exactly: OQA_E_FINAL", "requestsFile": "$dir/req-e/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "f": {"sessionID": "ses_stub_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$dir/req-f/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "f2": {"sessionID": "ses_stub_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$dir/req-f2/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "h": {"sessionID": "ses_stub_h", "prompt": "Launch a background parity probe", "requestsFile": "$dir/req-h/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "i": {"sessionID": "ses_stub_i", "prompt": "Write your todo list and finish what you can this turn", "requestsFile": "$dir/req-i/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
+    "j": {"sessionID": "ses_stub_j", "prompt": "Reply with exactly: OQA_J_ONE", "requestsFile": "$dir/req-j/requests.jsonl", "eventsFile": "$dir/events-j.sse", "directory": "$dir/proj-a"}
   },
   "locations": [
     {"name": "serve", "directory": "$dir/serve"},
@@ -376,7 +466,9 @@ SSE
   "commandApiCaptureFile": "$dir/command.json",
   "secretTokenFile": "$dir/sandbox-token.txt",
   "sandboxPath": "$dir/sandbox-gone",
-  "scriptedSteps": {"a": 1, "b": 2, "c": 2, "d": 2, "e": 1}
+  "sessionsFile": "$dir/sessions.json",
+  "processBaseline": { "beforeFile": "$dir/process-baseline-before.txt", "afterFile": "$dir/process-baseline-after.txt" },
+  "scriptedSteps": {"a": 1, "b": 2, "c": 2, "d": 2, "e": 1, "f": 3, "f2": 2, "h": 4}
 }
 JSON
   mkdir -p "$dir/sandbox-gone-kept"
@@ -401,6 +493,7 @@ JSON
   "hotAgentId": "oqa-hot-agent",
   "sandboxOmoConfig": "$dir/omo.jsonc",
   "sandboxPath": "$dir/sandbox-gone",
+  "processBaseline": { "beforeFile": "$dir/process-baseline-before.txt", "afterFile": "$dir/process-baseline-after.txt" },
   "isolation": {
     "systemVersionBefore": "1.19.4",
     "systemVersionAfter": "1.19.4",
@@ -454,6 +547,123 @@ main() {
   expect_row "$good/out-live/results.json" "L-24" "true" "good post"
   expect_row "$good/out-live/results.json" "L-10" "true" "good post"
   expect_row "$good/out-live/results.json" "L-16" "true" "good post"
+
+  # 2b. L-13 (wave-4 delegation row, task 30): PASS on the good fixtures at
+  #     --wave 4; FAIL when the metadata block or the child session is gone.
+  l13_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-13-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    cp "$dir/context-f.json" "$out/context-f.json"
+    cp "$dir/context-f2.json" "$out/context-f2.json"
+    start_stub "$dir" || { oqa_st_fail "L-13 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-13" "$want" "L-13 $label"
+  }
+  l13_case pass "true" "true"
+  l13_case metadata-block-missing 'jq ".data[1].content[0].state.content[0].text = \"Task completed in 4.2s. but the block is gone\"" "$dir/context-f.json" > "$dir/context-f.tmp" && mv "$dir/context-f.tmp" "$dir/context-f.json"' "false"
+  l13_case child-session-missing 'jq ".data |= [.[] | select(.parentID != \"ses_stub_f\")]" "$dir/sessions.json" > "$dir/sessions.tmp" && mv "$dir/sessions.tmp" "$dir/sessions.json"' "false"
+  l13_case continuation-missing 'jq ".data[1].content[0].state.content[0].text = \"Task completed in 2.1s. but no continuation answer\"" "$dir/context-f2.json" > "$dir/context-f2.tmp" && mv "$dir/context-f2.tmp" "$dir/context-f2.json"' "false"
+
+  # 2c. L-26 (wave-4 background parent wake row, task 31): PASS on the good
+  #     fixtures at --wave 4; FAIL when the wake never lands, when it lands
+  #     twice, when no model request carries it, or when a second accepted
+  #     dispatch marker appears.
+  l26_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-26-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    cp "$dir/context-h.json" "$out/context-h.json"
+    cp "$dir/sessions-h.json" "$out/sessions-h.json"
+    start_stub "$dir" || { oqa_st_fail "L-26 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-26" "$want" "L-26 $label"
+  }
+  l26_case pass "true" "true"
+  l26_case wake-missing 'jq ".data |= [.[] | select(.id != \"m3\")]" "$dir/context-h.json" > "$dir/context-h.tmp" && mv "$dir/context-h.tmp" "$dir/context-h.json"' "false"
+  l26_case wake-twice 'jq ".data += [.data[2]]" "$dir/context-h.json" > "$dir/context-h.tmp" && mv "$dir/context-h.tmp" "$dir/context-h.json"' "false"
+  l26_case request-missing 'printf "%s\n" "{\"model\":\"gpt-fake\",\"input\":[{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"Launch a background parity probe\"}]}],\"tools\":[]}" > "$dir/req-h/requests.jsonl"' "false"
+  l26_case dispatch-twice 'printf "%s\n%s\n" "[background-agent] Sent deferred parent wake: {\"sessionID\":\"ses_stub_h\"}" "[background-agent] Sent deferred parent wake: {\"sessionID\":\"ses_stub_h\"}" >> "$dir/plugin-file.log"' "false"
+  l26_case child-missing 'jq ".data |= [.[] | select(.parentID != \"ses_stub_h\")]" "$dir/sessions-h.json" > "$dir/sessions-h.tmp" && mv "$dir/sessions-h.tmp" "$dir/sessions-h.json"' "false"
+
+  # 2d. L-12 (wave-4 todo continuation row, task 32): PASS on the good
+  #     fixtures at --wave 4; FAIL when the continuation never reached the
+  #     fake model, when it landed twice, or when the todos were never
+  #     completed.
+  l12_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-12-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    cp "$dir/context-i.json" "$out/context-i.json"
+    start_stub "$dir" || { oqa_st_fail "L-12 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-12" "$want" "L-12 $label"
+  }
+  l12_case pass "true" "true"
+  l12_case continuation-missing 'grep -v "TODO CONTINUATION" "$dir/req-i/requests.jsonl" > "$dir/req-i/requests.tmp" && mv "$dir/req-i/requests.tmp" "$dir/req-i/requests.jsonl"' "false"
+  l12_case continuation-twice 'cp "$dir/req-i/requests.jsonl" "$dir/req-i/requests.head" && cat "$dir/req-i/requests.head" >> "$dir/req-i/requests.jsonl"' "false"
+  l12_case done-marker-missing 'jq ".data |= [.[] | select(.id != \"m6\")]" "$dir/context-i.json" > "$dir/context-i.tmp" && mv "$dir/context-i.tmp" "$dir/context-i.json"' "false"
+
+  # 2e. L-25 (wave-4 explicit compaction row, task 32): PASS on the good
+  #     fixtures at --wave 4; FAIL when the compaction events are gone, when
+  #     a hook marker fires twice, or when the session never continued.
+  l25_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-25-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    cp "$dir/context-j.json" "$out/context-j.json"
+    start_stub "$dir" || { oqa_st_fail "L-25 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-25" "$want" "L-25 $label"
+  }
+  l25_case pass "true" "true"
+  l25_case summary-request-missing 'jq -c ".input |= [.[] | select((.content[0].text // \"\") | contains(\"You MUST summarize\") | not)]" "$dir/req-j/requests.jsonl" > "$dir/req-j/requests.tmp" && mv "$dir/req-j/requests.tmp" "$dir/req-j/requests.jsonl"' "false"
+  l25_case compaction-record-missing 'jq ".data |= [.[] | select(.type != \"compaction\")]" "$dir/context-j.json" > "$dir/context-j.tmp" && mv "$dir/context-j.tmp" "$dir/context-j.json"' "false"
+  l25_case markers-missing 'sed -i "/hook experimental.session.compacting fired/d; /hook experimental.compaction.autocontinue/d" "$dir/serve.out"' "false"
+  l25_case after-missing 'jq ".data |= [.[] | select(.id != \"m2\")]" "$dir/context-j.json" > "$dir/context-j.tmp" && mv "$dir/context-j.tmp" "$dir/context-j.json"' "false"
+
+  # 2f. L-14 (wave-4 process baseline row, task 35): PASS on the good
+  #     fixtures at --wave 4; FAIL when the baseline capture is missing or
+  #     vacuous, when the reload leaks children, or when it loses children.
+  l14_case() {
+    local label="$1" mutation="$2" want="$3" dir out
+    dir="$TMP/case-L-14-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    start_stub "$dir" || { oqa_st_fail "L-14 $label: stub did not start"; return 1; }
+    run_runner_wave 4 "$dir" "$dir/post-manifest.json" "$out" "--post" || true
+    expect_row "$out/results.json" "L-14" "$want" "L-14 $label"
+  }
+  l14_case pass "true" "true"
+  l14_case baseline-missing 'rm -f "$dir/process-baseline-before.txt"' "false"
+  l14_case baseline-vacuous 'printf "%s\n" "mcp_children: 0" > "$dir/process-baseline-before.txt"' "false"
+  l14_case after-missing 'rm -f "$dir/process-baseline-after.txt"' "false"
+  l14_case reload-leak 'printf "%s\n" "mcp_children: 3" > "$dir/process-baseline-after.txt"' "false"
+  l14_case reconnect-lost 'printf "%s\n" "mcp_children: 1" > "$dir/process-baseline-after.txt"' "false"
 
   # 3. broken case per strictened check (targeted row must FAIL).
   #    post=1 runs live then post so the cleanup-stats gates are evaluated.
@@ -793,6 +1003,40 @@ driver_tests() {
     fi
   fi
   unset OQA_PL_PLUGIN_BUNDLE OQA_PL_RELOAD_POLL_SECS
+
+  # 6f-bis. L-14 settle wait: the wait returns once the expected number of NEW
+  # `mcp connected` lines land after the offset, and holds to its bound when
+  # they never land. The landed case appends through a background node timer
+  # (no sleep); the never case proves the bound through its elapsed time. The
+  # bound is the OQA_PL_MCP_WAIT_SECS variable, shrunk for the self-test.
+  local mdir mlog moffset m_pid m_start m_rc m_elapsed
+  mkdir -p "$TMP/dtmcpwait"
+  mdir="$TMP/dtmcpwait"
+  mlog="$mdir/host.log"
+  OQA_PL_MCP_WAIT_SECS=3
+  printf 'level=INFO message="mcp connected" role=server\nlevel=INFO message="mcp connected" role=server\n' > "$mlog"
+  moffset="$(awk 'END{print NR}' "$mlog")"
+  node -e 'const fs=require("fs");setTimeout(()=>{for(let i=0;i<2;i++)fs.appendFileSync(process.argv[1],"level=INFO message=\"mcp connected\" role=server\n")},400)' "$mlog" &
+  m_pid=$!
+  m_rc=0; oqa_pl_wait_mcp_reconnected "$mlog" "$moffset" 2 || m_rc=$?
+  wait "$m_pid" 2>/dev/null || true
+  if [ "$m_rc" -eq 0 ] && [ "$(grep -c 'message="mcp connected"' "$mlog")" -eq 4 ]; then
+    oqa_st_pass "driver: mcp wait returns once the expected new mcp connected lines land"
+  else
+    bad "driver: mcp wait did not return on the landed lines (rc=$m_rc)"
+    driver_fails=$((driver_fails + 1))
+  fi
+  printf 'level=INFO message="server started" role=server\n' > "$mlog"
+  m_start=$SECONDS
+  m_rc=0; oqa_pl_wait_mcp_reconnected "$mlog" 1 2 || m_rc=$?
+  m_elapsed=$((SECONDS - m_start))
+  if [ "$m_rc" -ne 0 ] && [ "$m_elapsed" -ge 2 ] && [ "$m_elapsed" -le 8 ]; then
+    oqa_st_pass "driver: mcp wait holds to its bound when the lines never land"
+  else
+    bad "driver: mcp wait never-case wrong (rc=$m_rc elapsed=${m_elapsed}s)"
+    driver_fails=$((driver_fails + 1))
+  fi
+  unset OQA_PL_MCP_WAIT_SECS
 
   # 6g-bis. registration idle window (the PR #4 convergence pin, quiet-tail
   # rule): PASS on a quiet host, PASS when events only land in the first half

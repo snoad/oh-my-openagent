@@ -9,19 +9,30 @@ import type {
 import type { SessionPromptInput } from "@opencode/client"
 import { toV2PromptInput } from "./prompt-input-codec"
 import { admitPrompt } from "./prompt-raw"
+import { watchAdmittedExecutionAsync } from "./admission-start-watchdog"
+import { waitForAdmittedExecution } from "./prompt-sync-wait"
+import type { SessionLivenessInfo } from "./session-methods"
 import { ensureSessionSnapshot, type SessionSnapshotCache } from "./session-snapshot-cache"
 import type { V2ShimContext } from "./shim-context"
 import type { V1Part } from "./shape-codec-types"
 import type { V1SessionShimSurface } from "./v1-client-surface"
 import { v1NotFound, v1Success } from "./v1-client-surface"
 
-// The admission methods of the V2 client shim (plan task 12). Both route the
+// The admission methods of the V1 client shim (plan task 12). Both route the
 // V1 prompt body through the toV2PromptInput codec and the single raw
-// admission call site (prompt-raw.ts). promptAsync returns the V1 204 envelope
-// once the admission is accepted; prompt waits until the session reports idle
-// (the 2.4.1 execution end collapses into idle), interrupting the session when
-// the caller's abort signal fires, and answers with the newest assistant pair
-// built through toV1Messages.
+// admission call site (prompt-raw.ts). promptAsync returns the V1 204
+// envelope once the admission is accepted and lets the detached
+// admission-start watch re-wake the host when the admitted execution never
+// starts. prompt is deterministic against the admission that caused it: it
+// snapshots the session stamps before the admission, waits until the
+// execution this admission started is observed (a busy stamp newer than the
+// snapshot) and then settles (idle at or after that busy), interrupting the
+// session when the caller's abort signal fires, and answers with the newest
+// assistant pair built through toV1Messages. When the host starts no
+// execution even after the re-wake, the wait fails loud instead of answering
+// from the previous execution's snapshot; the whole synchronous wait is
+// bounded by overallWaitMs so a stuck child can never hang the parent
+// forever.
 
 const PROMPT_ROUTE = "/session/{id}/message"
 const PROMPT_ASYNC_ROUTE = "/session/{id}/prompt_async"
@@ -35,10 +46,20 @@ export type V2PromptMethodDeps = {
   readonly ctx: V2ShimContext
   readonly cache: SessionSnapshotCache
   readonly waitPollMs: number
+  readonly executionStartWindowMs: number
+  readonly overallWaitMs: number
+  readonly log: (message: string, detail?: unknown) => void
 }
 
 function sessionIDOf(path: V1PromptPath): string {
   return typeof path === "string" ? path : path.id
+}
+
+function livenessSnapshot(info: { time: { busy?: number; idle?: number } }): SessionLivenessInfo {
+  // Freeze the stamps: a host may hand back a live row the admission
+  // mutates in place, and the wait compares against the pre-admission
+  // values, not the post-admission row.
+  return { time: { busy: info.time.busy, idle: info.time.idle } }
 }
 
 // The V1 REST body carries input parts; the prompt codec consumes V1 parts
@@ -84,30 +105,25 @@ async function admit(
   await admitPrompt(ctx, input)
 }
 
-async function waitUntilIdle(
-  ctx: V2ShimContext,
-  sessionID: string,
-  signal: AbortSignal | null | undefined,
-  pollMs: number,
-): Promise<void> {
-  for (;;) {
-    const info = await ctx.session.get({ sessionID })
-    if (info.time.busy === undefined) return
-    if (signal?.aborted) {
-      await ctx.session.interrupt({ sessionID })
-      return
-    }
-    await new Promise((resolve) => setTimeout(resolve, pollMs))
-  }
-}
-
 export function createPromptMethods(deps: V2PromptMethodDeps): Pick<V1SessionShimSurface, "prompt" | "promptAsync"> {
-  const { ctx, cache, waitPollMs } = deps
+  const { ctx, cache, waitPollMs, executionStartWindowMs, overallWaitMs, log } = deps
   return {
     async promptAsync(options) {
       const path = options?.path
       if (path === undefined) throw new Error("v2 client shim: promptAsync requires a session path")
-      await admit(ctx, cache, sessionIDOf(path), options.body)
+      const sessionID = sessionIDOf(path)
+      const before = livenessSnapshot(await ctx.session.get({ sessionID }))
+      await admit(ctx, cache, sessionID, options.body)
+      void watchAdmittedExecutionAsync({
+        ctx,
+        sessionID,
+        pollMs: waitPollMs,
+        before,
+        startWindowMs: executionStartWindowMs,
+        log,
+      }).catch((error: unknown) => {
+        log(`v2 client shim: admission-start watch failed for session ${sessionID}`, { error })
+      })
       return v1Success(undefined, PROMPT_ASYNC_ROUTE, 204)
     },
 
@@ -115,8 +131,18 @@ export function createPromptMethods(deps: V2PromptMethodDeps): Pick<V1SessionShi
       const path = options?.path
       if (path === undefined) throw new Error("v2 client shim: prompt requires a session path")
       const sessionID = sessionIDOf(path)
+      const before = livenessSnapshot(await ctx.session.get({ sessionID }))
       await admit(ctx, cache, sessionID, options.body)
-      await waitUntilIdle(ctx, sessionID, options?.signal, waitPollMs)
+      await waitForAdmittedExecution({
+        ctx,
+        sessionID,
+        signal: options?.signal,
+        pollMs: waitPollMs,
+        before,
+        startWindowMs: executionStartWindowMs,
+        overallWaitMs: overallWaitMs,
+        log,
+      })
       const pairs = await ensureSessionSnapshot(ctx, cache, sessionID)
       const lastAssistant = [...pairs].reverse().find((pair) => pair.info.role === "assistant")
       return lastAssistant === undefined

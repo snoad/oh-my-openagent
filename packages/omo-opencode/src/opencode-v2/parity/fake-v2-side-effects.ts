@@ -27,6 +27,10 @@ export type FakeV2SideEffects = V2EngineSideEffects & {
 export type FakeV2SideEffectsOptions = {
   readonly openclaw?: boolean
   readonly disabledHooks?: readonly string[]
+  // Extra raw sections merged into the schema parse input, so a suite can
+  // boot the engine over a non-default plugin config (wave-4 hook coverage:
+  // the config-gated hooks need their flags on at composition time).
+  readonly configOverrides?: Record<string, unknown>
 }
 
 export function createFakeV2SideEffects(options?: FakeV2SideEffectsOptions): FakeV2SideEffects {
@@ -83,6 +87,7 @@ function fakeChainValidation(options?: FakeV2SideEffectsOptions): PluginConfigVa
   const config = OhMyOpenCodeConfigSchema.parse({
     ...(options?.openclaw ? { openclaw: { enabled: true } } : {}),
     ...(options?.disabledHooks ? { disabled_hooks: options.disabledHooks } : {}),
+    ...(options?.configOverrides ?? {}),
   })
   return { valid: true, messages: [], warnings: [], path: null, config }
 }

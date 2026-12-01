@@ -5,6 +5,7 @@ import { validatePluginConfig } from "../../config/validate"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 import { createFakeV2Context } from "../parity/fake-v2-context"
 import { createFakeV2SideEffects } from "../parity/fake-v2-side-effects"
+import { buildModelMirror, buildProviderMirror } from "../registration/provider-model-contributions"
 import { startV2Runtime, type V2EngineHooks, type V2EngineServer, type V2RuntimeDeps } from "./start-v2-runtime"
 import { resetV2ProcessStateForTesting } from "./v2-runtime-deps"
 import { createPluginModule } from "../../testing/create-plugin-module"
@@ -146,6 +147,109 @@ describe("first-session slip", () => {
       const toolIds = await toolIdsOf(ctx)
       expect(toolIds, "setup resolved at the restored registration state").toContain("task")
       expect(toolIds, "setup resolved at the restored registration state").toContain("session_list")
+    } finally {
+      await runtime.stop()
+      releaseAllPromptAsyncReservationsForTesting()
+    }
+  })
+
+  test("#given the configured default enabled without a package at admission #when its catalog package lands 50ms later #then the first request runs with the configured model enabled and packaged", async () => {
+    // given: the CI race (parity run 46504676623, scenario A again
+    // opencode/big-pickle, the session record carries model null): the host
+    // runner resolves the model itself through ModelResolver.fallback, which
+    // returns models.default() only when hasPackage holds, so the configured
+    // default openai/gpt-fake - present and enabled, but with no package
+    // resolved yet (the materialized package comes from the provider
+    // record's package) - loses to the first packaged text model. The fake's
+    // materialization is immediate, so until a package lands the fake serves
+    // nothing. The chat.message probe records the editor view (enabled) and
+    // the host's own served answer (with its materialized package) at
+    // pipeline run, with the fallback model materialized first.
+    const ctx = fakeLocationContext()
+    let enabledAtRun: boolean | undefined
+    let servedAtRun: { modelID: string; package: string | undefined } | undefined
+    const factory = realEngineWithChatMessageProbe((base) => async (input, output) => {
+      let registration: Awaited<ReturnType<typeof ctx.model.transform>> | undefined
+      try {
+        registration = await ctx.model.transform((editor) => {
+          const model = editor.get("openai", "gpt-fake")
+          enabledAtRun = model === undefined ? undefined : model.enabled === true
+        })
+      } finally {
+        await registration?.dispose()
+      }
+      const served = (await ctx.model.default()).data
+      servedAtRun =
+        served === null
+          ? undefined
+          : { modelID: served.modelID, package: typeof served.package === "string" ? served.package : undefined }
+      await base?.(input, output)
+    })
+    const runtime = await startV2Runtime(ctx, {
+      engineFactory: factory,
+      sideEffects: createFakeV2SideEffects(),
+      engineDeps: { loadConfigChain: isolatedChain() },
+    })
+    try {
+      await ctx.provider.transform((editor) => {
+        editor.add({
+          info: buildProviderMirror("opencode", {}),
+          models: [buildModelMirror("opencode", "big-pickle", {})],
+        })
+      })
+      const defaultRegistration = await ctx.model.transform((editor) => {
+        editor.default.set("openai", "gpt-fake")
+      })
+      await defaultRegistration.dispose()
+      const openaiRegistration = await ctx.provider.transform((editor) => {
+        editor.add({
+          info: buildProviderMirror("openai", {}),
+          models: [buildModelMirror("openai", "gpt-fake", {})],
+        })
+      })
+      await openaiRegistration.dispose()
+      const servedBefore = (await ctx.model.default()).data
+      expect(servedBefore, "the host serves no packaged model before any package lands").toBeNull()
+      let presentBefore: boolean | undefined
+      const presenceRegistration = await ctx.model.transform((editor) => {
+        presentBefore = editor.get("openai", "gpt-fake") !== undefined
+      })
+      await presenceRegistration.dispose()
+      expect(presentBefore, "the configured default is present in the registry").toBe(true)
+
+      // when: the location's first session is admitted while no package
+      // resolves; the provider record's package lands 50ms later, inside the
+      // hold (real timer, no settle)
+      await ctx.session.create({ id: "ses_slip_model" })
+      const admitted = ctx.__fire("session", "prompt", {
+        sessionID: "ses_slip_model",
+        messageID: "msg_slip_model",
+        prompt: { text: "Reply with exactly: OQA_MODEL_FINAL" },
+        delivery: "steer",
+      })
+      const packaged = new Promise<void>((resolve) => {
+        setTimeout(() => {
+          void ctx.provider
+            .transform((editor) => {
+              editor.update("openai", (provider) => {
+                provider.package = "aisdk:openai"
+              })
+            })
+            .then((registration) => registration.dispose())
+            .then(() => resolve())
+        }, 50)
+      })
+      await admitted
+      await packaged
+
+      // then: the request never ran ahead of the host runner's rule; it ran
+      // only once the configured default was enabled AND packaged, the two
+      // conditions under which ModelResolver.fallback returns models.default()
+      expect(enabledAtRun, "the first request ran with the configured model enabled").toBe(true)
+      expect(servedAtRun?.modelID, "the host served the configured model at pipeline run").toBe("gpt-fake")
+      expect(servedAtRun?.package, "the served model carried its materialized package at pipeline run").toBe(
+        "aisdk:openai",
+      )
     } finally {
       await runtime.stop()
       releaseAllPromptAsyncReservationsForTesting()

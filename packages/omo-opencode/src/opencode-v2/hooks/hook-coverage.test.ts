@@ -3,8 +3,6 @@ import { describe, expect, it } from "bun:test"
 import { createHooks } from "../../create-hooks"
 import { createPluginInterface } from "../../plugin-interface"
 import { createFakeV2Context } from "../parity/fake-v2-context"
-import { createFakeV2SideEffects } from "../parity/fake-v2-side-effects"
-import { LANDED_WAVES } from "../parity/lan"
 import { V2_LIMITS } from "../parity/v2-limits"
 import { startV2Runtime } from "../runtime/start-v2-runtime"
 import { resetV2ProcessStateForTesting } from "../runtime/v2-runtime-deps"
@@ -15,43 +13,27 @@ import {
   coverageLimitIds,
   spyCreatedHooks,
   V2_HOOK_COVERAGE_LEDGER,
-  type HookInvocationRecorder,
 } from "./hook-coverage"
 import { resetCompactionAdaptationStateForTesting } from "./adapt-compaction-hooks"
 import { resetIdleContinuationStateForTesting } from "./adapt-idle-continuation"
+import {
+  createCoverageSideEffects,
+  fireWave4Triggers,
+  flushAsync,
+  landedCoverageKeys,
+  pinOpenCodeVersionAbsent,
+  waitUntilLandedCoverage,
+  type CoverageSideEffects,
+} from "./hook-coverage-triggers"
 
 // Hook reachability ledger test (plan task 19). The real engine boots over
 // the hermetic ctx with every composed hook record wrapped in an invocation
 // spy installed through the createHooks dep, the wave-2 adapter trigger set
-// fires, and every ledger key marked reachable with coverageWave at or below
-// the landed wave count must have been invoked. The full-reachability sweep
-// activates when the wave gate reaches 4 without changing this assertion.
-
-// One macrotask boundary: drains the fire-and-forget adapter registrations'
-// microtask chains so the trigger pushes find their subscribers live.
-async function flushAsync(): Promise<void> {
-  await new Promise<void>((resolve) => setTimeout(resolve, 0))
-}
-
-function landedCoverageKeys(): readonly string[] {
-  return V2_HOOK_COVERAGE_LEDGER.filter(
-    (entry) => entry.status === "reachable" && (entry.coverageWave ?? 0) <= LANDED_WAVES,
-  ).map((entry) => entry.key)
-}
-
-// Waits on the recorder as the observable signal of the async trigger
-// chains, bounded by an explicit timeout that names the still-missing keys.
-async function waitUntilLandedCoverage(recorder: HookInvocationRecorder, timeoutMs: number): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  for (;;) {
-    const missing = landedCoverageKeys().filter((key) => !recorder.invoked(key))
-    if (missing.length === 0) return
-    if (Date.now() >= deadline) {
-      throw new Error(`waited ${String(timeoutMs)}ms for hook coverage, still missing: ${missing.join(",")}`)
-    }
-    await flushAsync()
-  }
-}
+// plus the wave-4 surfaces (tool execution, context call, prompt admission,
+// config-gated flags) fire, and every ledger key marked reachable with
+// coverageWave at or below the landed wave count must have been invoked. The
+// assertion tightens automatically as the wave gate bumps LANDED_WAVES
+// without changing this test.
 
 describe("V2_HOOK_COVERAGE_LEDGER", () => {
   it("#given the ledger entries #when checked statically #then keys are unique, reachable entries carry a coverage wave and unreachable entries cite a seeded limit", () => {
@@ -75,16 +57,18 @@ describe("V2_HOOK_COVERAGE_LEDGER", () => {
     }
   })
 
-  it("#given the real engine over the hermetic ctx #when the wave-2 trigger set fires #then every reachable key of a landed wave has been invoked", async () => {
+  it("#given the real engine over the hermetic ctx #when the landed-wave trigger set fires #then every reachable key of a landed wave has been invoked", async () => {
     // given
     resetV2ProcessStateForTesting()
     resetV2HookMarkersForTesting()
     resetCompactionAdaptationStateForTesting()
     resetIdleContinuationStateForTesting()
     releaseAllPromptAsyncReservationsForTesting()
+    const restoreVersion = pinOpenCodeVersionAbsent()
     const ctx = createFakeV2Context()
     const recorder = createHookInvocationRecorder()
     let spiedKeys: readonly string[] = []
+    const coverage: CoverageSideEffects = createCoverageSideEffects()
     const runtime = await startV2Runtime(ctx, {
       engineDeps: {
         createHooks: (args) => {
@@ -103,8 +87,12 @@ describe("V2_HOOK_COVERAGE_LEDGER", () => {
             },
           }
         },
+        // the coverage runtime must not probe the real tmux binary from the
+        // test process; the interactiveBashSession hook record still composes
+        // because the config carries tmux.enabled
+        startTmuxCheck: () => {},
       },
-      sideEffects: createFakeV2SideEffects(),
+      sideEffects: coverage.sideEffects,
     })
     try {
       await ctx.session.create({ id: "ses_coverage" })
@@ -125,7 +113,13 @@ describe("V2_HOOK_COVERAGE_LEDGER", () => {
         data: { sessionID: "ses_coverage", status: { type: "idle" } },
       })
       await ctx.__fire("session", "experimental.idle", { sessionID: "ses_coverage", background: [] })
-      await waitUntilLandedCoverage(recorder, 2000)
+
+      // the wave-4 surfaces: guarded bash call, completed read call, the
+      // recorded request payload through the context transforms and a real
+      // prompt admission through the prompt hook
+      await fireWave4Triggers(ctx, "ses_coverage")
+      await ctx.session.prompt({ sessionID: "ses_coverage", text: "wave-4 coverage prompt" })
+      await waitUntilLandedCoverage(recorder, 4000)
 
       // then
       const ledgerKeys = V2_HOOK_COVERAGE_LEDGER.map((entry) => entry.key).sort()
@@ -134,6 +128,8 @@ describe("V2_HOOK_COVERAGE_LEDGER", () => {
       expect(missed, `landed-wave coverage misses: ${missed.join(",")}`).toEqual([])
     } finally {
       await runtime.stop()
+      restoreVersion()
+      coverage.dispose()
       releaseAllPromptAsyncReservationsForTesting()
     }
   })

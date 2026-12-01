@@ -10,6 +10,8 @@ import { registerPromptHookAdapter } from "../hooks/adapt-prompt-hook"
 import { registerToolHookAdapters, type V2ToolHookContext } from "../hooks/adapt-tool-hooks"
 import { registerCompactionHookAdapters } from "../hooks/adapt-compaction-hooks"
 import { registerIdleContinuationAdapter } from "../hooks/adapt-idle-continuation"
+// task 32: the live host idle-edge bridge
+import { registerHostIdleEdgeBridge } from "../hooks/host-idle-edge-bridge"
 import { createPlanSource } from "../registration/plan-source"
 import type { PlanSourceContext } from "../registration/plan-source-context"
 import { v2ToolRegistrationAdapter } from "./adapt-tool-registration"
@@ -20,6 +22,7 @@ import { v2McpRegistrationAdapter } from "./adapter-mcp-registration"
 import { v2PermissionRegistrationAdapter } from "./adapter-permission-registration"
 import { v2ProviderModelAdapterRegistration } from "./provider-model-adapter"
 import { markHook } from "./hook-markers"
+import { createReplayStartMark } from "./first-session-churn-tracker"
 import type { V2Runtime } from "./stop-v2-runtime"
 import type { V2RuntimePluginContext } from "./start-v2-runtime"
 
@@ -132,6 +135,16 @@ const v2IdleContinuationAdapterRegistration: V2AdapterRegistration = {
   },
 }
 
+// Plan task 32: OpenCode 2.4 emits no session.status/session.idle events, so
+// the live host's experimental.idle hook bridges into the V1 idle edge; a
+// host that emits the translated events keeps the single-edge semantics.
+const v2HostIdleEdgeBridgeRegistration: V2AdapterRegistration = {
+  id: "v2-host-idle-edge-bridge",
+  register: ({ ctx, runtime }) => {
+    registerHostIdleEdgeBridge({ ctx, runtime })
+  },
+}
+
 // Plan task 23: the registration plan source recomputes the V1 config
 // pipeline into the registration plan (initial recompute awaited here) and
 // subscribes the config.updated / *.updated debounce. A pipeline failure
@@ -144,6 +157,7 @@ const v2PlanSourceAdapterRegistration: V2AdapterRegistration = {
       const source = await createPlanSource(ctx as V2RuntimePluginContext & PlanSourceContext, runtime.engine, {
         signal: runtime.abort.signal,
         directory: ctx.location.directory,
+        markEventArmedReplay: createReplayStartMark(() => runtime.firstSessionChurnTracker?.markReplayStart()),
       })
       runtime.planSource = source
       runtime.subscriptions?.push(source.subscription)
@@ -163,6 +177,8 @@ export const v2AdapterRegistrations: readonly V2AdapterRegistration[] = [
   v2ToolHooksAdapterRegistration,
   v2CompactionHooksAdapterRegistration,
   v2IdleContinuationAdapterRegistration,
+  // task 32: the live host idle-edge bridge
+  v2HostIdleEdgeBridgeRegistration,
   v2PlanSourceAdapterRegistration,
   v2ProviderModelAdapterRegistration,
   v2TodoAdapter,

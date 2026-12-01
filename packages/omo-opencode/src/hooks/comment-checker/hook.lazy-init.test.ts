@@ -1,4 +1,6 @@
-import { describe, expect, it, mock, afterAll } from "bun:test"
+import { describe, expect, it, mock, afterAll, beforeEach } from "bun:test"
+
+import { _resetCommentCheckerInitializationForTesting } from "./initialization-gate"
 
 const startPendingCallCleanup = mock(() => {})
 const initializeCommentCheckerCli = mock(() => {})
@@ -25,6 +27,12 @@ afterAll(() => {
 const { createCommentCheckerHooks } = await import("./hook")
 
 describe("comment-checker lazy initialization", () => {
+  // The initialization gate is process-wide and the parity sweep boots engines
+  // in the same bun process, so every run starts from a fresh latch.
+  beforeEach(() => {
+    _resetCommentCheckerInitializationForTesting()
+  })
+
   it("initializes CLI and cleanup on first tool hook call only", async () => {
     // given
     const hooks = createCommentCheckerHooks()

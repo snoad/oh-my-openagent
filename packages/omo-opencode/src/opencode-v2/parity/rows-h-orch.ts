@@ -3,6 +3,17 @@ import { expect } from "./bun-test-shim"
 import type { Hooks } from "@opencode-ai/plugin"
 
 import { createFakeV2Context } from "./fake-v2-context"
+import { hOrchBackgroundRows } from "./rows-h-orch-background"
+import { hOrchDelegationRows } from "./rows-h-orch-delegation"
+// task 34: team mode rows
+import { hOrchTeamRows } from "./rows-h-orch-team"
+// task 32: todo continuation, compaction preservation, goal and ulw-loop rows
+import { hOrchContinuationRows } from "./rows-h-orch-continuation"
+// task 35: monitor, openclaw, Claude Code hooks and interactive bash rows
+import { hOrchMonitorRows } from "./rows-h-orch-monitor"
+import { hOrchOpenclawRows } from "./rows-h-orch-openclaw"
+import { hOrchClaudeCodeHooksRows } from "./rows-h-orch-claude-code-hooks"
+import { hOrchInteractiveBashRows } from "./rows-h-orch-interactive-bash"
 import {
   registerCompactionHookAdapters,
   resetCompactionAdaptationStateForTesting,
@@ -11,6 +22,7 @@ import {
 import { registerIdleContinuationAdapter, resetIdleContinuationStateForTesting } from "../hooks/adapt-idle-continuation"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
+import { hOrchFallbackRows } from "./rows-h-orch-fallback"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
 // Wave-2 H-HOOK compaction rows and the H-ORCH single-edge row (plan task
@@ -143,10 +155,27 @@ export const hHookCompactionRows: ParityRow[] = defineGroup("H-HOOK", [
   ),
 ])
 
-export const hOrchRows: ParityRow[] = defineGroup("H-ORCH", [
-  row(
-    "SINGLE-EDGE",
-    "a host firing both experimental.idle and the translated session.idle for one edge produces exactly one continuation-owner consultation",
-    checkSingleIdleEdge,
-  ),
-])
+export const hOrchRows: ParityRow[] = [
+  ...defineGroup("H-ORCH", [
+    row(
+      "SINGLE-EDGE",
+      "a host firing both experimental.idle and the translated session.idle for one edge produces exactly one continuation-owner consultation",
+      checkSingleIdleEdge,
+    ),
+  ]),
+  ...hOrchBackgroundRows,
+  ...hOrchFallbackRows,
+  ...hOrchDelegationRows,
+  // task 34: team mode rows
+  ...hOrchTeamRows,
+  // task 32: todo continuation, compaction preservation, goal and ulw-loop rows
+  ...hOrchContinuationRows,
+  // task 35: monitor rows
+  ...hOrchMonitorRows,
+  // task 35: openclaw rows
+  ...hOrchOpenclawRows,
+  // task 35: Claude Code hooks rows
+  ...hOrchClaudeCodeHooksRows,
+  // task 35: interactive bash rows
+  ...hOrchInteractiveBashRows,
+]

@@ -663,6 +663,93 @@ oqa_pl_steady_window_quiet() {
   fi
 }
 
+# ---- task-30 abort probe digest ---------------------------------------------
+# Reads the captured parent context, the session list and the scenario-g SSE
+# stream and writes the abort digest: the V1 aborted text in the parent
+# context, the child session outcome "interrupted" and the child interrupt
+# event count. Pure file work, import-mode safe.
+oqa_pl_abort_digest() {
+  local context_file="$1" sessions_file="$2" parent_sid="$3" child_sid="$4" events_file="$5"
+  local ev_dir="${EV_LIVE:-${TMPDIR:-/tmp}}"
+  local digest="$ev_dir/abort-digest.txt"
+  local aborted=0 outcome="none" interrupted_count=0 verdict="FAIL"
+  if [ -f "$context_file" ]; then
+    aborted="$(grep -c 'Task aborted.' "$context_file" 2>/dev/null || printf '0')"
+  fi
+  if [ -n "$child_sid" ] && [ -f "$sessions_file" ]; then
+    outcome="$(jq -r --arg c "$child_sid" '[.data[] | select(.id == $c)][0].outcome // "none"' "$sessions_file" 2>/dev/null)"
+    outcome="${outcome:-none}"
+  fi
+  if [ -f "$events_file" ] && [ -n "$child_sid" ]; then
+    interrupted_count="$(grep '^data: ' "$events_file" 2>/dev/null | sed 's/^data: //' \
+      | jq -r 'select(.type == "session.execution.interrupted") | .data.sessionID' 2>/dev/null \
+      | grep -c "^$child_sid$")"
+  fi
+  if [ "${aborted:-0}" -ge 1 ] && [ "$outcome" = "interrupted" ]; then verdict="PASS"; fi
+  {
+    printf '# task-30 abort digest (sync delegation abort path)\n'
+    printf 'rule=the parent context carries the V1 aborted text AND the child session outcome is interrupted\n'
+    printf 'parent_sid=%s\n' "${parent_sid:-none}"
+    printf 'child_sid=%s\n' "${child_sid:-none}"
+    printf 'aborted_text_hits_in_parent_context=%s\n' "$aborted"
+    printf 'child_outcome=%s\n' "$outcome"
+    printf 'child_interrupt_events=%s\n' "$interrupted_count"
+    printf 'context_capture=%s\n' "$context_file"
+    printf 'verdict=%s\n' "$verdict"
+  } > "$digest"
+  if [ "$verdict" = "PASS" ]; then
+    oqa_pl_pass "abort probe: the sync delegation returned the V1 aborted text and the child session interrupted"
+  else
+    oqa_pl_fail "abort probe did not reach the V1 abort contract (aborted_text=$aborted outcome=$outcome interrupts=$interrupted_count)"
+  fi
+}
+
+# ---- task-35 MCP child-process baseline capture (L-14) -----------------------
+# Counts the direct children of the server pid whose command line carries the
+# lsp-tools-mcp stdio entry (the tier-1 lsp MCP and the tier-2 secret probe
+# both run it) and writes the count plus the child lines to the capture file.
+# One before capture right before the plugin reload trigger and one after the
+# reload settled. Pure ps/awk work, import-mode safe.
+oqa_pl_capture_mcp_children() {
+  local out_file="$1" server_pid="$2"
+  {
+    printf 'mcp_children: %s\n' "$(ps -e -o pid=,ppid=,args= 2>/dev/null \
+      | awk -v p="$server_pid" '$2 == p && index($0, "lsp-tools-mcp/dist/cli.js") > 0' \
+      | wc -l | tr -d ' ')"
+    ps -e -o pid=,ppid=,args= 2>/dev/null \
+      | awk -v p="$server_pid" '$2 == p && index($0, "lsp-tools-mcp/dist/cli.js") > 0 {print "child " $1}'
+  } > "$out_file"
+}
+
+# The reload edge re-creates the per-location MCP children asynchronously: the
+# respawn can lag the stats line by seconds (measured ~14s with the remote
+# MCPs reconnecting). The settle observable is the host log's own MCP
+# readiness line, the same one the steady window trusts (serve.out never
+# carries it): wait for as many NEW `message="mcp connected"` lines after the
+# pre-reload line offset as the pre-reload count, then snapshot eagerly. A
+# wait that hits its bound still captures: the L-14 check asserts equality on
+# what lands, so a leaked or lost child fails honestly. The following tail
+# runs with a known pid and is killed and reaped before the return (a log
+# that stops growing would otherwise leave it behind). OQA_PL_MCP_WAIT_SECS
+# bounds the wait (default 30); the self-test shrinks it. Import-mode safe.
+OQA_PL_MCP_WAIT_SECS="${OQA_PL_MCP_WAIT_SECS:-30}"
+
+oqa_pl_wait_mcp_reconnected() {
+  local host_log="$1" offset="$2" expected="${3:-0}"
+  [ "$expected" -gt 0 ] 2>/dev/null || return 0
+  local fifo_dir fifo tail_pid="" rc=0
+  fifo_dir="$(mktemp -d "${TMPDIR:-/tmp}/oqa-pl-mcp.XXXXXXXX")" || return 1
+  fifo="$fifo_dir/follow"
+  mkfifo "$fifo" || { rm -rf "$fifo_dir"; return 1; }
+  tail -n +"$((offset + 1))" -f "$host_log" > "$fifo" 2>/dev/null &
+  tail_pid=$!
+  timeout -k 5 "$OQA_PL_MCP_WAIT_SECS" grep -m "$expected" 'message="mcp connected"' "$fifo" > /dev/null 2>&1 || rc=$?
+  kill "$tail_pid" 2>/dev/null || true
+  wait "$tail_pid" 2>/dev/null || true
+  rm -rf "$fifo_dir"
+  return "$rc"
+}
+
 # Import mode: the self-test sources this file to exercise the verdict
 # table, the strict gate, the L-18 verdict write-back and the bun/ guard
 # without any OC2 dependency or trap overwrite. Everything above is
@@ -822,6 +909,199 @@ JSON
   oqa_pl_run_once c "v2 parity c" "Run cat $PROJ_DIR/parity-file.txt and tell me what it printed" "$PROJ_DIR" && sid_c="$OQA_PL_SID" || return 1
   oqa_pl_run_once locb "v2 parity locb" "Reply with exactly: OQA_LOC_B_FINAL" "$PROJ_B_DIR" && sid_locb="$OQA_PL_SID" || return 1
 
+  # ---- L-13 delegation scenario (plan task 30): the parent calls the sync
+  # task tool; the child answers from the next scripted step and the parent
+  # closes with the third. Steps: task tool_call -> child text -> parent text.
+  local sid_f=""
+  printf '%s\n' '{"steps":[{"tool_call":{"name":"task","arguments":{"subagent_type":"explore","description":"parity delegation probe","prompt":"Reply with exactly: OQA_F_CHILD_FINAL","run_in_background":false}}},{"text":"OQA_F_CHILD_FINAL from the fake child"},{"text":"OQA_F_FINAL done delegating"}]}' > "$WORK_DIR/scenario-f.json"
+  mkdir -p "$WORK_DIR/req-f"
+  oqa_pl_start_fake "$WORK_DIR/scenario-f.json" "$WORK_DIR/req-f" || return 1
+  oqa_pl_run_once f "v2 parity f" "Delegate a parity probe to the explore subagent and reply with its exact answer" "$PROJ_DIR" && sid_f="$OQA_PL_SID" || return 1
+
+  # ---- task-30 abort probe: a sync delegation whose child loops on the
+  # repeated read step never completes, so the only exit is the abort path.
+  # The parent session is interrupted over the API; the digest proves the V1
+  # aborted text in the parent context and the child outcome "interrupted".
+  local sid_g="" child_g_sid="" g_pid=""
+  printf '%s\n' "{\"steps\":[{\"tool_call\":{\"name\":\"task\",\"arguments\":{\"subagent_type\":\"explore\",\"description\":\"parity abort probe\",\"prompt\":\"keep working forever\",\"run_in_background\":false}}},{\"tool_call\":{\"name\":\"read\",\"arguments\":{\"path\":\"$PROJ_DIR/parity-file.txt\"}}}]}" > "$WORK_DIR/scenario-g.json"
+  mkdir -p "$WORK_DIR/req-g"
+  oqa_pl_start_fake "$WORK_DIR/scenario-g.json" "$WORK_DIR/req-g" || return 1
+  oqa_pl_stop_evt
+  rm -f "$WORK_DIR/g.events.sse" "$WORK_DIR/g.run.json" "$WORK_DIR/g.run.err"
+  ( curl -s -m 300 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/g.events.sse" 2>/dev/null ) &
+  EVT_PID=$!
+  ( cd "$PROJ_DIR" && OPENCODE_PASSWORD="$OQA_V2_SERVER_PASS" timeout 120 "$OC2" run "Delegate a parity probe to the explore subagent" --title "v2 parity g" --format json --server "$OQA_V2_SERVER_URL" ) > "$WORK_DIR/g.run.json" 2> "$WORK_DIR/g.run.err" &
+  g_pid=$!
+  local i_g waited_g=0
+  for i_g in $(seq 1 60); do
+    if [ -z "$sid_g" ]; then
+      sid_g="$(jq -r 'select(.sessionID != null) | .sessionID' "$WORK_DIR/g.run.json" 2>/dev/null | head -1)"
+      [ -z "$sid_g" ] && sid_g="$(grep '^data: ' "$WORK_DIR/g.events.sse" 2>/dev/null | sed 's/^data: //' \
+        | jq -r 'select(.type == "session.created") | .data.sessionID' 2>/dev/null | tail -1)"
+    fi
+    if [ -n "$sid_g" ]; then
+      child_g_sid="$(oqa_v2_api GET /api/session 2>/dev/null | jq -r --arg p "$sid_g" '[.data[] | select(.parentID == $p)][0].id // empty' 2>/dev/null)"
+      [ -n "$child_g_sid" ] && break
+    fi
+    kill -0 "$g_pid" 2>/dev/null || break
+    sleep 1
+    waited_g=$((waited_g + 1))
+  done
+  oqa_pl_log "abort probe: parent sid=${sid_g:-none} child sid=${child_g_sid:-none} (waited ${waited_g}s of 60)"
+  if [ -n "$child_g_sid" ] && [ -n "$sid_g" ]; then
+    curl -s -m 30 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' -d '{}' \
+      "$OQA_V2_SERVER_URL/api/session/$sid_g/interrupt" > /dev/null 2>&1 || true
+    for i_g in $(seq 1 60); do
+      kill -0 "$g_pid" 2>/dev/null || break
+      sleep 1
+    done
+  fi
+  kill "$g_pid" 2>/dev/null || true
+  wait "$g_pid" 2>/dev/null || true
+  oqa_pl_stop_evt
+  sleep 2
+  mkdir -p "$EV_LIVE"
+  oqa_v2_api GET "/api/session/$sid_g/context" > "$EV_LIVE/context-g.json" 2>/dev/null || true
+  oqa_v2_api GET /api/session > "$EV_LIVE/sessions.json" 2>/dev/null || printf '{"data":[]}' > "$EV_LIVE/sessions.json"
+  oqa_v2_api GET "/api/session/$sid_f/context" > "$EV_LIVE/context-f.json" 2>/dev/null || true
+  oqa_pl_abort_digest "$EV_LIVE/context-g.json" "$EV_LIVE/sessions.json" "$sid_g" "$child_g_sid" "$WORK_DIR/g.events.sse" || true
+
+  # ---- task-30 continuation live step (review point 3): the completed f
+  # child is continued through the task_id lane; the shim's settled rule must
+  # wait for the SECOND execution and return its answer, never the first.
+  local sid_f2="" child_f_sid=""
+  child_f_sid="$(oqa_v2_api GET /api/session 2>/dev/null | jq -r --arg p "$sid_f" '[.data[] | select(.parentID == $p)][0].id // empty' 2>/dev/null)"
+  if [ -n "$child_f_sid" ]; then
+    printf '%s\n' "{\"steps\":[{\"tool_call\":{\"name\":\"task\",\"arguments\":{\"task_id\":\"$child_f_sid\",\"description\":\"parity continuation probe\",\"prompt\":\"Reply with exactly: OQA_F2_CONT_FINAL\",\"run_in_background\":false}}},{\"text\":\"OQA_F2_CONT_FINAL second answer\"}]}" > "$WORK_DIR/scenario-f2.json"
+    mkdir -p "$WORK_DIR/req-f2"
+    oqa_pl_start_fake "$WORK_DIR/scenario-f2.json" "$WORK_DIR/req-f2" || true
+    oqa_pl_run_once f2 "v2 parity f2" "Continue the earlier delegation child by its task id and reply with its exact answer" "$PROJ_DIR" && sid_f2="$OQA_PL_SID" || true
+    oqa_v2_api GET "/api/session/$sid_f2/context" > "$EV_LIVE/context-f2.json" 2>/dev/null || true
+    oqa_pl_log "continuation step: child=$child_f_sid parent=$sid_f2"
+  else
+    oqa_pl_log "no f child session found; the f2 continuation capture will fail its check"
+  fi
+
+  # ---- L-26 background parent wake (plan task 31): the parent launches a
+  # background task (run_in_background: true); the child answers from the
+  # next scripted step and the parent launch turn closes from the third;
+  # the manager completion poller wakes the parent and the wake admission
+  # reaches the fake model as the parent's next request (the fourth step).
+  # The wait is the event-grep pattern on the request log, never a timer.
+  local sid_h="" child_h_sid=""
+  printf '%s\n' '{"steps":[{"tool_call":{"name":"task","arguments":{"subagent_type":"explore","description":"parity background probe","prompt":"Reply with exactly: OQA_H_CHILD_FINAL","run_in_background":true}}},{"text":"OQA_H_CHILD_FINAL from the fake child"},{"text":"OQA_H_PARENT_DONE launch turn closed"},{"text":"OQA_H_WAKE_ACK wake handled"}]}' > "$WORK_DIR/scenario-h.json"
+  mkdir -p "$WORK_DIR/req-h"
+  oqa_pl_start_fake "$WORK_DIR/scenario-h.json" "$WORK_DIR/req-h" || true
+  oqa_pl_run_once h "v2 parity h" "Launch a background parity probe for the explore subagent and close your turn" "$PROJ_DIR" && sid_h="$OQA_PL_SID" || true
+  mkdir -p "$EV_LIVE"
+  if [ -n "$sid_h" ]; then
+    child_h_sid="$(oqa_v2_api GET /api/session 2>/dev/null | jq -r --arg p "$sid_h" '[.data[] | select(.parentID == $p)][0].id // empty' 2>/dev/null)"
+    timeout -k 5 90 grep -q -m1 "BACKGROUND TASK COMPLETED" <(tail -n +1 -f "$WORK_DIR/req-h/requests.jsonl") \
+      && oqa_pl_log "background wake marker reached the fake model requests" \
+      || oqa_pl_log "background wake marker never reached the fake model requests within 90s (failure QA path: L-26 assertions fail)"
+    oqa_v2_api GET "/api/session/$sid_h/context" > "$EV_LIVE/context-h.json" 2>/dev/null || true
+    oqa_v2_api GET /api/session > "$EV_LIVE/sessions-h.json" 2>/dev/null || printf '{"data":[]}' > "$EV_LIVE/sessions-h.json"
+    cp "$WORK_DIR/req-h/requests.jsonl" "$EV_LIVE/requests-h.jsonl" 2>/dev/null || true
+    oqa_pl_log "background wake step: parent=$sid_h child=$child_h_sid"
+  else
+    oqa_pl_log "no h parent session; the L-26 capture will fail its check"
+  fi
+
+  # ---- task 32, L-12 todo continuation: the turn writes one completed and
+  # one pending todo; the boulder continuation fires once on the idle edge
+  # (its directive reaching the fake model requests), the scripted
+  # continuation turn completes every todo and the second execution.succeeded
+  # closes the session idle. The waits are the event-grep pattern, never
+  # timers.
+  local sid_i="" i_evt_pid=""
+  printf '%s\n' '{"steps":[{"tool_call":{"name":"todowrite","arguments":{"todos":[{"content":"parity todo done","status":"completed","priority":"medium"},{"content":"parity todo pending","status":"pending","priority":"medium"}]}}},{"text":"OQA_I_TURN1 closed with a pending todo"},{"tool_call":{"name":"todowrite","arguments":{"todos":[{"content":"parity todo done","status":"completed","priority":"medium"},{"content":"parity todo pending","status":"completed","priority":"medium"}]}}},{"text":"OQA_I_ALL_DONE every todo completed"},{"text":"OQA_I_BUFFER spare"}]}' > "$WORK_DIR/scenario-i.json"
+  mkdir -p "$WORK_DIR/req-i"
+  oqa_pl_start_fake "$WORK_DIR/scenario-i.json" "$WORK_DIR/req-i" || true
+  rm -f "$WORK_DIR/i.events.sse"
+  ( curl -s -m 240 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/i.events.sse" 2>/dev/null ) &
+  i_evt_pid=$!
+  oqa_pl_run_once i "v2 parity i" "Write your todo list and finish what you can this turn" "$PROJ_DIR" && sid_i="$OQA_PL_SID" || true
+  mkdir -p "$EV_LIVE"
+  if [ -n "$sid_i" ]; then
+    timeout -k 5 90 grep -q -m1 "SYSTEM DIRECTIVE: OH-MY-OPENCODE - TODO CONTINUATION" <(tail -n +1 -f "$WORK_DIR/req-i/requests.jsonl") \
+      && oqa_pl_log "todo continuation directive reached the fake model requests" \
+      || oqa_pl_log "todo continuation directive never reached the fake model requests within 90s (failure QA path: L-12 assertions fail)"
+    timeout -k 5 90 grep -m2 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/i.events.sse") > /dev/null \
+      && oqa_pl_log "the continuation turn closed (second execution.succeeded)" \
+      || oqa_pl_log "the continuation turn never closed within 90s (failure QA path: L-12 assertions fail)"
+    kill "$i_evt_pid" 2>/dev/null || true
+    wait "$i_evt_pid" 2>/dev/null || true
+    cp "$WORK_DIR/i.events.sse" "$EV_LIVE/events-i.sse" 2>/dev/null || true
+    oqa_v2_api GET "/api/session/$sid_i/context" > "$EV_LIVE/context-i.json" 2>/dev/null || true
+    cp "$WORK_DIR/req-i/requests.jsonl" "$EV_LIVE/requests-i.jsonl" 2>/dev/null || true
+    oqa_pl_log "todo continuation step: session=$sid_i"
+  else
+    kill "$i_evt_pid" 2>/dev/null || true
+    wait "$i_evt_pid" 2>/dev/null || true
+    oqa_pl_log "no i session; the L-12 capture will fail its check"
+  fi
+
+  # ---- task 32, L-25 explicit compaction: the turn closes, the driver
+  # POSTs the V2 session compact API, the compaction summary comes from the
+  # fake model and the compaction ended event proves the restore half; the
+  # follow-up prompt proves the session continues. Waits are event greps.
+  local sid_j="" j_evt_pid=""
+  printf '%s\n' '{"steps":[{"text":"OQA_J_ONE first turn before compaction"},{"text":"## Objective\n- parity compaction probe summary"},{"text":"OQA_J_AFTER after compaction"},{"text":"OQA_J_BUFFER spare"}]}' > "$WORK_DIR/scenario-j.json"
+  mkdir -p "$WORK_DIR/req-j"
+  oqa_pl_start_fake "$WORK_DIR/scenario-j.json" "$WORK_DIR/req-j" || true
+  oqa_pl_run_once j "v2 parity j" "Reply with exactly: OQA_J_ONE" "$PROJ_DIR" && sid_j="$OQA_PL_SID" || true
+  mkdir -p "$EV_LIVE"
+  if [ -n "$sid_j" ]; then
+    timeout -k 5 60 grep -m1 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/j.events.sse") > /dev/null \
+      && oqa_pl_log "the pre-compaction turn closed" \
+      || oqa_pl_log "the pre-compaction turn never closed within 60s (failure QA path: L-25 assertions fail)"
+    # run_once owns the pre-turn capture (it rewrites j.events.sse and stops
+    # its own stream right after the turn), so the compaction window gets a
+    # dedicated stream on its own file, started here BEFORE the compact POST
+    # and kept alive until the restore marker, so that a host which broadcasts
+    # session.compaction.started and session.compaction.ended lands them in
+    # the L-25 capture. OpenCode 2.4.1 publishes neither event for a manual
+    # compaction (Started only on the automatic overflow path, Ended has no
+    # server producer), so there the L-25 verdict rests on the summary
+    # request, the capture and restore hook markers, the completed compaction
+    # record and the post-compaction answer.
+    rm -f "$WORK_DIR/jc.events.sse"
+    ( curl -s -m 120 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/jc.events.sse" 2>/dev/null ) &
+    j_evt_pid=$!
+    curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' -d '{}' \
+      "$OQA_V2_SERVER_URL/api/session/$sid_j/compact" > /dev/null 2>&1 || true
+    oqa_pl_log "explicit compaction posted for $sid_j"
+    timeout -k 5 120 grep -q -m1 "hook experimental.session.compacting fired" <(tail -n +1 -f "$OQA_V2_SANDBOX/serve.out") \
+      && oqa_pl_log "the compaction capture marker landed" \
+      || oqa_pl_log "the compaction capture marker never landed within 120s (failure QA path: L-25 assertions fail)"
+    timeout -k 5 120 grep -q -m1 "hook experimental.compaction.autocontinue fired" <(tail -n +1 -f "$OQA_V2_SANDBOX/serve.out") \
+      && oqa_pl_log "the compaction restore marker landed" \
+      || oqa_pl_log "the compaction restore marker never landed within 120s (failure QA path: L-25 assertions fail)"
+    kill "$j_evt_pid" 2>/dev/null || true
+    wait "$j_evt_pid" 2>/dev/null || true
+    cp "$WORK_DIR/j.events.sse" "$EV_LIVE/events-j.sse" 2>/dev/null || true
+    cat "$WORK_DIR/jc.events.sse" >> "$EV_LIVE/events-j.sse" 2>/dev/null || true
+    rm -f "$WORK_DIR/j2.events.sse"
+    ( curl -s -m 120 -N -u "opencode:$OQA_V2_SERVER_PASS" "$OQA_V2_SERVER_URL/api/event" > "$WORK_DIR/j2.events.sse" 2>/dev/null ) &
+    j_evt_pid=$!
+    curl -s -m 60 -X POST -u "opencode:$OQA_V2_SERVER_PASS" -H 'content-type: application/json' \
+      -d '{"text":"Reply with exactly: OQA_J_AFTER"}' \
+      "$OQA_V2_SERVER_URL/api/session/$sid_j/prompt" > /dev/null 2>&1 || true
+    timeout -k 5 60 grep -m1 "session.execution.succeeded" <(tail -n +1 -f "$WORK_DIR/j2.events.sse") > /dev/null \
+      && oqa_pl_log "the post-compaction turn closed" \
+      || oqa_pl_log "the post-compaction turn never closed within 60s (failure QA path: L-25 assertions fail)"
+    kill "$j_evt_pid" 2>/dev/null || true
+    wait "$j_evt_pid" 2>/dev/null || true
+    cat "$WORK_DIR/j2.events.sse" >> "$EV_LIVE/events-j.sse" 2>/dev/null || true
+    oqa_v2_api GET "/api/session/$sid_j/context" > "$EV_LIVE/context-j.json" 2>/dev/null || true
+    cp "$WORK_DIR/req-j/requests.jsonl" "$EV_LIVE/requests-j.jsonl" 2>/dev/null || true
+    oqa_pl_log "explicit compaction step: session=$sid_j"
+  else
+    kill "$j_evt_pid" 2>/dev/null || true
+    wait "$j_evt_pid" 2>/dev/null || true
+    oqa_pl_log "no j session; the L-25 capture will fail its check"
+  fi
+
   oqa_pl_tui_smoke || true
 
   # ---- steady window (the PR #4 post-activation pin): every location's
@@ -875,6 +1155,14 @@ JSON
   oqa_v2_api GET /api/command > "$EV_LIVE/command-api.json" 2>/dev/null || printf '{"data":[]}' > "$EV_LIVE/command-api.json"
   local command_api_capture="$EV_LIVE/command-api.json"
 
+  # task 35: L-14 baseline capture BEFORE the live runner and the reload:
+  # the MCP servers are connected (the steady window proved it) and neither
+  # the runner nor the reload has spawned or reaped a child yet, so the
+  # count is the pre-reload baseline the check compares against.
+  mkdir -p "$EV_LIVE"
+  oqa_pl_capture_mcp_children "$EV_LIVE/process-baseline-before.txt" "$OQA_V2_SERVER_PID"
+  oqa_pl_log "L-14 MCP child baseline captured: $(head -1 "$EV_LIVE/process-baseline-before.txt" 2>/dev/null || echo missing)"
+
   local serve_location="$OQA_V2_SANDBOX/tmp"
   cat > "$WORK_DIR/manifest.json" <<JSON
 {
@@ -885,7 +1173,12 @@ JSON
   "scenarios": {
     "a": { "sessionID": "$sid_a", "prompt": "Reply with exactly: OQA_A_FINAL", "requestsFile": "$WORK_DIR/req-a/requests.jsonl", "eventsFile": "$WORK_DIR/a.events.sse", "directory": "$PROJ_DIR" },
     "b": { "sessionID": "$sid_b", "prompt": "Read parity-file.txt and reply with its exact content", "requestsFile": "$WORK_DIR/req-b/requests.jsonl", "eventsFile": "$WORK_DIR/b.events.sse", "directory": "$PROJ_DIR" },
-    "c": { "sessionID": "$sid_c", "prompt": "Run cat", "requestsFile": "$WORK_DIR/req-c/requests.jsonl", "eventsFile": "$WORK_DIR/c.events.sse", "directory": "$PROJ_DIR", "file": "$PROJ_DIR/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n" }
+    "c": { "sessionID": "$sid_c", "prompt": "Run cat", "requestsFile": "$WORK_DIR/req-c/requests.jsonl", "eventsFile": "$WORK_DIR/c.events.sse", "directory": "$PROJ_DIR", "file": "$PROJ_DIR/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n" },
+    "f": { "sessionID": "$sid_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$WORK_DIR/req-f/requests.jsonl", "eventsFile": "$WORK_DIR/f.events.sse", "directory": "$PROJ_DIR" },
+    "f2": { "sessionID": "$sid_f2", "prompt": "Continue the earlier delegation child by its task id", "requestsFile": "$WORK_DIR/req-f2/requests.jsonl", "eventsFile": "$WORK_DIR/f2.events.sse", "directory": "$PROJ_DIR" },
+    "h": { "sessionID": "$sid_h", "prompt": "Launch a background parity probe for the explore subagent and close your turn", "requestsFile": "$EV_LIVE/requests-h.jsonl", "eventsFile": "$WORK_DIR/h.events.sse", "directory": "$PROJ_DIR" },
+    "i": { "sessionID": "$sid_i", "prompt": "Write your todo list and finish what you can this turn", "requestsFile": "$EV_LIVE/requests-i.jsonl", "eventsFile": "$EV_LIVE/events-i.sse", "directory": "$PROJ_DIR" },
+    "j": { "sessionID": "$sid_j", "prompt": "Reply with exactly: OQA_J_ONE", "requestsFile": "$EV_LIVE/requests-j.jsonl", "eventsFile": "$EV_LIVE/events-j.sse", "directory": "$PROJ_DIR" }
   },
   "locations": [
     { "name": "serve", "directory": "$serve_location" },
@@ -902,7 +1195,9 @@ JSON
   "commandApiCaptureFile": "$command_api_capture",
   "secretTokenFile": "$OQA_V2_SANDBOX/tmp/oqa-secret-token.txt",
   "hotAgentId": "$hot_agent",
-  "scriptedSteps": { "a": 1, "b": 2, "c": 2 }
+  "sessionsFile": "$EV_LIVE/sessions.json",
+  "processBaseline": { "beforeFile": "$EV_LIVE/process-baseline-before.txt", "afterFile": "$EV_LIVE/process-baseline-after.txt" },
+  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3, "f2": 2, "h": 4, "i": 4, "j": 3 }
 }
 JSON
 
@@ -931,7 +1226,7 @@ JSON
   # captures. Scenarios d/e land in the post phase; their context captures
   # are re-run there once their session ids exist.
   local ctx_key ctx_sid
-  for ctx_key in a b c; do
+  for ctx_key in a b c f; do
     eval "ctx_sid=\"\$sid_${ctx_key}\""
     [ -n "$ctx_sid" ] && oqa_v2_api GET "/api/session/$ctx_sid/context" \
       > "$EV_LIVE/context-$ctx_key.json" 2>/dev/null || true
@@ -947,6 +1242,16 @@ JSON
   # fresh registration; scenario d drives the scripted grep tool call and
   # scenario e captures the visible tool set after the config change.
   oqa_pl_log "triggering the plugin reload so the previous runtimes emit their stats lines..."
+  # task 35: pre-reload MCP readiness observable for the L-14 settle wait:
+  # the host-log `mcp connected` count and the line offset the after-capture
+  # follows from (the line the steady window trusts).
+  local mcp_log_now mcp_connected_before mcp_log_offset
+  mcp_log_now="$(oqa_v2_log_path)/opencode.log"
+  mcp_connected_before="$(grep -c 'message="mcp connected"' "$mcp_log_now" 2>/dev/null)"
+  mcp_connected_before="${mcp_connected_before:-0}"
+  mcp_log_offset="$(awk 'END{print NR}' "$mcp_log_now" 2>/dev/null)"
+  mcp_log_offset="${mcp_log_offset:-0}"
+  oqa_pl_log "L-14 pre-reload mcp connected lines: $mcp_connected_before at offset $mcp_log_offset"
   oqa_pl_reload_for_stats "$OQA_V2_SANDBOX/serve.out" "$cfg_dir/opencode.json" "$cfg_body" || true
 
   local sid_d="" sid_e="" st_post
@@ -983,6 +1288,17 @@ JSON
     [ -n "$ctx_sid" ] && oqa_v2_api GET "/api/session/$ctx_sid/context" \
       > "$EV_LIVE/context-$ctx_key.json" 2>/dev/null || true
   done
+
+  # task 35: L-14 after-reload capture; the reload respawns the MCP children
+  # asynchronously, so the settle gate waits on the host log's readiness
+  # observable (as many NEW `mcp connected` lines after the pre-reload
+  # offset as the pre-reload count) before the eager snapshot. A timed-out
+  # wait still captures: the L-14 check asserts equality on what lands, so a
+  # leaked or lost child fails honestly.
+  oqa_pl_wait_mcp_reconnected "$mcp_log_now" "$mcp_log_offset" "$mcp_connected_before" \
+    || oqa_pl_log "the mcp reconnect wait hit its ${OQA_PL_MCP_WAIT_SECS}s bound (failure QA path: L-14 asserts equality on what landed)"
+  oqa_pl_capture_mcp_children "$EV_LIVE/process-baseline-after.txt" "$OQA_V2_SERVER_PID"
+  oqa_pl_log "L-14 MCP child capture after the reload: $(head -1 "$EV_LIVE/process-baseline-after.txt" 2>/dev/null || echo missing)"
 
   # The registration convergence pin: the host is idle here (every scenario
   # finished, the MCP servers connected), so any reload event or recompute in
@@ -1055,6 +1371,7 @@ JSON
   "agentsAfterFile": "$agents_after",
   "hotAgentId": "$hot_agent",
   "sandboxPath": "$sandbox_path",
+  "processBaseline": { "beforeFile": "$EV_LIVE/process-baseline-before.txt", "afterFile": "$EV_LIVE/process-baseline-after.txt" },
   "isolation": {
     "systemOpencode": "$sys_opencode",
     "systemVersionBefore": $sys_ver_before_json,
@@ -1132,7 +1449,9 @@ oqa_pl_on_exit() {
   oqa_pl_stop_evt
   [ -n "$FAKE_PID" ] && kill "$FAKE_PID" 2>/dev/null || true
   oqa_v2_teardown
-  [ -n "$WORK_DIR" ] && rm -rf "$WORK_DIR"
+  # OQA_PL_KEEP=1 keeps the work dir for post-mortem diagnosis of a failed
+  # run (the sandbox itself still dies; the work dir holds the captures).
+  [ "${OQA_PL_KEEP:-0}" = "1" ] || { [ -n "$WORK_DIR" ] && rm -rf "$WORK_DIR"; }
 }
 # These traps defer the exit until the current foreground command finishes, then
 # exit with that status, so a fatal signal still runs the teardown chain

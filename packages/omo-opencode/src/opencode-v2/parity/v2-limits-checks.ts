@@ -132,3 +132,14 @@ export function lim21UnsupportedEntryCheck(): void {
   if (sibling === undefined) throw new Error("LIM-21: the expressible sibling did not register")
   if (!isValidModelInfo(sibling)) throw new Error("LIM-21: the registered sibling is not a complete Model.Info")
 }
+
+// LIM-11 (task 29) reads the pinned declaration file the same way the lim9
+// evidence check does: the plugin dist for the session domain surface.
+
+export function lim11TodoSubstrateCheck(): void {
+  const sessionDeclaration = createRequire(import.meta.url).resolve("@opencode/plugin/package.json")
+  const declaration = readFileSync(join(sessionDeclaration, "..", "dist", "promise", "session.d.ts"), "utf8")
+  if (!declaration.includes('Pick<SessionApi, "list" | "create" | "get"')) throw new Error("LIM-11: evidence moved")
+  const domainHead = declaration.slice(0, declaration.indexOf("export type SessionDomain"))
+  if (domainHead.includes("todo")) throw new Error("LIM-11: the session API grew a todo accessor")
+}

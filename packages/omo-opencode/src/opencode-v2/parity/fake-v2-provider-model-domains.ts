@@ -73,6 +73,32 @@ function createProviderStores(): ProviderStores {
   return { records: new Map(), models: [], defaultModel: undefined }
 }
 
+// The host's supportsText (core/src/model.ts:352 at v2.4.1): a model counts
+// as a text model when neither capability list excludes text.
+function supportsText(model: Pick<FakeModelInfo, "capabilities">): boolean {
+  const textOf = (items: readonly string[]): boolean =>
+    items.length === 0 || items.some((item) => item.startsWith("text"))
+  return textOf(model.capabilities.input) && textOf(model.capabilities.output)
+}
+
+// hasPackage (core/src/model-resolver.ts:473): Boolean(model.package).
+function isPackagedValue(packageValue: string | undefined): boolean {
+  return typeof packageValue === "string" && packageValue.length > 0
+}
+
+// The fake's stand-in for the host's materialized available list: the
+// enabled packaged text-capable models (hasPackage + supportsText,
+// core/src/model-resolver.ts:552-556), records first, then overrides.
+function firstAvailableTextModel(stores: ProviderStores): FakeModelInfo | undefined {
+  const fromRecords = [...stores.records.values()].flatMap((record) => [...record.models.values()])
+  return [...fromRecords, ...stores.models].find(
+    (model) =>
+      model.enabled === true &&
+      supportsText(model) &&
+      isPackagedValue(model.package ?? stores.records.get(model.providerID)?.provider.package),
+  )
+}
+
 function createProviderEditor(stores: ProviderStores): FakeProviderEditor {
   return {
     list: () => [...stores.records.values()],
@@ -132,12 +158,31 @@ export function createProviderModelDomains(input: {
   }
   const modelDomain: FakeModelDomain = {
     async list() {
-      return { location: { directory: input.directory }, data: [...live.models] }
+      // Pinned 2.4.1 contract: the domain list answers every materialized candidate, records first then overrides.
+      const fromRecords = [...live.records.values()].flatMap((record) => [...record.models.values()])
+      return { location: { directory: input.directory }, data: [...fromRecords, ...live.models] }
     },
     async default() {
+      // The materialized serve rule the runner's first fallback branch
+      // evaluates: the configured default only when enabled AND packaged
+      // (its own package or the provider record's, core/src/model.ts:212),
+      // otherwise the first packaged text model. The fake's immediate
+      // materialization cannot model the editor-leads race.
+      const editor = createModelEditor(live)
       const selection = live.defaultModel
-      const model = selection ? createModelEditor(live).get(selection.providerID, selection.modelID) : undefined
-      return { location: { directory: input.directory }, data: model ?? null }
+      const configured = selection ? editor.get(selection.providerID, selection.modelID) : undefined
+      const served =
+        configured !== undefined &&
+        configured.enabled === true &&
+        isPackagedValue(configured.package ?? live.records.get(configured.providerID)?.provider.package)
+          ? configured
+          : firstAvailableTextModel(live)
+      if (served === undefined) return { location: { directory: input.directory }, data: null }
+      const materialized: FakeModelInfo = {
+        ...served,
+        package: served.package ?? live.records.get(served.providerID)?.provider.package,
+      }
+      return { location: { directory: input.directory }, data: materialized }
     },
     transform: (callback) => registerEditorTransform(input.registry, "model", createModelEditor(live), callback),
     async reload() {},

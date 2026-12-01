@@ -34,14 +34,25 @@ export async function bootToolFamilyEngine(
     location: { directory, project: { id: `prj_t25a_${String(bootCounter)}`, directory, canonical: directory } },
   })
   const runtime = await startV2Runtime(ctx, {
-    sideEffects: createFakeV2SideEffects(),
+    sideEffects: createFakeV2SideEffects({ disabledHooks: ["comment-checker"] }),
     engineDeps:
       override === undefined
         ? {}
         : {
             loadConfigChain: (dir, environment) => {
               const validation = validatePluginConfig(dir, environment)
-              return { ...validation, config: override(validation.config) }
+              // The override replaces the deps' wrapped chain, so the fake
+              // chain's disabled_hooks forcing does not apply. comment-checker
+              // must stay out of this boot: its hook flips a process-wide
+              // module gate that later test files depend on seeing fresh.
+              const overridden = override(validation.config)
+              const disabledHooks = new Set(overridden.disabled_hooks ?? [])
+              disabledHooks.add("comment-checker")
+              const config: OhMyOpenCodeConfig = {
+                ...overridden,
+                disabled_hooks: [...disabledHooks],
+              }
+              return { ...validation, config }
             },
           },
   })

@@ -82,11 +82,15 @@ function checkError(): void {
     { type: "session.execution.failed", created: 5, data: { sessionID: SESSION, error } },
     replay.store,
   )
+  // task 33: one execution synthesizes one session.error with the mapped V1
+  // error name; the step echo of the same failure is suppressed
+  expect(execution.map((event) => event.type)).toEqual(["session.error"])
+  const mapped = (execution[0]?.properties as { error?: Record<string, unknown> }).error
+  expect(mapped?.name).toBe("AuthenticationError")
+  expect(mapped?.statusCode).toBe(401)
+  expect((mapped?.data as { v2?: unknown }).v2).toEqual(error)
   const step = translate({ type: "session.step.failed", created: 6, data: { sessionID: SESSION, error } }, replay.store)
-  for (const events of [execution, step]) {
-    expect(events.map((event) => event.type)).toEqual(["session.error"])
-    expect((events[0]?.properties as { error?: unknown }).error).toBe(error)
-  }
+  expect(step).toEqual([])
   const debugs: string[] = []
   const observed = createSyncEventReplay({ debug: (message) => debugs.push(message) })
   expect(
@@ -172,7 +176,7 @@ export const hEvtRows: ParityRow[] = defineGroup("H-EVT", [
   row("STATUS", "session.status with a non-idle status emits session.status only", checkStatus),
   row(
     "ERROR",
-    "session.execution.failed and session.step.failed synthesize session.error with the payload identity",
+    "session.execution.failed and session.step.failed synthesize one session.error carrying the mapped V1 error name",
     checkError,
   ),
   row("COMPACTION-ENDED", "session.compaction.ended passes through under its own name", () =>

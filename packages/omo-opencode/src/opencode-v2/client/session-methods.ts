@@ -5,6 +5,7 @@ import { v1NotFound, v1Success } from "./v1-client-surface"
 import { ensureSessionSnapshot, type SessionSnapshotCache } from "./session-snapshot-cache"
 import type { V2ShimContext } from "./shim-context"
 import { readSessionTodos } from "../registration/todo-store"
+import { delegationSessionCreateInput } from "../orchestration/delegation-linkage"
 
 // Non-prompt session methods of the V2 client shim (plan task 12): each routes
 // to the pinned 2.4.1 SessionDomain and answers in the V1 result envelope.
@@ -12,8 +13,8 @@ import { readSessionTodos } from "../registration/todo-store"
 // session-id keyed map, seeded through ctx.session.get (the 2.4.1 host emits
 // no session.status events; plan task 14 will feed the same map from its
 // subscription). session.children filters ctx.session.list() on the
-// parent-linkage (SessionInfo.parentID today; task 30 enriches it with
-// metadata) because 2.4.1 has no children method. session.todo serves the
+// parent-linkage (SessionInfo.parentID) because 2.4.1 has no children method.
+// session.todo serves the
 // plugin todo store (task 29): the host ships no todo tool by default, so the
 // todos live in the session metadata under the reserved omo.todos key.
 
@@ -44,8 +45,26 @@ function toV1Session(info: SessionInfo): V1Session {
   }
 }
 
+// Session liveness on the pinned 2.4.1 host (live probe 20261129, task 30
+// continuation series): the host leaves time.busy set after an execution
+// ends, keeps outcome set across a new prompt (mid-second-execution the row
+// read outcome "succeeded" with a fresh busy stamp newer than the old idle),
+// and stamps idle only when the execution settles. A session is therefore
+// executing exactly while its busy stamp is newer than its idle stamp;
+// outcome alone reads idle for every continued execution.
+export type SessionLivenessInfo = {
+  readonly time: { readonly busy?: number; readonly idle?: number }
+}
+
+export function isSessionExecutionSettled(info: SessionLivenessInfo): boolean {
+  const busy = info.time.busy
+  if (busy === undefined) return true
+  const idle = info.time.idle
+  return idle !== undefined && idle >= busy
+}
+
 function sessionStatusOf(info: SessionInfo): SessionStatus {
-  return info.time.busy !== undefined ? { type: "busy" } : { type: "idle" }
+  return isSessionExecutionSettled(info) ? { type: "idle" } : { type: "busy" }
 }
 
 export function createSessionLifecycleMethods(
@@ -58,11 +77,13 @@ export function createSessionLifecycleMethods(
     async create(options) {
       const body = options?.body
       const directory = options?.query?.directory
-      const info = await ctx.session.create({
-        parentID: body?.parentID,
-        title: body?.title,
-        ...(directory === undefined ? {} : { location: { directory } }),
-      })
+      const info = await ctx.session.create(
+        delegationSessionCreateInput(body, {
+          parentID: body?.parentID,
+          title: body?.title,
+          ...(directory === undefined ? {} : { location: { directory } }),
+        }),
+      )
       return v1Success(toV1Session(info), SESSION_ROUTE)
     },
 

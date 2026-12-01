@@ -54,6 +54,9 @@ export type V2ShimToolInfo = {
 export type V2ShimProviderInfo = {
   readonly id: string
   readonly name: string
+  // The provider record's package (the pinned 2.4.1 Provider.Info carries it);
+  // absent on editor-side entries that carry none.
+  readonly package?: string
 }
 
 export type V2ShimMcpServer = {
@@ -71,6 +74,30 @@ export type V2ShimModelInfo = {
   readonly modelID: string
   readonly providerID: string
   readonly name: string
+  // The package the host materialization resolves onto the served model
+  // (package: model.package ?? provider?.package, core/src/model.ts:212);
+  // absent on editor-side model entries that carry no own package.
+  readonly package?: string
+  // The model entry's enabled flag (the pinned 2.4.1 Model.Info carries it);
+  // absent when a ctx slice omits it.
+  readonly enabled?: boolean
+}
+
+// The model editor read view the first-session model gate consumes (the
+// pinned 2.4.1 ModelEditor narrowed to the configured-default lookup): the
+// gate reads editor.default.get() through ctx.model.transform and asks the
+// host's materialized served default through ctx.model.default().
+export type V2ShimModelDefaultRef = { readonly providerID: string; readonly modelID: string }
+
+export type V2ShimModelEditor = {
+  readonly default: { readonly get: () => V2ShimModelDefaultRef | undefined }
+}
+
+// The pinned 2.4.1 promise registration (plugin/src/promise/registration.ts):
+// transform resolves to { dispose } and the host keeps the callback captured,
+// re-running it on every rebuild, until dispose removes it.
+export type V2ShimModelTransformRegistration = {
+  readonly dispose: () => Promise<void>
 }
 
 export type V2ShimContext = {
@@ -93,5 +120,6 @@ export type V2ShimContext = {
   readonly model: {
     readonly list: () => Promise<{ readonly data: ReadonlyArray<V2ShimModelInfo> }>
     readonly default?: () => Promise<{ readonly data: V2ShimModelInfo | null }>
+    readonly transform: (callback: (editor: V2ShimModelEditor) => void) => Promise<V2ShimModelTransformRegistration>
   }
 }

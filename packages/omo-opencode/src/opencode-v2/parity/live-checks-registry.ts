@@ -11,6 +11,12 @@ import { checkMcpTiers } from "./live-checks-mcp"
 import { checkMcpSecretNonDisclosure } from "./live-checks-mcp-secret"
 import { checkCommandsListed } from "./live-checks-commands"
 import { checkEventPipeline, checkTranslatorBudget } from "./live-checks-events"
+import { checkTaskToolDelegation } from "./live-checks-delegation"
+import { checkBackgroundParentWake } from "./live-checks-parent-wake"
+import { checkProcessBaseline } from "./live-checks-process-baseline"
+// task 32: the todo continuation and explicit compaction live checks
+import { checkTodoContinuationLive } from "./live-checks-todo-continuation"
+import { checkExplicitCompactionLive } from "./live-checks-compaction"
 import { checkHostNotice, checkLocationEngines } from "./live-checks-host"
 import { checkIsolation } from "./live-checks-isolation"
 
@@ -31,6 +37,13 @@ const CHECKS: Readonly<Record<string, LiveCheck>> = {
   "L-09": checkToolHooks,
   "L-10": checkPluginGrepCall,
   "L-11": checkEventPipeline,
+  "L-13": checkTaskToolDelegation,
+  // task 35: the process baseline around the plugin reload
+  "L-14": checkProcessBaseline,
+  // task 32: the idle continuation and explicit compaction rows
+  "L-12": checkTodoContinuationLive,
+  "L-25": checkExplicitCompactionLive,
+  "L-26": checkBackgroundParentWake,
   "L-15": checkIsolation,
   "L-16": checkDisabledToolsEffect,
   "L-20": checkPluginActiveWithin60s,
@@ -46,14 +59,7 @@ const OTHER_SCRIPT_OWNERS: Readonly<Record<string, string>> = {
   "L-19": "the installed-tarball check (plan task 41)",
 }
 
-const PENDING_REASONS: Readonly<Record<string, string>> = {
-  "L-12":
-    "idle continuation lands with plan task 31 (wave 4); its check also asserts the total fake model requests for the session stay within the scripted steps plus 2",
-  "L-13": "task tool subagent parity lands with plan task 32 (wave 4)",
-  "L-14": "plugin reload cleanup lands with plan task 33 (wave 4)",
-  "L-25": "explicit compaction parity lands with plan task 31 (wave 4)",
-  "L-26": "background parent wake lands with plan task 32 (wave 4)",
-}
+const PENDING_REASONS: Readonly<Record<string, string>> = {}
 
 export function resolveLiveCheck(row: ParityRow, wave: number): LiveCheck {
   const otherOwner = OTHER_SCRIPT_OWNERS[row.id]

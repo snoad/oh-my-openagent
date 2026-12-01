@@ -1,84 +1,21 @@
 import { describe, expect, it } from "bun:test"
 
-import type { SessionMessageInfo } from "@opencode/client"
-import type { TextPart, ToolPart } from "@opencode-ai/sdk"
-
+import { createSyncEventReplay, loadFixtureContext } from "../parity/fake-v2-event-replay"
 import {
-  createEventReplay,
-  createSyncEventReplay,
-  loadFixtureContext,
-  loadFixtureEvents,
-  type EventReplay,
-} from "../parity/fake-v2-event-replay"
-import type { V1OutEvent } from "./v1-out-event"
-import { isRecord, payloadOf, stringField, type V2IncomingEvent } from "./v2-event-payload"
+  contextEntry,
+  expectOutEvent,
+  expectTextPart,
+  expectToolPart,
+  outTypes,
+  replayFixture,
+} from "./v1-out-event-asserts.test-support"
 import { translate } from "./v2-to-v1-events"
 
-// Fixture replays of plan task 14: events-a.jsonl, events-b.jsonl and the
-// events-fail-<class>.jsonl streams replayed through translate with the fake
-// session store advanced between events, asserting the emitted V1 sequence
-// including the tool-call lifecycle (pending, running, completed) and the
-// final session.idle.
-
-// Out-event accesses narrow through the real V1OutEvent union, failing with the actual type.
-function expectOutEvent<T extends V1OutEvent["type"]>(
-  event: V1OutEvent | undefined,
-  type: T,
-): Extract<V1OutEvent, { type: T }> {
-  if (event?.type !== type) throw new Error(`expected a ${type} event, got ${String(event?.type)}`)
-  return event
-}
-
-function expectTextPart(event: V1OutEvent): TextPart {
-  const part = expectOutEvent(event, "message.part.updated").properties.part
-  if (part.type !== "text") throw new Error(`expected a text part, got ${part.type}`)
-  return part
-}
-
-function expectToolPart(event: V1OutEvent): ToolPart {
-  const part = expectOutEvent(event, "message.part.updated").properties.part
-  if (part.type !== "tool") throw new Error(`expected a tool part, got ${part.type}`)
-  return part
-}
-
-function expectErrorPayload(event: V1OutEvent): { type: string; message: string; status: number | undefined } {
-  const error = expectOutEvent(event, "session.error").properties.error
-  if (!isRecord(error) || typeof error.type !== "string" || typeof error.message !== "string") {
-    throw new Error("expected a structured session.error payload")
-  }
-  return {
-    type: error.type,
-    message: error.message,
-    status: typeof error.status === "number" ? error.status : undefined,
-  }
-}
-
-function contextEntry(name: string, index: number): SessionMessageInfo {
-  const entry = loadFixtureContext(name)[index]
-  if (entry === undefined) throw new Error(`fixture ${name} has no context entry at index ${String(index)}`)
-  return entry
-}
-
-function firstSessionID(events: readonly V2IncomingEvent[]): string {
-  const payload = payloadOf(events[0] ?? { type: "missing" })
-  const sessionID = payload === undefined ? undefined : stringField(payload, "sessionID")
-  if (sessionID === undefined) throw new Error("the first fixture event carries no sessionID")
-  return sessionID
-}
-
-function outTypes(replay: EventReplay): string[] {
-  return replay.out.map((event) => event.type)
-}
-
-async function replayFixture(name: string, advance: (replay: EventReplay, type: string) => Promise<void> | void) {
-  const events = loadFixtureEvents(name)
-  const replay = await createEventReplay({ sessionID: firstSessionID(events) })
-  for (const event of events) {
-    replay.push(event)
-    await advance(replay, event.type)
-  }
-  return replay
-}
+// Fixture replays of plan task 14: events-a.jsonl and events-b.jsonl replayed
+// through translate with the fake session store advanced between events,
+// asserting the emitted V1 sequence including the tool-call lifecycle
+// (pending, running, completed) and the final session.idle. The failure-class
+// contract lives in v2-to-v1-events-failures.test.ts.
 
 describe("v2-to-v1-events translate", () => {
   it("replays events-a into the V1 sequence with the final session.idle", async () => {
@@ -187,56 +124,6 @@ describe("v2-to-v1-events translate", () => {
     expect(assistantText.text).toBe("B_FINAL: the file says hello v2 capture")
   })
 
-  it("replays every recorded failure class into V1 session.error events", async () => {
-    // given / when
-    const classes = ["events-fail-401.jsonl", "events-fail-429.jsonl", "events-fail-500.jsonl"]
-    const results: Array<{ errorType: string; message: string; status: number | undefined }> = []
-    for (const fixture of classes) {
-      const replay = await replayFixture(fixture, () => {})
-      const errors = replay.out.filter((event) => event.type === "session.error")
-      expect(errors.length, `${fixture} should emit two session.error events`).toBe(2)
-      for (const error of errors) {
-        expect(error.properties.sessionID).toBe(firstSessionID(loadFixtureEvents(fixture)))
-        const payload = expectErrorPayload(error)
-        results.push({ errorType: payload.type, message: payload.message, status: payload.status })
-      }
-    }
-
-    // then: the error payload is the identity of the V2 event, not a rebuild
-    expect(results).toEqual([
-      { errorType: "provider.auth", message: "v2-fake-model: invalid api key", status: 401 },
-      { errorType: "provider.auth", message: "v2-fake-model: invalid api key", status: 401 },
-      { errorType: "provider.rate-limit", message: "v2-fake-model: rate limited", status: 429 },
-      { errorType: "provider.rate-limit", message: "v2-fake-model: rate limited", status: 429 },
-      { errorType: "provider.internal", message: "v2-fake-model: internal error", status: 500 },
-      { errorType: "provider.internal", message: "v2-fake-model: internal error", status: 500 },
-    ])
-  })
-
-  it("passes the 400-overflow compaction failure through under its own V1-read name", async () => {
-    // given / when
-    const replay = await replayFixture("events-fail-400-overflow.jsonl", () => {})
-
-    // then: the refresh scheduled by inbox.delivered never fires in this
-    // replay (no fire call, empty fake context), so the third message.updated
-    // is the step.started assistant patch, after the compaction passthrough
-    expect(outTypes(replay)).toEqual([
-      "session.created",
-      "message.updated",
-      "message.part.updated",
-      "session.compaction.failed",
-      "message.updated",
-      "session.error",
-      "session.error",
-    ])
-    expect(expectOutEvent(replay.out[4], "message.updated").properties.sessionID).toBe(
-      firstSessionID(loadFixtureEvents("events-fail-400-overflow.jsonl")),
-    )
-    const error = expectErrorPayload(replay.out[5])
-    expect(error.type).toBe("provider.invalid-request")
-    expect(error.message).toContain("context")
-  })
-
   it("drops unsubscribed and unknown V2 event types with a debug log", () => {
     // given
     const debugs: string[] = []
@@ -248,29 +135,12 @@ describe("v2-to-v1-events translate", () => {
       ...translate({ type: "session.execution.succeeded", data: { sessionID: "s" } }, replay.store),
       ...translate({ type: "session.usage.updated", data: { sessionID: "s" } }, replay.store),
       ...translate({ type: "session.made.up.event", data: { sessionID: "s" } }, replay.store),
-      ...translate({ type: "session.retry.scheduled", data: { sessionID: "s", attempt: 2 } }, replay.store),
     ]
 
     // then
     expect(dropped).toEqual([])
-    expect(debugs.length).toBe(5)
+    expect(debugs.length).toBe(4)
     for (const message of debugs) expect(message).toContain("session.")
-  })
-
-  it("drops a session.step.failed without a provider error object", () => {
-    // given
-    const debugs: string[] = []
-    const replay = createSyncEventReplay({ debug: (message) => debugs.push(message) })
-
-    // when
-    const events = translate(
-      { type: "session.step.failed", data: { sessionID: "s", assistantMessageID: "m", error: "boom" } },
-      replay.store,
-    )
-
-    // then
-    expect(events).toEqual([])
-    expect(debugs).toHaveLength(1)
   })
 
   it("drops events whose payload carries no sessionID", () => {

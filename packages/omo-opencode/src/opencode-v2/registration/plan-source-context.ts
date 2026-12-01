@@ -4,6 +4,7 @@
 // pinned 2.4.1 plugin surfaces (every domain carries reload(): Promise<void>).
 
 import type { V2IncomingEvent } from "../events/v2-event-payload"
+import type { HostStateSnapshot } from "./host-state-snapshot"
 import type { SnapshotContext } from "./snapshot-inputs"
 import type { V1WorkingConfig } from "./v1-config-projection"
 
@@ -37,4 +38,16 @@ export type PlanSourceEngine = {
 // setTimeout all satisfy it. setTimeout returns the cancel function.
 export type PlanSourceScheduler = {
   readonly setTimeout: (callback: () => void, ms: number) => () => void
+}
+
+// Creation options of the plan source (the config hook mark arms the
+// first-session replay start for event-armed recomputes).
+export type CreatePlanSourceOptions = {
+  readonly snapshot?: HostStateSnapshot
+  readonly scheduler?: PlanSourceScheduler
+  readonly debounceMs?: number
+  readonly signal?: AbortSignal
+  readonly settleMaxRounds?: number
+  readonly directory?: string
+  readonly markEventArmedReplay?: { readonly arm: () => void; readonly consume: () => void }
 }

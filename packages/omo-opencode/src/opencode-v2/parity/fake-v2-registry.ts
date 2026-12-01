@@ -59,6 +59,7 @@ export type FakeHookRegistry = {
   readonly registerTransform: (domain: string, callback: StoredTransform) => FakeRegistration
   readonly replayTransforms: <TValue>(domain: string, fresh: TValue) => TValue
   readonly sizes: () => { readonly hooks: number; readonly transforms: number }
+  readonly transformCount: (domain: string) => number
 }
 
 export function createHookRegistry(): FakeHookRegistry {
@@ -106,7 +107,10 @@ export function createHookRegistry(): FakeHookRegistry {
 
   const sizes: FakeHookRegistry["sizes"] = () => ({ hooks: hooks.length, transforms: transforms.length })
 
-  return { registerHook, fire, registerTransform, replayTransforms, sizes }
+  const transformCount: FakeHookRegistry["transformCount"] = (domain) =>
+    transforms.filter((entry) => entry.domain === domain).length
+
+  return { registerHook, fire, registerTransform, replayTransforms, sizes, transformCount }
 }
 
 type Subscriber = {
@@ -187,14 +191,4 @@ export function createEventStream(): FakeEventStream {
   }
 
   return { subscribe, push }
-}
-
-export function createDefaultScheduler(): FakeScheduler {
-  return {
-    now: () => Date.now(),
-    setTimeout: (callback, ms) => {
-      const handle = setTimeout(callback, ms)
-      return () => clearTimeout(handle)
-    },
-  }
 }

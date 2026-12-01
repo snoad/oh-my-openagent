@@ -4,10 +4,12 @@
 // __pushEvent, __calls, __storage, __scheduler. __calls records every domain method call as
 // "<domain>.<method>" with its arguments.
 
+import { mkdirSync } from "node:fs"
+
 import { createAgentDomain, createToolDomain } from "./fake-v2-editors"
 import { createCommandDomain, createMcpDomain, createSkillDomain } from "./fake-v2-mcp-command-skill-domains"
 import { createProviderModelDomains } from "./fake-v2-provider-model-domains"
-import { createDefaultScheduler, createEventStream, createHookRegistry } from "./fake-v2-registry"
+import { createEventStream, createHookRegistry, type FakeScheduler } from "./fake-v2-registry"
 import { createSessionStore } from "./fake-v2-session-store"
 import { createPermissionDomain, createPluginDomain, createShellDomain } from "./fake-v2-support-domains"
 import { createRpcDomain, createStorageDomain } from "./fake-v2-rpc-storage-domains"
@@ -48,11 +50,17 @@ export function createFakeV2Context(options?: FakeV2ContextOptions): FakeV2Conte
     directory: "/tmp/fake-v2",
     project: { id: "prj_fake", directory: "/tmp/fake-v2", canonical: "/tmp/fake-v2" },
   }
+  // The fake ctx owns the invariant a real host gives the plugin: the
+  // location directory exists before the engine boots. Hook commands run
+  // with the plugin ctx directory as their working directory, so a missing
+  // directory silently kills every command hook on a fresh machine.
+  mkdirSync(location.directory, { recursive: true })
   const sessionStore = createSessionStore({
     registry,
     scheduler,
     locationDirectory: location.directory,
     projectID: location.project.id,
+    onPromptAdmission: options?.onPromptAdmission,
   })
   const agent = createAgentDomain({ registry, directory: location.directory, agents: options?.agents })
   const tool = createToolDomain({ registry, tools: options?.tools })
@@ -94,11 +102,22 @@ export function createFakeV2Context(options?: FakeV2ContextOptions): FakeV2Conte
     shell: recordDomainMethods(createShellDomain({ registry }), "shell", calls),
     __fire: (domain, name, event, fireOptions) => registry.fire(domain, name, event, fireOptions),
     __registrySizes: () => registry.sizes(),
+    __transformCount: (domain) => registry.transformCount(domain),
     __replay: (domain) => registry.replayTransforms(domain, freshEditors[domain]()),
     __sessions: sessionStore.sessions,
     __pushEvent: (event) => stream.push(event),
     __calls: calls,
     __storage: storage,
     __scheduler: scheduler,
+  }
+}
+
+function createDefaultScheduler(): FakeScheduler {
+  return {
+    now: () => Date.now(),
+    setTimeout: (callback, ms) => {
+      const handle = setTimeout(callback, ms)
+      return () => clearTimeout(handle)
+    },
   }
 }

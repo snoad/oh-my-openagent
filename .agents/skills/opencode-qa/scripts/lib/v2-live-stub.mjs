@@ -39,6 +39,10 @@ const server = http.createServer((req, res) => {
     sendFile(res, path.join(cannedDir, `context-${contextMatch[1]}.json`))
     return
   }
+  if (req.method === "GET" && req.url === "/api/session") {
+    sendFile(res, path.join(cannedDir, "sessions.json"))
+    return
+  }
   if (req.method === "GET" && req.url === "/api/plugin") {
     sendFile(res, path.join(cannedDir, "plugin.json"))
     return

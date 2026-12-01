@@ -17,6 +17,9 @@ import {
   type V2RuntimeTracker,
 } from "./v2-runtime-deps"
 import { createFirstSessionGate, realV2RuntimeClock, type V2RuntimeClock } from "./first-session-gate"
+import { createFirstSessionChurnTracker } from "./first-session-churn-tracker"
+import { createFirstSessionModelGate } from "./first-session-model-gate"
+import { wireFirstSessionRegistryObserver } from "./first-session-registry-observer"
 import type { V2ListedPlugin } from "./v2-plugin-identity"
 
 // startV2Runtime (plan task 13): boots the real V1 engine inside an OpenCode
@@ -64,10 +67,8 @@ export type V2RuntimeDeps = {
   readonly clock?: V2RuntimeClock
 }
 
-// The gate bounds: the churn window comfortably exceeds the observed host
-// tool-registry init (CI: ~2.8 s after server start, wipe at 57.76-58.09 s
-// against server start 55.33 s); the hold bound exceeds the slowest observed
-// activation (11.1 s on the CI push run) with margin.
+// The gate bounds: the churn window comfortably exceeds the observed host tool-registry init (CI: ~2.8 s after
+// server start); the hold bound exceeds the slowest observed activation (11.1 s, CI push run) with margin.
 const FIRST_SESSION_CHURN_WINDOW_MS = 15_000
 const FIRST_SESSION_HOLD_BOUND_MS = 30_000
 
@@ -109,12 +110,6 @@ export class V2AdapterPhaseError extends Error {
   }
 }
 
-async function releaseTrackerDeps(tracker: V2RuntimeTracker): Promise<void> {
-  for (const name of tracker.releasedDeps) {
-    await releaseV2ProcessDep(name)
-  }
-}
-
 export async function startV2Runtime(ctx: V2RuntimePluginContext, deps: V2RuntimeDeps = {}): Promise<V2Runtime> {
   const directory = ctx.location.directory
   const previous = activeV2Runtimes.get(directory)
@@ -139,7 +134,7 @@ export async function startV2Runtime(ctx: V2RuntimePluginContext, deps: V2Runtim
   } catch (error) {
     // The staged init may have acquired process-wide deps before it threw;
     // release what this attempt holds so a retry starts from a clean record.
-    await releaseTrackerDeps(tracker)
+    for (const name of tracker.releasedDeps) await releaseV2ProcessDep(name)
     throw new V2EngineStartPhaseError(error)
   }
   const runtime: V2Runtime = {
@@ -151,12 +146,17 @@ export async function startV2Runtime(ctx: V2RuntimePluginContext, deps: V2Runtim
     stopped: false,
     stop: () => stopV2Runtime(runtime),
   }
+  const clock = deps.clock ?? realV2RuntimeClock
+  const churn = createFirstSessionChurnTracker(clock)
+  runtime.firstSessionChurnTracker = churn
   const gate = createFirstSessionGate({
-    clock: deps.clock ?? realV2RuntimeClock,
+    clock,
     churnWindowMs: FIRST_SESSION_CHURN_WINDOW_MS,
     holdBoundMs: FIRST_SESSION_HOLD_BOUND_MS,
   })
   runtime.firstSessionGate = gate
+  runtime.firstSessionModelGate = createFirstSessionModelGate({ clock, ctx, churn })
+  wireFirstSessionRegistryObserver({ clock, ctx, gate, runtime, churn })
   activeV2Runtimes.set(directory, runtime)
   try {
     for (const registration of v2AdapterRegistrations) {

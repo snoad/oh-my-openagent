@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test"
 
+import { setDefaultTimeout } from "./bun-test-shim"
 import { LANDED_WAVES } from "./lan"
 import { ALL_IS_IDS, PARITY_ROWS } from "./rows"
+
+// task 35: the landed-row sweep boots the real engine per row across every
+// wave-4 group, which outgrew the 30s ledger default.
+setDefaultTimeout(process.platform === "win32" ? 240_000 : 180_000)
 
 describe("OpenCode 2 parity matrix", () => {
   it("keeps row ids unique", () => {
