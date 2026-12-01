@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
 import { BTW_SIDE_METADATA_KEY } from "../../features/btw-side/metadata"
+import { createBtwSideControllerDependencies } from "./btw-side-bridge"
 import { registerBtwSideTui } from "./btw-side-wiring"
 import {
   captureWarnings,
@@ -9,6 +10,8 @@ import {
   type FakeBtwHost,
   type FakeBtwSessionSeed,
 } from "./btw-side-fake-host"
+import type { TuiPollScheduler } from "./toast-poller"
+import type { TuiSetupContext } from "./tui-context-types"
 
 // The V2 btw-side TUI wiring (plan task 39) driven over the fake host: start,
 // pick, escape return, adoption guard refusal and removal. The state machine
@@ -47,9 +50,58 @@ function seedSide(parentSessionID = "ses_parent"): FakeBtwSessionSeed {
   }
 }
 
-function startModule(host: FakeBtwHost): void {
-  const cleanup = registerBtwSideTui(host.context, { showOmoToast: () => undefined })
+type MutableSeed = { -readonly [Key in keyof FakeBtwSessionSeed]: FakeBtwSessionSeed[Key] }
+
+function withSlotCounter(host: FakeBtwHost, registrations: unknown[]): TuiSetupContext {
+  const ui = host.context.ui
+  if (ui?.slot === undefined) return host.context
+  const baseSlot = ui.slot
+  return {
+    ...host.context,
+    ui: {
+      ...ui,
+      slot: (claim) => {
+        registrations.push(claim)
+        return baseSlot(claim)
+      },
+    },
+  }
+}
+
+function manualScheduler(): {
+  readonly scheduler: TuiPollScheduler
+  readonly tick: () => Promise<void>
+  readonly pending: () => number
+} {
+  const timers: Array<{ callback: () => void | Promise<void>; cancelled: boolean }> = []
+  return {
+    scheduler: {
+      setTimeout: (callback) => {
+        const timer = { callback, cancelled: false }
+        timers.push(timer)
+        return () => {
+          timer.cancelled = true
+        }
+      },
+    },
+    tick: async () => {
+      for (const timer of timers.splice(0)) {
+        if (!timer.cancelled) await timer.callback()
+      }
+    },
+    pending: () => timers.filter((timer) => !timer.cancelled).length,
+  }
+}
+
+function startModule(
+  host: FakeBtwHost,
+  registrations?: unknown[],
+  options?: { readonly scheduler?: TuiPollScheduler },
+): (() => void) | undefined {
+  const context = registrations === undefined ? host.context : withSlotCounter(host, registrations)
+  const cleanup = registerBtwSideTui(context, { showOmoToast: () => undefined }, options)
   expect(typeof cleanup, "the module register returns a cleanup").toBe("function")
+  return cleanup
 }
 
 function rpcInputs(host: FakeBtwHost, method: string): Array<Record<string, unknown>> {
@@ -225,5 +277,97 @@ describe("registerBtwSideTui (V2 btw-side wiring)", () => {
     const payload = JSON.parse(outcomes[0].slice("[opencode-v2:tui] btw-side ".length)) as Record<string, unknown>
     expect(payload.registered).toBe(false)
     expect(typeof payload.reason).toBe("string")
+  })
+
+  it("#given a controller state change #when the open command runs #then the footer claim is replaced and the fresh label renders", async () => {
+    // given
+    const host = createFakeBtwHost([seedParent()])
+    host.navigateSession("ses_parent")
+    const registrations: unknown[] = []
+    startModule(host, registrations)
+    const firstClaim = registrations[0]
+
+    // when
+    await host.runCommand("omo.btw.open", "what changed?")
+    await drainMicrotasks()
+
+    // then
+    expect(registrations.length).toBeGreaterThan(1)
+    expect(registrations.at(-1)).not.toBe(firstClaim)
+    expect(host.slotClaims).toHaveLength(1)
+    expect(host.renderFooter("ses_parent")).toBe("BTW retained · ctrl+/ picker")
+  })
+
+  it("#given a stable open side #when the footer renders and navigation runs without a state change #then zero re-registrations happen", async () => {
+    // given
+    const host = createFakeBtwHost([seedParent(), seedSide()])
+    host.navigateSession("ses_side")
+    const { scheduler } = manualScheduler()
+    const registrations: unknown[] = []
+    startModule(host, registrations, { scheduler })
+    host.renderFooter("ses_side")
+    await drainMicrotasks()
+    const settled = registrations.length
+
+    // when
+    host.renderFooter("ses_side")
+    await drainMicrotasks()
+
+    // then
+    expect(registrations.length).toBe(settled)
+  })
+
+  it("#given an open side #when the parent status changes and the poll ticks #then the claim re-registers once with the fresh status", async () => {
+    // given
+    const parent: MutableSeed = seedParent()
+    const host = createFakeBtwHost([parent, seedSide()])
+    host.navigateSession("ses_side")
+    const { scheduler, tick } = manualScheduler()
+    const registrations: unknown[] = []
+    const cleanup = startModule(host, registrations, { scheduler })
+    host.renderFooter("ses_side")
+    await drainMicrotasks()
+    const settled = registrations.length
+
+    // when
+    parent.status = "running"
+    await tick()
+
+    // then
+    expect(registrations.length).toBe(settled + 1)
+    expect(host.renderFooter("ses_side")).toContain("main working")
+    await tick()
+    expect(registrations.length).toBe(settled + 1)
+    cleanup?.()
+  })
+
+  it("#given a disposed module #when the parent changes and the poll ticks #then no re-registration happens", async () => {
+    // given
+    const parent: MutableSeed = seedParent()
+    const host = createFakeBtwHost([parent, seedSide()])
+    host.navigateSession("ses_side")
+    const { scheduler, tick, pending } = manualScheduler()
+    const registrations: unknown[] = []
+    const cleanup = startModule(host, registrations, { scheduler })
+    host.renderFooter("ses_side")
+    await drainMicrotasks()
+    const settled = registrations.length
+
+    // when
+    cleanup?.()
+    expect(pending()).toBe(0)
+    parent.status = "running"
+    await tick()
+
+    // then
+    expect(registrations.length).toBe(settled)
+  })
+
+  it("#given no requestRender injection #when the bridge builds controller dependencies #then requestRender stays a no-op", () => {
+    // given / when
+    const dependencies = createBtwSideControllerDependencies({ context: {} })
+
+    // then
+    expect(dependencies.requestRender()).toBeUndefined()
   })
 })

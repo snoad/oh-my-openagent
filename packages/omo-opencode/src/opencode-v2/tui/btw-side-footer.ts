@@ -9,8 +9,14 @@ import type { BtwDataSessionCache, BtwFooterInput, BtwUiView } from "./btw-side-
 // node is built through the @opentui/solid runtime resolved by dynamic await
 // import inside the register path (the same pattern as src/tui.ts), and the
 // hermetic tests inject a plain renderText factory. Each render doubles as
-// the navigation signal: the pinned context has no route-change event, but
-// the slot input re-renders reactively per session.
+// the navigation signal: the pinned context has no route-change event. The
+// host runs the claim's render body once and untracked per slot mount
+// (packages/tui/src/plugin/render.tsx L86-92) and only remounts it when the
+// keyed Show around the session route swaps the Prompt on a session switch
+// (packages/tui/src/app.tsx L1489), so within one session the label moves
+// only through rerender(), which re-registers the claim (fresh claim object
+// so the host slot memo remounts the contribution); the re-registration
+// schedule lives in btw-side-footer-sync.ts.
 
 export function parentBtwStatusLabel(session: BtwDataSessionCache | undefined, parentSessionID: string): string {
   const permission = session?.permission.list(parentSessionID) ?? []
@@ -76,6 +82,7 @@ async function importSolidTextFactory(): Promise<SolidTextFactory | undefined> {
 export type BtwSideFooterRegistration = {
   readonly claimRequested: boolean
   readonly unregister: () => void
+  readonly rerender: () => void
 }
 
 export function createBtwSideFooter(args: {
@@ -86,9 +93,10 @@ export function createBtwSideFooter(args: {
   readonly trySolidImport?: boolean
 }): BtwSideFooterRegistration {
   const slot = args.ui.slot
-  if (slot === undefined) return { claimRequested: false, unregister: () => undefined }
+  if (slot === undefined) return { claimRequested: false, unregister: () => undefined, rerender: () => undefined }
   let renderText = args.renderText
   let cancelled = false
+  let claimed = false
   let unregister: (() => void) | undefined
 
   const render = (rawInput: unknown): unknown => {
@@ -102,16 +110,22 @@ export function createBtwSideFooter(args: {
     return renderText === undefined ? label : renderText(label)
   }
 
+  const claimSlot = (): void => {
+    unregister?.()
+    unregister = slot({ append: "prompt.footer", render })
+    claimed = true
+  }
+
   // A host with a renderer resolves the text factory before the claim lands,
   // so production renders renderable text nodes only; factory-less contexts
   // (hermetic hosts) claim synchronously and expose the label string itself.
   if (renderText !== undefined || args.trySolidImport !== true) {
-    unregister = slot({ append: "prompt.footer", render })
+    claimSlot()
   } else {
     void importSolidTextFactory().then((factory) => {
       if (cancelled) return
       if (factory !== undefined) renderText = factory
-      unregister = slot({ append: "prompt.footer", render })
+      claimSlot()
     })
   }
 
@@ -120,6 +134,10 @@ export function createBtwSideFooter(args: {
     unregister: () => {
       cancelled = true
       unregister?.()
+    },
+    rerender: () => {
+      if (cancelled || !claimed) return
+      claimSlot()
     },
   }
 }

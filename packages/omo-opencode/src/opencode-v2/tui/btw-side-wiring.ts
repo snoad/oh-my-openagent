@@ -4,37 +4,43 @@ import type { BtwPromptRef } from "../../features/btw-side/tui-controller-types"
 import { currentBtwSessionID, createBtwSideControllerDependencies, resolveBtwRpcClient } from "./btw-side-bridge"
 import { createBtwSideAdoption } from "./btw-side-adoption"
 import { btwFooterLabel, createBtwSideFooter, parentBtwStatusLabel } from "./btw-side-footer"
+import { createBtwSideFooterSync, type BtwSideFooterSync } from "./btw-side-footer-sync"
 import { registerBtwSideKeymap } from "./btw-side-keymap"
 import { logBtwSideRegistration } from "./btw-side-log"
 import { openBtwPicker } from "./btw-side-picker"
 import type { BtwDataView, BtwSideContextView } from "./btw-side-types"
 import type { TuiModuleDeps } from "./module-list"
+import type { TuiPollScheduler } from "./toast-poller"
 import type { TuiSetupContext } from "./tui-context-types"
 
 // The V2 btw-side TUI wiring (plan task 39), replacing the V1
 // features/btw-side/tui-wiring.ts: the reused V1 controller drives through
 // the V2 bridge, the keymap layer replaces the raw stdin and
 // _internalKeyInput interception (recorded under LIM-4), the prompt.footer
-// slot carries the status label and doubles as the navigation signal, and
-// session control runs through the omo-btw rpc channel while observation
-// stays on ctx.data. The non-TUI engine (context-injector, metadata,
-// server-session-registry) is untouched and runs in the server part.
+// slot label is re-registered on rendered-signature changes
+// (btw-side-footer-sync.ts), and session control runs through the omo-btw
+// rpc channel while observation stays on ctx.data (the non-TUI engine
+// stays in the server part).
 
-export function registerBtwSideTui(context: TuiSetupContext, _deps: TuiModuleDeps): (() => void) | void {
+export function registerBtwSideTui(
+  context: TuiSetupContext,
+  _deps: TuiModuleDeps,
+  options: { readonly scheduler?: TuiPollScheduler } = {},
+): (() => void) | void {
   const view = context as TuiSetupContext & BtwSideContextView
   const { keymap, ui } = view
   const data: BtwDataView | undefined = view.data
   const rpcAvailable = resolveBtwRpcClient(view) !== undefined
   const canObserve = data?.session !== undefined
   if (!rpcAvailable && !canObserve) {
-    logBtwSideRegistration({
-      registered: false,
-      reason: "omo-btw rpc client and data session cache unavailable",
-    })
+    logBtwSideRegistration({ registered: false, reason: "omo-btw rpc client and data session cache unavailable" })
     return
   }
 
-  const controller = createBtwSideController(createBtwSideControllerDependencies({ context: view }))
+  let footerSync: BtwSideFooterSync | undefined
+  const controller = createBtwSideController(
+    createBtwSideControllerDependencies({ context: view, requestRender: () => footerSync?.check() }),
+  )
   const currentSessionID = (): string | undefined => currentBtwSessionID(view)
   const adoption = createBtwSideAdoption({ data, controller, currentSessionID })
   let pickerOpen = false
@@ -120,23 +126,22 @@ export function registerBtwSideTui(context: TuiSetupContext, _deps: TuiModuleDep
       }),
   })
 
+  const labelOf = (sessionID: string): string | undefined => {
+    const state = controller.state()
+    const parentSessionID = state.phase === "closed" ? controller.rootParent(sessionID) : state.parentSessionID
+    return btwFooterLabel({
+      state,
+      sessionID,
+      sideNumber: controller.sideNumber(sessionID),
+      parentStatus: parentBtwStatusLabel(data?.session, parentSessionID),
+      reattaching: adoption.reattaching(sessionID),
+    })
+  }
+
   const footer = createBtwSideFooter({
     ui: ui ?? {},
     trySolidImport: "renderer" in view,
-    label: (sessionID) => {
-      const state = controller.state()
-      const parentSessionID =
-        state.phase === "creating" || state.phase === "open" || state.phase === "closing"
-          ? state.parentSessionID
-          : controller.rootParent(sessionID)
-      return btwFooterLabel({
-        state,
-        sessionID,
-        sideNumber: controller.sideNumber(sessionID),
-        parentStatus: parentBtwStatusLabel(data?.session, parentSessionID),
-        reattaching: adoption.reattaching(sessionID),
-      })
-    },
+    label: labelOf,
     onRender: (sessionID) => {
       keymapRegistration.resetEscapeSequence()
       void (async () => {
@@ -153,6 +158,13 @@ export function registerBtwSideTui(context: TuiSetupContext, _deps: TuiModuleDep
         if (currentSessionID() === sessionID) await adoption.adoptSideSession(sessionID)
       })()
     },
+  })
+
+  footerSync = createBtwSideFooterSync({
+    sessionID: currentSessionID,
+    label: labelOf,
+    rerender: footer.rerender,
+    scheduler: options.scheduler,
   })
 
   const unsubscribeDeleted = data?.on("session.deleted", (event) => {
@@ -178,6 +190,7 @@ export function registerBtwSideTui(context: TuiSetupContext, _deps: TuiModuleDep
   }
 
   return () => {
+    footerSync?.dispose()
     footer.unregister()
     unsubscribeDeleted?.()
     adoption.dispose()

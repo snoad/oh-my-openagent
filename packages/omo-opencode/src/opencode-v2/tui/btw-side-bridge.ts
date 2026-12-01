@@ -65,6 +65,7 @@ function messageOf(view: BtwMessageView): BtwSessionMessage | undefined {
 
 export type BtwSideBridgeInput = {
   readonly context: BtwSideContextView
+  readonly requestRender?: () => void
 }
 
 export function createBtwSideControllerDependencies(input: BtwSideBridgeInput): BtwSideControllerDependencies {
@@ -107,6 +108,6 @@ export function createBtwSideControllerDependencies(input: BtwSideBridgeInput): 
     showToast: (message) => {
       context.ui?.toast?.show({ message, variant: "warning" })
     },
-    requestRender: () => undefined,
+    requestRender: input.requestRender ?? (() => undefined),
   }
 }

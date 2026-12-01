@@ -192,6 +192,50 @@ describe("createBtwSideFooter", () => {
     expect(claims).toHaveLength(0)
   })
 
+  it("#given a label change #when rerender runs #then the claim is replaced once and the fresh render returns the new label", () => {
+    // given
+    const { ui, claims } = slotRecorder()
+    let label = "BTW starting..."
+    const footer = createBtwSideFooter({
+      ui,
+      label: () => label,
+      renderText: (text) => ({ text }),
+    })
+    const firstClaim = claims[0]
+
+    // when
+    label = "BTW retained · ctrl+/ picker"
+    footer.rerender()
+
+    // then
+    expect(claims).toHaveLength(1)
+    expect(claims[0]).not.toBe(firstClaim)
+    const rendered = (claims[0]?.render as (input: unknown) => unknown)({
+      sessionID: "ses_parent",
+      mode: "normal",
+      showDetails: false,
+    })
+    expect(rendered).toEqual({ text: "BTW retained · ctrl+/ picker" })
+  })
+
+  it("#given the footer unregisters #when rerender runs #then no claim lands again", () => {
+    // given
+    const { ui, claims } = slotRecorder()
+    const footer = createBtwSideFooter({
+      ui,
+      label: () => "BTW starting...",
+      renderText: (text) => ({ text }),
+    })
+    expect(claims).toHaveLength(1)
+
+    // when
+    footer.unregister()
+    footer.rerender()
+
+    // then
+    expect(claims).toHaveLength(0)
+  })
+
   it("#given no slot member #when the footer registers #then nothing is claimed", () => {
     // given / when
     const footer = createBtwSideFooter({
