@@ -17,6 +17,7 @@ import { createCliPostHog } from "../../shared/posthog"
 import { dispatchInternalPrompt, isInternalPromptDispatchAccepted } from "../../shared/prompt-async-gate"
 import { isAmbiguousPostDispatchPromptFailure } from "../../shared/prompt-failure-classifier"
 import { resolveRunnableRunAgent } from "./runnable-agent-resolver"
+import { guardRunAgainstOpencode2 } from "./opencode2-host-guard"
 
 export { resolveRunAgent }
 
@@ -37,6 +38,12 @@ export async function waitForEventProcessorShutdown(
 export async function run(options: RunOptions): Promise<number> {
   process.env.OPENCODE_CLI_RUN_MODE = "true"
   process.env.OPENCODE_CLIENT = "run"
+
+  // Guard contract: a 2.x host refuses before any config load or server spawn.
+  const hostGuard = await guardRunAgainstOpencode2()
+  if (hostGuard.action === "block") {
+    return hostGuard.exitCode
+  }
 
   const startTime = Date.now()
   const { message, directory = process.cwd() } = options

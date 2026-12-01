@@ -3,6 +3,7 @@ import { join } from "node:path"
 
 import type { IsRow } from "./rows"
 import { lim11TodoSubstrateCheck, lim15PermissionProjectionCheck, lim21UnsupportedEntryCheck } from "./v2-limits-checks"
+import { lim6RunGuardCheck } from "./v2-limits-lim6-check"
 import { lim9Limit } from "./v2-limits-lim9-check"
 
 export type V2Limit = {
@@ -73,9 +74,12 @@ export const V2_LIMITS: V2Limit[] = [
   },
   {
     id: "LIM-6",
-    status: "candidate",
+    status: "confirmed",
     is: ["IS-10", "IS-13"],
-    reason: "omo run on an OpenCode 2 host",
+    reason:
+      "omo run on an OpenCode 2 host: the V1 SDK session/event surface omo run drives has no OpenCode 2 counterpart, so omo run refuses with one clear message naming opencode run and a non-zero exit before any config load or server start (task 42; live refusal evidence EV/task-42/run-guard.txt)",
+    apiEvidence: "promise/session.d.ts#L214",
+    gracefulCheck: lim6RunGuardCheck,
   },
   {
     id: "LIM-7",

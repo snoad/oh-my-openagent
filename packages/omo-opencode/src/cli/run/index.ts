@@ -1,4 +1,5 @@
 export { run } from "./runner"
+export { guardRunAgainstOpencode2 } from "./opencode2-host-guard"
 export { resolveRunAgent } from "./agent-resolver"
 export { resolveRunModel } from "./model-resolver"
 export { createServerConnection } from "./server-connection"
