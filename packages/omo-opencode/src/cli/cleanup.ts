@@ -27,7 +27,7 @@ export async function cleanup(options: CleanupOptions): Promise<number> {
   }
 
   if (options.platform !== "codex") {
-    console.error("Error: cleanup currently supports only --platform=codex")
+    console.error("Error: cleanup supports --platform=codex, --platform=opencode or --platform=both")
     return 1
   }
 

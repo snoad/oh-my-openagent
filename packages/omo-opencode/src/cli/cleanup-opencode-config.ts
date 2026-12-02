@@ -138,27 +138,6 @@ function cleanArrayConfigFile(
   return { changed: true, removedFrom, skipped }
 }
 
-function cleanCliConfigFile(filePath: string): FileOutcome {
-  const removedFrom: string[] = []
-  const skipped: CleanupOpenCodeConfigSkipped[] = []
-  const parsed = readJsonRecord(filePath)
-  if (parsed === null) {
-    return { changed: false, removedFrom, skipped: [{ file: CLI_CONFIG_FILE, reason: "unparseable" }] }
-  }
-  const entries = pluginEntriesOf(parsed.plugins)
-  const kept = entries.filter((entry) => {
-    const name = cliPluginPackageName(entry)
-    return name === null || !isServerPluginEntry(name)
-  })
-  if (kept.length === entries.length) return { changed: false, removedFrom, skipped }
-  const current = readFileSync(filePath, "utf-8")
-  const rewritten = rewriteProperty(current, "plugins", kept.length > 0 ? kept : undefined)
-  if (rewritten === null) return { changed: false, removedFrom, skipped }
-  writeFileAtomically(filePath, rewritten)
-  removedFrom.push(`${CLI_CONFIG_FILE}:plugins`)
-  return { changed: true, removedFrom, skipped }
-}
-
 // Removes this plugin's entries from every OpenCode config form a machine can
 // carry: the legacy `plugin` array and the `plugins` object in
 // opencode.json(.jsonc), the `plugin` array in tui.json, and the `plugins`
