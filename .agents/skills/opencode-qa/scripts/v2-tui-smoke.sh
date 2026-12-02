@@ -69,9 +69,12 @@ TUI2_ROSTER_OK='[opencode-v2:tui] roster {"registered":true'
 TUI2_ROSTER_BAD='[opencode-v2:tui] roster {"registered":false'
 TUI2_BTW_OK='[opencode-v2:tui] btw-side {"registered":true'
 TUI2_BTW_BAD='[opencode-v2:tui] btw-side {"registered":false'
-# Names only the plugin roster prints; the host's own composer line names
-# just the selected agent, so `sisyphus` would match without any roster.
-TUI2_ROSTER_PANE='Prometheus|Atlas|Hephaestus'
+# Names only the plugin roster prints (lowercase `<label> <model>` rows;
+# matched case-insensitively). The host's own composer line names just the
+# selected agent, so `sisyphus` would match without any roster, and the
+# host sidebar prints session info, token usage and the MCP list
+# (context7, grep_app, lsp, websearch), never these names.
+TUI2_ROSTER_PANE='prometheus|hephaestus|metis|momus|multimodal-looker'
 TUI2_LAUNCH_MARK="$(mktemp -t oqa-tui2-mark.XXXXXX)"
 OQA_TUI2_LAUNCH_MARK="$TUI2_LAUNCH_MARK"
 

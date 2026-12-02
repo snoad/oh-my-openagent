@@ -28,8 +28,12 @@
 #     plus Enter enters the session view (with the smoke's dead provider the
 #     prompt retries, which is fine: the session view and the sidebar mount
 #     at once). The host composer prints only the selected agent and its
-#     model, never the other roster names, so Prometheus|Atlas|Hephaestus in
-#     the pane proves the plugin roster, and a broken plugin slot renders a
+#     model, and the host sidebar itself prints session info, token usage
+#     and the MCP list (context7, grep_app, lsp, websearch), never the
+#     roster names. The roster renders lowercase `<label> <model>` rows, so
+#     a case-insensitive match of the names only the roster prints
+#     (prometheus|hephaestus|metis|momus|multimodal-looker) in the pane
+#     proves the plugin roster, and a broken plugin slot renders a
 #     `crashed in slot` box instead of its rows.
 
 # The bounded timer wait: a never-matching grep over /dev/null that runs to
@@ -79,7 +83,8 @@ oqa_tui2_wait_pane_fixed() {
 # Bounded session-view wait: the sidebar exists only in the session view, and
 # a broken plugin slot renders a crash box instead of its rows. Every poll
 # round checks the crash box FIRST, then a roster row only the plugin prints
-# (the host composer names just the selected agent and its model). Prints
+# (matched case-insensitively; the matched name is printed as it appears on
+# the pane, the roster renders lowercase `<label> <model>` rows). Prints
 # "crash <crash line>" or "roster <matched name>"; 1 at the bound.
 oqa_tui2_wait_session_roster() {
   local sess="$1" cap match
@@ -92,7 +97,7 @@ oqa_tui2_wait_session_roster() {
       printf 'crash %s' "$match"
       return 0
     fi
-    match="$(printf '%s' "$cap" | grep -oE 'Prometheus|Atlas|Hephaestus' | head -1)"
+    match="$(printf '%s' "$cap" | grep -oiE 'prometheus|hephaestus|metis|momus|multimodal-looker' | head -1)"
     if [ -n "$match" ]; then
       printf 'roster %s' "$match"
       return 0
@@ -179,6 +184,7 @@ oqa_tui2_detect() {
   tmux send-keys -t "$sess" Enter
   local outcome
   if ! outcome="$(oqa_tui2_wait_session_roster "$sess")"; then
+    tmux capture-pane -t "$sess" -p > "$capture" 2>/dev/null
     oqa_tui2_fail "neither a plugin roster row nor a slot crash box appeared within ${OQA_TUI2_DEADLINE_SECS:-60}s of entering the session view (pane tail: $(tmux capture-pane -t "$sess" -p 2>/dev/null | grep -v '^[[:space:]]*$' | tail -15 | tr '\n' '|' | cut -c1-600))" || true
     oqa_tui2_teardown_session "$sess" || true
     return 1
@@ -241,7 +247,7 @@ oqa_tui2_detect() {
     fi
   fi
 
-  if grep -qE -- "$TUI2_ROSTER_PANE" "$capture"; then
+  if grep -qiE -- "$TUI2_ROSTER_PANE" "$capture"; then
     OQA_TUI2_PANE_OK=1
     oqa_tui2_log "pane capture carries the plugin roster row ($OQA_TUI2_ROSTER_ROW)"
   else
@@ -330,11 +336,10 @@ while IFS= read -r -n1 -s key; do
         if [ "\${OQA_V2_TUI_FAKE:-}" = "crash" ]; then
           printf '%s\n' 'oh-my-openagent:tui crashed in slot sidebar.content: probe error'
         else
-          printf '%s\n' 'Agents'
-          printf '%s\n' 'Sisyphus idle'
-          printf '%s\n' 'Hephaestus idle'
-          printf '%s\n' 'Prometheus idle'
-          printf '%s\n' 'Atlas idle'
+          printf '%s\n' 'Models'
+          printf '%s\n' 'atlas claude-sonnet-5'
+          printf '%s\n' 'hephaestus gpt-6-sol'
+          printf '%s\n' 'prometheus claude-fable-5-2'
         fi
       fi ;;
     "\$(printf '\\023')")
