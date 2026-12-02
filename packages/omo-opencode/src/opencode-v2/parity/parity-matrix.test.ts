@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test"
 import { setDefaultTimeout } from "./bun-test-shim"
 import { LANDED_WAVES } from "./lan"
 import { ALL_IS_IDS, PARITY_ROWS } from "./rows"
+import { V2_LIMITS } from "./v2-limits"
 
 // task 35: the landed-row sweep boots the real engine per row across every
 // wave-4 group, which outgrew the 30s ledger default.
@@ -64,6 +65,25 @@ describe("OpenCode 2 parity matrix", () => {
       expect(row.status, `${row.id} wave ${row.wave} is not landed but is checked`).toBe("pending")
       expect(row.check, `${row.id} is pending but carries a check`).toBeUndefined()
     }
+  })
+
+  it("keeps zero pending landed rows and zero candidate limits once every wave has landed", () => {
+    // given
+    const pendingLanded = PARITY_ROWS.filter(
+      (row) => row.kind === "hermetic" && row.wave <= LANDED_WAVES && row.status === "pending",
+    )
+    const candidates = V2_LIMITS.filter((limit) => limit.status === "candidate")
+
+    // when / then
+    if (LANDED_WAVES < 6) return
+    expect(
+      pendingLanded.map((row) => row.id),
+      "landed hermetic rows are still pending after the final wave",
+    ).toEqual([])
+    expect(
+      candidates.map((limit) => limit.id),
+      "candidate limits remain after the final wave",
+    ).toEqual([])
   })
 
   it("gives every live row a live id", () => {

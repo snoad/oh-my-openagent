@@ -3,6 +3,16 @@ import { join } from "node:path"
 
 import type { IsRow } from "./rows"
 import { lim11TodoSubstrateCheck, lim15PermissionProjectionCheck, lim21UnsupportedEntryCheck } from "./v2-limits-checks"
+import {
+  lim12CompactionCarryCheck,
+  lim18AutoUpdateInertCheck,
+  lim19CodemodePassthroughCheck,
+  lim5SummarizeModelCheck,
+  lim7PerInstanceLocationCheck,
+  lim8QuestionAskCheck,
+  vl1LinuxOnlyCheck,
+} from "./v2-limits-close-checks"
+import { lim3Limit } from "./v2-limits-lim3-check"
 import { lim6RunGuardCheck } from "./v2-limits-lim6-check"
 import { lim9Limit } from "./v2-limits-lim9-check"
 
@@ -24,28 +34,7 @@ export type V2Limit = {
 // Every limit maps to IS-13 (the ledger IS that owns the limit path) next to
 // the natural IS of its capability.
 export const V2_LIMITS: V2Limit[] = [
-  {
-    id: "LIM-1",
-    status: "candidate",
-    is: ["IS-4", "IS-13"],
-    reason:
-      "interception of commands the plugin does not own: command.execute.before has no one-to-one OpenCode 2 hook",
-  },
-  {
-    id: "LIM-2",
-    status: "candidate",
-    is: ["IS-4", "IS-13"],
-    reason: "per-call tool.definition mutation: only the tool transform exists",
-  },
-  {
-    id: "LIM-3",
-    status: "candidate",
-    is: ["IS-4", "IS-13"],
-    reason:
-      "cross-provider model switch requested by a chat.message variant: experimental.model.resolve stays within the provider",
-    apiEvidence:
-      "node_modules/@opencode/plugin/dist/promise/session.d.ts SessionModelResolve: the experimental.model.resolve hook mutates model as a Model.Ref whose providerID names one provider; the host restricts the switch to that provider, so a cross-provider chat.message model request cannot cross (evidence attached by task 16)",
-  },
+  lim3Limit,
   {
     id: "LIM-4",
     status: "confirmed",
@@ -67,9 +56,12 @@ export const V2_LIMITS: V2Limit[] = [
   },
   {
     id: "LIM-5",
-    status: "candidate",
+    status: "confirmed",
     is: ["IS-8", "IS-13"],
-    reason: "V1 session.summarize semantics: OpenCode 2 offers compact",
+    reason:
+      "V1 session.summarize semantics: the session domain exposes compact only and the compact input names no model, so the V1 summarize-model selection is not expressible; the shim routes summarize to the session's own model (task 12, client/session-methods.ts)",
+    apiEvidence: "promise/session.d.ts#L214",
+    gracefulCheck: lim5SummarizeModelCheck,
   },
   {
     id: "LIM-6",
@@ -82,15 +74,21 @@ export const V2_LIMITS: V2Limit[] = [
   },
   {
     id: "LIM-7",
-    status: "candidate",
+    status: "confirmed",
     is: ["IS-5", "IS-17", "IS-13"],
-    reason: "plugin config resolved per plugin instance location",
+    reason:
+      "plugin config resolved per plugin instance location: the host creates one plugin instance per location (one setup per ctx.location), so startup migrations and config reads key on the instance directory (plan task 13, D-9)",
+    apiEvidence: "promise/plugin.d.ts#L28",
+    gracefulCheck: lim7PerInstanceLocationCheck,
   },
   {
     id: "LIM-8",
-    status: "candidate",
+    status: "confirmed",
     is: ["IS-3", "IS-13"],
-    reason: "interactive ask of question tools when the V2 tool context has no question channel",
+    reason:
+      "interactive ask of question tools: the pinned tool context adds only signal and progress and the schema Tool.Context declares no ask member, so 2.4.1 passes no ask channel and the tool codec keeps ask absent (registration/tool-codec.ts)",
+    apiEvidence: "promise/tool.d.ts#L9-L18",
+    gracefulCheck: lim8QuestionAskCheck,
   },
   lim9Limit,
   {
@@ -103,9 +101,12 @@ export const V2_LIMITS: V2Limit[] = [
   },
   {
     id: "LIM-12",
-    status: "candidate",
+    status: "confirmed",
     is: ["IS-4", "IS-13"],
-    reason: "compaction context injection when the compaction hook cannot carry the captured context",
+    reason:
+      "compaction context injection: on the live host the compaction hook fires before the plugin compaction.started capture (EV/task-32/live-run-13 serve.out order), so the captured context cannot ride the hook's event.system; capture, restore and autocontinue still run (task 19, live row L-25)",
+    apiEvidence: "promise/session.d.ts#L51-L54",
+    gracefulCheck: lim12CompactionCarryCheck,
   },
   {
     id: "LIM-13",
@@ -121,10 +122,22 @@ export const V2_LIMITS: V2Limit[] = [
     },
   },
   {
-    id: "LIM-14",
-    status: "candidate",
-    is: ["IS-6", "IS-13"],
-    reason: "MCP cold-start timeout on slow machines",
+    id: "LIM-18",
+    status: "confirmed",
+    is: ["IS-4", "IS-13"],
+    reason:
+      "the auto-update-checker hook is inert on OpenCode 2: the host updates version-following plugins itself and offers the plugin no update surface (list only), so the runtime wraps the config chain to force-disable the hook (plan task 13, D-9; hooks/hook-coverage.ts)",
+    apiEvidence: "promise/plugin.d.ts#L49",
+    gracefulCheck: lim18AutoUpdateInertCheck,
+  },
+  {
+    id: "LIM-19",
+    status: "confirmed",
+    is: ["IS-4", "IS-13"],
+    reason:
+      "Code Mode tool calls: a call with codemode true passes through under the OpenCode 2 name, so the name-keyed V1 guards do nothing for it; the codemode alias table stays empty until a host naming is captured (task 15)",
+    apiEvidence: "promise/tool.d.ts#L35-L62",
+    gracefulCheck: lim19CodemodePassthroughCheck,
   },
   {
     id: "LIM-15",
@@ -133,25 +146,6 @@ export const V2_LIMITS: V2Limit[] = [
     reason: "V1 glob tool rules: literal action strings have no pattern match; the context hook hides them (task 27)",
     apiEvidence: "../../../@opencode/schema/dist/agent.d.ts#L115-L119",
     gracefulCheck: lim15PermissionProjectionCheck,
-  },
-  {
-    id: "LIM-17",
-    status: "candidate",
-    is: ["IS-10", "IS-11", "IS-13"],
-    reason:
-      "a shared V1 plus V2 machine where a CLI install prunes the OpenCode 2 plugin cache copy: DISPROVEN by the task-42 probe (EV/task-42/probe.txt) - OpenCode 2 installs package plugins under <cache>/opencode/npm/<spec>, which the postinstall prune parents (cache top level, cache/packages) never touch, and the host reinstalls the entry on its next startup after an external deletion; removal from this ledger is task 43's close",
-  },
-  {
-    id: "LIM-18",
-    status: "candidate",
-    is: ["IS-4", "IS-13"],
-    reason: "the auto-update-checker hook is inert on OpenCode 2 because the host owns plugin updates",
-  },
-  {
-    id: "LIM-19",
-    status: "candidate",
-    is: ["IS-4", "IS-13"],
-    reason: "Code Mode tool calls (codemode: true) in the tool hooks",
   },
   {
     id: "LIM-21",
@@ -193,8 +187,11 @@ export const V2_LIMITS: V2Limit[] = [
   },
   {
     id: "VL-1",
-    status: "candidate",
+    status: "confirmed",
     is: ["IS-14", "IS-13"],
-    reason: "live OpenCode 2 parity is automated on Linux only",
+    reason:
+      "live OpenCode 2 parity is automated on Linux only: the parity workflow runs one ubuntu job and the sandbox driver needs tmux and a headless host, so macOS and Windows run the hermetic rows only and live parity there is manual QA with the same scripts (IS-14; task 41 workflow)",
+    apiEvidence: "host.d.ts#L6-L16",
+    gracefulCheck: vl1LinuxOnlyCheck,
   },
 ]

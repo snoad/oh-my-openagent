@@ -77,10 +77,35 @@ describe("OpenCode 2 limits ledger", () => {
   })
 
   it("keeps candidate limits only while waves are still landing", () => {
-    // given / when / then
-    for (const limit of V2_LIMITS) {
-      if (limit.status !== "candidate") continue
+    // given
+    const candidates = V2_LIMITS.filter((limit) => limit.status === "candidate")
+
+    // when / then
+    if (LANDED_WAVES >= 6) {
+      expect(
+        candidates.map((limit) => limit.id),
+        "candidate limits remain after the final wave",
+      ).toEqual([])
+      return
+    }
+    for (const limit of candidates) {
       expect(LANDED_WAVES < 6, `${limit.id} is still candidate after wave 6`).toBe(true)
+    }
+  })
+
+  it("confirms only lawfully seeded limit ids", () => {
+    // given
+    const taskFiveSeeds = Array.from({ length: 20 }, (_, index) => `LIM-${index + 1}`).filter((id) => id !== "LIM-10")
+    // LIM-21/22/23 are the plan-sanctioned later entries (decisions.md task 28,
+    // task 24-25, task 39): confirmed by their owning waves, not invented at the close.
+    const lawful = new Set<string>([...taskFiveSeeds, "VL-1", "LIM-21", "LIM-22", "LIM-23"])
+
+    // when / then
+    for (const limit of V2_LIMITS) {
+      expect(
+        lawful.has(limit.id),
+        `${limit.id} is not a seeded limit id (a newly discovered gap is BLOCKED, never a new limit id)`,
+      ).toBe(true)
     }
   })
 })
