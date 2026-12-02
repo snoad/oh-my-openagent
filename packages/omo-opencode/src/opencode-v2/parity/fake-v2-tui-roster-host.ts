@@ -8,6 +8,7 @@ import type {
   TuiSetupContext,
   TuiSlotClaim,
 } from "../tui/tui-context-types"
+import { fakeResolvedHostTheme } from "./fake-v2-tui-theme"
 
 // The hermetic TUI host of the roster rows (plan task 38): a manual
 // awaitable scheduler, an omo rpc client serving a mutable sections holder
@@ -148,6 +149,8 @@ export function createFakeRosterHost(
   const context: TuiSetupContext = {
     app: { version: "2.4.1" },
     location: { directory: "/wt/roster-host" },
+    theme: fakeResolvedHostTheme,
+    themeMode: "dark",
     ui: options.withoutSlot
       ? {}
       : {

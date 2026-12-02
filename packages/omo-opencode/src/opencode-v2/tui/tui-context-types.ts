@@ -110,4 +110,10 @@ export type TuiSetupContext = {
   readonly client?: TuiClientSlice
   readonly data?: TuiData
   readonly storage?: TuiStorage
+  // Pinned context members the roster consumes (tui/context.d.ts:491-492):
+  // theme is the host's nested ResolvedTheme, kept unknown because the host
+  // type is never imported (the boundary rule); themeMode picks the accent
+  // hue step.
+  readonly theme?: unknown
+  readonly themeMode?: "dark" | "light"
 }
