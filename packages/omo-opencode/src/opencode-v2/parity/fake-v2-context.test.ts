@@ -342,7 +342,7 @@ describe("Fake OpenCode 2 plugin context", () => {
 
     // when
     const result = await ctx.rpc.call({ rpcID: "omo", method: "state" })
-    await registration.events.emit("omo.state", { roster: 3 })
+    await registration.events.emit("state", { roster: 3 })
     await iteration
     await registration.dispose()
 

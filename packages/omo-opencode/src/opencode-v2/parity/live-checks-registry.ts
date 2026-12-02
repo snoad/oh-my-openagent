@@ -54,7 +54,7 @@ const CHECKS: Readonly<Record<string, LiveCheck>> = {
 }
 
 const OTHER_SCRIPT_OWNERS: Readonly<Record<string, string>> = {
-  "L-17": "the TUI smoke script (plan task 37)",
+  "L-17": "v2-tui-smoke.sh (stays pending with --skip-tui)",
   "L-18": "v2-v1-regression.sh (stays pending with --skip-v1)",
   "L-19": "the installed-tarball check (plan task 41)",
 }

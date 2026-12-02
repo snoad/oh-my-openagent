@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 
 import type { IsRow } from "./rows"
 import { lim11TodoSubstrateCheck, lim15PermissionProjectionCheck, lim21UnsupportedEntryCheck } from "./v2-limits-checks"
@@ -46,9 +47,23 @@ export const V2_LIMITS: V2Limit[] = [
   },
   {
     id: "LIM-4",
-    status: "candidate",
+    status: "confirmed",
     is: ["IS-9", "IS-13"],
-    reason: "TUI raw key interception and pixel-level parity: keymap layers and a different slot set",
+    reason:
+      "TUI raw key interception and pixel-level parity: V1 intercepted renderer._internalKeyInput keypress plus renderer.stdin data bytes and keymap.intercept raw/key sequences and registered {key,cmd} binding layers (features/btw-side/tui-keymap.ts:70-114), and the inline enter interception read the prompt draft (tui-keymap.ts:185-197); the pinned 2.4.1 TUI context offers only reactive keymap layers with commands carrying bind/palette/slash (tui/context.d.ts Keymap.layer, L343-420), no raw-key seam, no key consumption, no clearPendingSequence, no prompt-content accessor and no foreign dialog-open accessor, so the btw port drives commands through one keymap layer, replaces the inline enter interception with the btw slash command, always returns false so the host continues the dispatch, tracks only its own dialog state and claims pixel parity is out of scope (task 39)",
+    apiEvidence: "tui/context.d.ts#L343-420",
+    gracefulCheck: () => {
+      const packageJsonPath = Bun.resolveSync("@opencode/plugin/package.json", import.meta.dir)
+      const contextDeclaration = readFileSync(join(packageJsonPath, "..", "dist", "tui", "context.d.ts"), "utf8")
+      if (!contextDeclaration.includes("layer(factory: () => KeymapLayer)")) {
+        throw new Error("LIM-4: the pinned TUI context does not declare the reactive keymap layer seam")
+      }
+      for (const absent of ["_internalKeyInput", "intercept(", "clearPendingSequence"]) {
+        if (contextDeclaration.includes(absent)) {
+          throw new Error(`LIM-4: the pinned TUI context unexpectedly declares ${absent}`)
+        }
+      }
+    },
   },
   {
     id: "LIM-5",

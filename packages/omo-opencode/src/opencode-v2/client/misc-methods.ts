@@ -4,11 +4,13 @@ import { v1Success } from "./v1-client-surface"
 import type { V2ShimAgentInfo, V2ShimContext } from "./shim-context"
 import { createHostStateSnapshot } from "../registration/host-state-snapshot"
 import type { V1ConfigProjection } from "../registration/v1-config-projection"
+import { toastSinkFor } from "../rpc/channel-registry"
 
 // The non-session domains of the V2 client shim (plan task 12). tui.showToast
-// is a log-only marker ([opencode-v2] toast) until plan task 36 switches it to
-// the RPC channel; app.agents and provider.list are built from ctx reads,
-// config.get is served by the host-state snapshot (plan task 22).
+// enqueues into the omo RPC channel sink for the ctx directory (plan task 36)
+// and keeps the [opencode-v2] toast log marker for the no-TUI case; app.agents
+// and provider.list are built from ctx reads, config.get is served by the
+// host-state snapshot (plan task 22).
 
 const TOAST_ROUTE = "/tui/show-toast"
 const AGENTS_ROUTE = "/agent"
@@ -51,7 +53,9 @@ export function createMiscMethods(deps: V2MiscMethodDeps): Omit<V1ClientShimSurf
   return {
     tui: {
       async showToast(options) {
-        log(TOAST_LOG_MARKER, options?.body)
+        const body = options?.body
+        log(TOAST_LOG_MARKER, body)
+        if (body !== undefined) toastSinkFor(ctx.location?.directory)?.enqueue(body)
         return v1Success(true, TOAST_ROUTE)
       },
     },
