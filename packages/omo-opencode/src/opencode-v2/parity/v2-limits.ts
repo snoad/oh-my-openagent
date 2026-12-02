@@ -22,6 +22,8 @@ export type V2Limit = {
   is: IsRow[]
   reason: string
   apiEvidence?: string
+  // repo-relative file#L<start>[-L<end>] resolved from the repository root: a verification limit's (VL-*) evidence, about the automation, not a host API
+  ciEvidence?: string
   gracefulCheck?: () => void | Promise<void>
 }
 
@@ -191,7 +193,7 @@ export const V2_LIMITS: V2Limit[] = [
     is: ["IS-14", "IS-13"],
     reason:
       "live OpenCode 2 parity is automated on Linux only: the parity workflow runs one ubuntu job and the sandbox driver needs tmux and a headless host, so macOS and Windows run the hermetic rows only and live parity there is manual QA with the same scripts (IS-14; task 41 workflow)",
-    apiEvidence: "host.d.ts#L6-L16",
+    ciEvidence: ".github/workflows/opencode-v2-parity.yml#L32-L34",
     gracefulCheck: vl1LinuxOnlyCheck,
   },
 ]
