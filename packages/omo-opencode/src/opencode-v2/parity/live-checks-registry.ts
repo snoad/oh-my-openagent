@@ -56,7 +56,7 @@ const CHECKS: Readonly<Record<string, LiveCheck>> = {
 const OTHER_SCRIPT_OWNERS: Readonly<Record<string, string>> = {
   "L-17": "v2-tui-smoke.sh (stays pending with --skip-tui)",
   "L-18": "v2-v1-regression.sh (stays pending with --skip-v1)",
-  "L-19": "the installed-tarball check (plan task 41)",
+  "L-19": "v2-installed-package-smoke.sh (stays pending with --skip-installed)",
 }
 
 const PENDING_REASONS: Readonly<Record<string, string>> = {}

@@ -11,9 +11,11 @@
 # event stats " lines (the host hard-exits at shutdown and never runs plugin
 # cleanup), stop the server, copy serve.out and the plugin file log AFTER
 # shutdown, run the post phase (L-15 plus the cleanup-stats halves of L-11
-# and L-24), then run v2-v1-regression.sh (L-18) unless --skip-v1 and
-# v2-tui-smoke.sh (L-17) unless --skip-tui or tmux is missing, writing each
-# verdict into results.json. Prints the result table; the final line never claims "every
+# and L-24), then run v2-v1-regression.sh (L-18) unless --skip-v1,
+# v2-tui-smoke.sh (L-17) unless --skip-tui or tmux is missing, and
+# v2-installed-package-smoke.sh (L-19) unless --skip-installed or npm or the
+# OpenCode 1 host is missing from PATH, writing each verdict into
+# results.json. Prints the result table; the final line never claims "every
 # executed live row passed" while a partial, stop or pending row of wave <= N
 # exists (every open row is named with its owner). Exit 0 when no row FAILED
 # and the strict gate is satisfied.
@@ -32,7 +34,8 @@
 # sqlite3 and node are preinstalled there and bun comes from the setup action.
 #
 # Usage:
-#   v2-parity-live.sh --wave <n> [--ci] [--strict] [--skip-v1] [--skip-tui] [--self-test] [--no-build]
+#   v2-parity-live.sh --wave <n> [--ci] [--strict] [--skip-v1] [--skip-tui]
+#                     [--skip-installed] [--self-test] [--no-build]
 #                     [--recapture-v1-baseline]
 #   --strict: exit non-zero when any selected row (wave <= N) is partial,
 #             stop or pending (later wave gates use it; the wave-2 gate does
@@ -68,6 +71,7 @@ STRICT=0
 STRICT_FLAG=""
 SKIP_V1=0
 SKIP_TUI=0
+SKIP_INSTALLED=0
 SELF_TEST=0
 NO_BUILD=0
 RECAPTURE_V1_BASELINE=0
@@ -223,6 +227,24 @@ oqa_pl_apply_tui_verdict() {
   tmp="$EV_LIVE/results.json.l17.tmp"
   jq --argjson pass "$bool" --arg summary "$summary" --arg evidence "$out" \
     'map(if .row == "L-17" then .pass = $pass | .summary = $summary | .evidence = $evidence else . end)' \
+    "$EV_LIVE/results.json" > "$tmp" && mv "$tmp" "$EV_LIVE/results.json"
+}
+
+oqa_pl_apply_installed_verdict() {
+  local out="$1" verdict tmp bool summary
+  verdict="$(grep -oE '^L-19 \((PASS|FAIL)\):' "$out" 2>/dev/null | head -1)"
+  if [ -z "$verdict" ]; then
+    oqa_pl_log "no L-19 verdict line found in $out; L-19 stays pending with its owner named"
+    return 1
+  fi
+  bool=true
+  summary="installed-package smoke verdict (v2-installed-package-smoke.sh): PASS"
+  case "$verdict" in
+    *FAIL*) bool=false; summary="installed-package smoke verdict (v2-installed-package-smoke.sh): FAIL" ;;
+  esac
+  tmp="$EV_LIVE/results.json.l19.tmp"
+  jq --argjson pass "$bool" --arg summary "$summary" --arg evidence "$out" \
+    'map(if .row == "L-19" then .pass = $pass | .summary = $summary | .evidence = $evidence else . end)' \
     "$EV_LIVE/results.json" > "$tmp" && mv "$tmp" "$EV_LIVE/results.json"
 }
 
@@ -1416,7 +1438,7 @@ JSON
   post_rc=$?
   cat "$EV_LIVE/runner-post.out" >&2 || true
 
-  local v1_rc=0 tui_rc=0
+  local v1_rc=0 tui_rc=0 inst_rc=0
   if [ "$SKIP_V1" -eq 0 ]; then
     oqa_pl_log "running v2-v1-regression.sh (L-18)..."
     env -i HOME="$OQA_PL_REAL_HOME" PATH="$OQA_PL_REAL_PATH" TMPDIR="${OQA_PL_REAL_TMPDIR:-/tmp}" \
@@ -1443,11 +1465,26 @@ JSON
     oqa_pl_log "--skip-tui: L-17 stays pending with its owner named (owner: v2-tui-smoke.sh)"
   fi
 
+  if [ "$SKIP_INSTALLED" -eq 0 ]; then
+    if command -v npm >/dev/null 2>&1 && command -v opencode >/dev/null 2>&1; then
+      oqa_pl_log "running v2-installed-package-smoke.sh (L-19)..."
+      env -i HOME="$OQA_PL_REAL_HOME" PATH="$OQA_PL_REAL_PATH" TMPDIR="${OQA_PL_REAL_TMPDIR:-/tmp}" \
+        TERM="${TERM:-xterm}" bash "$SCRIPT_DIR/v2-installed-package-smoke.sh" > "$EV_LIVE/installed-package-l19.out" 2>&1
+      inst_rc=$?
+      cat "$EV_LIVE/installed-package-l19.out" >&2 || true
+      oqa_pl_apply_installed_verdict "$EV_LIVE/installed-package-l19.out" || true
+    else
+      oqa_pl_log "npm or the OpenCode 1 host missing: L-19 stays pending with its owner named (owner: v2-installed-package-smoke.sh)"
+    fi
+  else
+    oqa_pl_log "--skip-installed: L-19 stays pending with its owner named (owner: v2-installed-package-smoke.sh)"
+  fi
+
   oqa_pl_print_table || true
   oqa_pl_bun_junk_check || true
 
   local rc=1
-  if [ "$live_rc" -eq 0 ] && [ "$post_rc" -eq 0 ] && [ "$v1_rc" -eq 0 ] && [ "$tui_rc" -eq 0 ] && [ "$FAILS" -eq 0 ] && oqa_pl_strict_gate; then rc=0; fi
+  if [ "$live_rc" -eq 0 ] && [ "$post_rc" -eq 0 ] && [ "$v1_rc" -eq 0 ] && [ "$tui_rc" -eq 0 ] && [ "$inst_rc" -eq 0 ] && [ "$FAILS" -eq 0 ] && oqa_pl_strict_gate; then rc=0; fi
   return "$rc"
 }
 
@@ -1462,10 +1499,11 @@ while [ $# -gt 0 ]; do
     --strict) STRICT=1; STRICT_FLAG="--strict"; shift ;;
     --skip-v1) SKIP_V1=1; shift ;;
     --skip-tui) SKIP_TUI=1; shift ;;
+    --skip-installed) SKIP_INSTALLED=1; shift ;;
     --self-test) SELF_TEST=1; shift ;;
     --no-build) NO_BUILD=1; shift ;;
     --recapture-v1-baseline) RECAPTURE_V1_BASELINE=1; shift ;;
-    -h|--help) sed -n '2,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,39p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'unknown option: %s\n' "$1" >&2; exit 2 ;;
   esac
 done
