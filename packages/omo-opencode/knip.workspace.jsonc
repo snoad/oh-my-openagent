@@ -397,8 +397,8 @@
     "packages/omo-opencode/src/cli/config-manager/bun-install.ts": ["runBunInstall"],
     // pre-existing at origin dev 4686e425b5: unused export(s) getConfigContext
     "packages/omo-opencode/src/cli/config-manager/config-context.ts": ["getConfigContext"],
-    // pre-existing at origin dev 4686e425b5: unused export(s) extractSemverFromOutput, getDesktopAppPaths, getBinaryLookupCommand, parseBinaryPaths, selectBinaryPath, buildVersionCommand, findDesktopBinary
-    "packages/omo-opencode/src/cli/doctor/checks/system-binary.ts": ["extractSemverFromOutput", "getDesktopAppPaths", "getBinaryLookupCommand", "parseBinaryPaths", "selectBinaryPath", "buildVersionCommand", "findDesktopBinary"],
+    // pre-existing at origin dev 4686e425b5: unused export(s) getDesktopAppPaths, getBinaryLookupCommand, parseBinaryPaths, selectBinaryPath, buildVersionCommand, findDesktopBinary
+    "packages/omo-opencode/src/cli/doctor/checks/system-binary.ts": ["getDesktopAppPaths", "getBinaryLookupCommand", "parseBinaryPaths", "selectBinaryPath", "buildVersionCommand", "findDesktopBinary"],
     // pre-existing at origin dev 4686e425b5: unused export(s) detectConfigPath, findPluginEntry
     "packages/omo-opencode/src/cli/doctor/checks/system-plugin.ts": ["detectConfigPath", "findPluginEntry"],
     // pre-existing at origin dev 4686e425b5: unused export(s) isTuiPluginEntry, isNamedTuiPluginEntry, detectServerPluginRegistration, detectTuiPluginRegistration

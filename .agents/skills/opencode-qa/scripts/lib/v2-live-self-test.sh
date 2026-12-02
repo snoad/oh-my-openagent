@@ -41,8 +41,8 @@
 #                    absent-opencode PASS case (with its evidence line), the
 #                    L-15 version-changed FAIL case and the L-22
 #                    process-wide STOP verdict
-#   driver tests     truthful final line, --strict gate, L-18 verdict
-#                    write-back, bun/ junk guard, reload-for-stats trigger
+#   driver tests     truthful final line, --strict gate, verdict write-back
+#                    (L-18, L-17, L-19), bun/ junk guard, reload-for-stats trigger
 #                    (step 1, step 2, never), V1 baseline recapture switch
 #                    (runs with the switch via a stubbed capture script,
 #                    never without it, fails fast on a failed capture),
@@ -949,6 +949,33 @@ driver_tests() {
     oqa_st_pass "driver: a missing L-17 verdict line leaves the row untouched (stays pending)"
   else
     bad "driver: missing-verdict case mutated the L-17 row"; driver_fails=$((driver_fails + 1))
+  fi
+
+  # 6d-ter. L-19 verdict write-back into results.json (mirror of 6d-bis).
+  mkdir -p "$TMP/dt4"
+  jq -n '[{"row":"L-19","wave":6,"pass":"pending","owner":"v2-installed-package-smoke.sh (stays pending with --skip-installed)","summary":"pending","evidence":"e"}]' \
+    > "$TMP/dt4/results.json"
+  printf 'PASS: x\nL-19 (PASS): installed-package smoke (probe ok, active ok, v1 ok)\n' > "$TMP/dt4/installed-package-l19.out"
+  EV_LIVE="$TMP/dt4" oqa_pl_apply_installed_verdict "$TMP/dt4/installed-package-l19.out"
+  if [ "$(jq -r '.[] | select(.row == "L-19") | .pass' "$TMP/dt4/results.json")" = "true" ] \
+     && [ "$(jq -r '.[] | select(.row == "L-19") | .evidence' "$TMP/dt4/results.json")" = "$TMP/dt4/installed-package-l19.out" ]; then
+    oqa_st_pass "driver: L-19 PASS verdict written into results.json"
+  else
+    bad "driver: L-19 PASS verdict not applied"; driver_fails=$((driver_fails + 1))
+  fi
+  printf 'L-19 (FAIL): installed-package smoke (probe ok, active MISSING, v1 ok)\n' > "$TMP/dt4/installed-package-l19.out"
+  EV_LIVE="$TMP/dt4" oqa_pl_apply_installed_verdict "$TMP/dt4/installed-package-l19.out"
+  if [ "$(jq -r '.[] | select(.row == "L-19") | .pass' "$TMP/dt4/results.json")" = "false" ]; then
+    oqa_st_pass "driver: L-19 FAIL verdict written into results.json"
+  else
+    bad "driver: L-19 FAIL verdict not applied"; driver_fails=$((driver_fails + 1))
+  fi
+  printf 'no verdict line here\n' > "$TMP/dt4/installed-package-l19.out"
+  EV_LIVE="$TMP/dt4" oqa_pl_apply_installed_verdict "$TMP/dt4/installed-package-l19.out" || true
+  if [ "$(jq -r '.[] | select(.row == "L-19") | .pass' "$TMP/dt4/results.json")" = "false" ]; then
+    oqa_st_pass "driver: a missing L-19 verdict line leaves the row untouched (stays pending)"
+  else
+    bad "driver: missing-verdict case mutated the L-19 row"; driver_fails=$((driver_fails + 1))
   fi
 
   # 6e. bun/ junk guard: FAIL only when bun/ appeared and was absent before.

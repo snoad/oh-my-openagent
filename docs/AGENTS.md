@@ -14,6 +14,7 @@
 | Installing OmO with the one-line installer (omo.dev/docs/install) | [docs/guide/install.md](guide/install.md) |
 | Installing the plugin | [docs/guide/installation.md](guide/installation.md) |
 | Installing the compiled binary | [docs/guide/binary-install.md](guide/binary-install.md) |
+| OmO on OpenCode 2 hosts (what works, install, limits) | [docs/guide/opencode-2.md](guide/opencode-2.md) |
 | How agents collaborate | [docs/guide/orchestration.md](guide/orchestration.md) |
 | Picking the right model per agent | [docs/guide/agent-model-matching.md](guide/agent-model-matching.md) |
 | Team Mode (opt-in multi-agent) | [docs/guide/team-mode.md](guide/team-mode.md) |

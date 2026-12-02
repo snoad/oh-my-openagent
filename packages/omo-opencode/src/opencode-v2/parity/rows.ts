@@ -3,6 +3,7 @@ import { expect } from "./bun-test-shim"
 import { LANDED_WAVES } from "./lan"
 import { hBoundRows } from "./rows-h-bound"
 import { hCliRows } from "./rows-h-cli"
+import { hCliDoctorRows } from "./rows-h-cli-doctor"
 import { hCodecRows } from "./rows-h-codec"
 import { hEvtIgnoredRows } from "./rows-h-evt-ignored"
 import { hEvtIgnoredToolRows } from "./rows-h-evt-ignored-tool"
@@ -169,6 +170,7 @@ export const PARITY_ROWS: ParityRow[] = [
   ...hBoundRows,
   ...hFakeRows,
   ...hCliRows,
+  ...hCliDoctorRows,
   ...hCodecRows,
   ...hEvtRows,
   ...hEvtIgnoredRows,

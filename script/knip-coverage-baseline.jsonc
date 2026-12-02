@@ -3161,7 +3161,7 @@
         "src/cli/doctor/checks/dependencies.ts": ["unlisted"],
         // pre-existing at origin dev 4686e425b5: duplicate export(s) checkModels, checkModelResolution
         "src/cli/doctor/checks/model-resolution.ts": ["duplicates"],
-        // pre-existing at origin dev 4686e425b5: unused export(s) extractSemverFromOutput, getDesktopAppPaths, getBinaryLookupCommand, parseBinaryPaths, selectBinaryPath, buildVersionCommand, findDesktopBinary
+        // pre-existing at origin dev 4686e425b5: unused export(s) getDesktopAppPaths, getBinaryLookupCommand, parseBinaryPaths, selectBinaryPath, buildVersionCommand, findDesktopBinary
         "src/cli/doctor/checks/system-binary.ts": ["exports"],
         // pre-existing at origin dev 4686e425b5: unused export(s) detectConfigPath, findPluginEntry
         "src/cli/doctor/checks/system-plugin.ts": ["exports"],

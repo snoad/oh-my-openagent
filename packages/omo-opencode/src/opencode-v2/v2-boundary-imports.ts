@@ -25,6 +25,7 @@ const IMPORT_DIRECTION_SEAM_PATHS = new Set([
   path.join(SRC_ROOT, "index.ts"),
   path.join(SRC_ROOT, "tui.ts"),
   path.join(SRC_ROOT, "index.export-shape.test.ts"),
+  path.join(SRC_ROOT, "cli", "doctor", "checks", "index.ts"),
 ])
 
 // (b) The two define leaf modules of the OpenCode 2 SDK, pinned per production entry.

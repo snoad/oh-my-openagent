@@ -148,11 +148,11 @@ describe("adapt-model-resolve #given the end-to-end prompt flow", () => {
 })
 
 describe("adapt-model-resolve #given the limits ledger", () => {
-  test("#then LIM-3 stays a candidate with attached cross-provider evidence", () => {
+  test("#then LIM-3 is confirmed with the resolve hook evidence and a graceful check", () => {
     const lim3 = V2_LIMITS.find((limit) => limit.id === "LIM-3")
-    expect(lim3?.status).toBe("candidate")
-    expect(lim3?.apiEvidence).toContain("experimental.model.resolve")
-    expect(lim3?.apiEvidence).toContain("@opencode/plugin")
+    expect(lim3?.status).toBe("confirmed")
+    expect(lim3?.apiEvidence).toContain("promise/session.d.ts#")
+    expect(lim3?.gracefulCheck).toBeInstanceOf(Function)
   })
 })
 

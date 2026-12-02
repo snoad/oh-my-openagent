@@ -1,4 +1,5 @@
 import { cleanupCodexLight } from "./install-codex/codex-cleanup"
+import { cleanupOpenCodePluginConfigEntries } from "./cleanup-opencode-config"
 
 export type CleanupPlatform = "codex"
 
@@ -18,8 +19,15 @@ export function resolveCleanupPlatform(
 }
 
 export async function cleanup(options: CleanupOptions): Promise<number> {
+  if (options.platform === "opencode" || options.platform === "both") {
+    const opencodeResult = cleanupOpenCodePluginConfigEntries()
+    if (options.json === true) console.log(JSON.stringify(opencodeResult, null, 2))
+    else for (const entry of opencodeResult.removedFrom) console.log(`- Removed our plugin entry from ${entry}`)
+    if (options.platform === "opencode") return 0
+  }
+
   if (options.platform !== "codex") {
-    console.error("Error: cleanup currently supports only --platform=codex")
+    console.error("Error: cleanup supports --platform=codex, --platform=opencode or --platform=both")
     return 1
   }
 
