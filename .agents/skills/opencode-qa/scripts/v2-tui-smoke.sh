@@ -5,12 +5,16 @@
 # Flow: sandbox (HOME + XDG_* + TMPDIR rewritten) -> plugin + provider config
 # -> sandboxed serve -> wait /api/info 200 AND plugin active -> launch the
 # sandboxed OC2 TUI inside a tmux session (attached with --server) -> wait
-# for the composer render -> open the console overlay through the command
-# palette (ctrl+p, "toggle console") -> the plugin TUI markers become visible
-# -> ctrl+s saves the console buffer to _console_<epoch>.log in the project
-# dir -> assert the markers there and in the pane -> quit (C-c C-c) -> tear
-# the tmux session down -> real-DB leak check. Prints EXACTLY ONE verdict
-# line:
+# for the composer render -> type a short text and press Enter to enter the
+# session view (the sidebar exists only there; on the home screen the leader
+# chord is inert and the palette never lists the sidebar command) -> wait
+# for a plugin roster row, with a slot crash box checked first in every
+# poll round and refused as a hard FAIL -> capture the pane -> open the
+# console overlay through the command palette (ctrl+p, "toggle console") ->
+# the plugin TUI markers become visible -> ctrl+s saves the console buffer
+# to _console_<epoch>.log in the project dir -> assert the markers there ->
+# quit (C-c C-c) -> tear the tmux session down -> real-DB leak check. Prints
+# EXACTLY ONE verdict line:
 #   L-17 (PASS): ...
 #   L-17 (FAIL): ...
 # Exit 0 only on PASS. The driver (v2-parity-live.sh) greps that line.
@@ -25,22 +29,28 @@
 # first omo.state read races the server, so the smoke attaches the TUI to an
 # already-active sandboxed server instead of a cold background server.
 #
-# Waiting never uses a fixed wait: every poll is the driver's event-grep
-# idiom (timeout -k 5 + grep -m1 over tail -f), and retry loops pace with
-# the same primitive. Marker deadline: OQA_TUI2_DEADLINE_SECS (default 60).
+# Waiting: the observable waits (the event greps and the pane loops) return
+# the moment their observable lands; between polls and between keystrokes
+# the script waits a bounded timer through `timeout` because the plan
+# forbids the `sleep` command. Marker deadline: OQA_TUI2_DEADLINE_SECS
+# (default 60); poll pace: OQA_TUI2_POLL_SECS (default 1).
 #
 # Self-test: `--self-test` drives a FAKE TUI command (a shell script that
-# prints the marker lines on the pane, saves the console log on ctrl+s, and
-# exits on ctrl+c) through the SAME detection path; the verdict comes from
-# the same code path as a live run. `OQA_V2_TUI_FAKE=silent bash
-# v2-tui-smoke.sh --self-test` runs the negative variant: the silent fake
-# never prints the markers, so the run reports `L-17 (FAIL):` and exits
-# non-zero (that non-zero exit is the expected, asserted outcome).
+# prints the marker lines on the pane, mounts the fake session view on Enter
+# after typed text (the positive fake prints the roster rows, the crash fake
+# prints a slot crash box), saves the console log on ctrl+s, and exits on
+# ctrl+c) through the SAME detection path; the verdict comes from the same
+# code path as a live run. `OQA_V2_TUI_FAKE=silent bash v2-tui-smoke.sh
+# --self-test` runs the negative variant: the silent fake never prints the
+# markers, so the run reports `L-17 (FAIL):` and exits non-zero (that
+# non-zero exit is the expected, asserted outcome). `OQA_V2_TUI_FAKE=crash`
+# is the second negative variant: the FAIL line names the crash text.
 #
 # Env:
 #   OQA_V2_PLUGIN_DIR        plugin dir under test (default: the repo root)
 #   OQA_TUI2_DEADLINE_SECS   marker deadline (default 60)
-#   OQA_V2_TUI_FAKE=silent   negative self-test variant
+#   OQA_TUI2_POLL_SECS       seconds between poll rounds (default 1)
+#   OQA_V2_TUI_FAKE=silent|crash   negative self-test variants
 #   OQA_TUI2_EVIDENCE        when set, the pane capture lands at
 #                            $OQA_TUI2_EVIDENCE/pane.txt
 #
@@ -59,7 +69,9 @@ TUI2_ROSTER_OK='[opencode-v2:tui] roster {"registered":true'
 TUI2_ROSTER_BAD='[opencode-v2:tui] roster {"registered":false'
 TUI2_BTW_OK='[opencode-v2:tui] btw-side {"registered":true'
 TUI2_BTW_BAD='[opencode-v2:tui] btw-side {"registered":false'
-TUI2_ROSTER_PANE='sisyphus'
+# Names only the plugin roster prints; the host's own composer line names
+# just the selected agent, so `sisyphus` would match without any roster.
+TUI2_ROSTER_PANE='Prometheus|Atlas|Hephaestus'
 TUI2_LAUNCH_MARK="$(mktemp -t oqa-tui2-mark.XXXXXX)"
 OQA_TUI2_LAUNCH_MARK="$TUI2_LAUNCH_MARK"
 
@@ -78,9 +90,10 @@ oqa_tui2_self_test() {
   capture="$dir/pane.txt"
   oqa_tui2_write_fake "$fake" "$dir"
   oqa_tui2_log "self-test fake: $fake (OQA_V2_TUI_FAKE=${OQA_V2_TUI_FAKE:-positive})"
-  if [ "${OQA_V2_TUI_FAKE:-}" = "silent" ]; then
-    oqa_tui2_log "negative self-test: this run is EXPECTED to fail (no markers from the silent fake)"
-  fi
+  case "${OQA_V2_TUI_FAKE:-}" in
+    silent) oqa_tui2_log "negative self-test: this run is EXPECTED to fail (no markers from the silent fake)" ;;
+    crash) oqa_tui2_log "negative self-test: this run is EXPECTED to fail (the crash fake mounts a broken slot instead of the roster rows)" ;;
+  esac
   out="$(
     oqa_tui2_detect "oqa_tui2_st_${$}_${RANDOM}" "bash '$fake' '$dir' 2>'$log'" "$log" "$capture" "$dir"
     detect_rc=$?
@@ -96,15 +109,20 @@ oqa_tui2_self_test() {
   verdict="$(printf '%s\n' "$out" | grep -E '^L-17 \((PASS|FAIL)\):' | head -1)"
   printf '%s\n' "$out" | grep -v -E '^L-17 \((PASS|FAIL)\):' >&2 || true
   printf '%s\n' "$verdict"
-  if [ "${OQA_V2_TUI_FAKE:-}" = "silent" ]; then
+  if [ "${OQA_V2_TUI_FAKE:-}" = "silent" ] || [ "${OQA_V2_TUI_FAKE:-}" = "crash" ]; then
     if [ "$rc" -ne 0 ] && printf '%s' "$verdict" | grep -q '^L-17 (FAIL):'; then
+      if [ "${OQA_V2_TUI_FAKE:-}" = "crash" ] \
+        && ! printf '%s' "$verdict" | grep -qF 'crashed in slot sidebar.content'; then
+        oqa_log "FAIL: the crash fake verdict does not name the crash text: $verdict"
+        exit 1
+      fi
       exit "$rc"
     fi
-    oqa_log "FAIL: the silent fake produced rc=$rc verdict='$verdict' (expected a non-zero rc with L-17 (FAIL):)"
+    oqa_log "FAIL: the ${OQA_V2_TUI_FAKE} fake produced rc=$rc verdict='$verdict' (expected a non-zero rc with L-17 (FAIL):)"
     exit 1
   fi
   if [ "$rc" -eq 0 ] && printf '%s' "$verdict" | grep -q '^L-17 (PASS):' \
-    && grep -qi -- "$TUI2_ROSTER_PANE" "$capture"; then
+    && grep -qiE -- "$TUI2_ROSTER_PANE" "$capture"; then
     oqa_pass "positive self-test: the fake TUI passed the full detection path"
     exit 0
   fi
@@ -215,7 +233,7 @@ oqa_tui2_main() {
 
 case "${1:-}" in
   -h|--help)
-    sed -n '2,54p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,58p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0 ;;
   --self-test) oqa_tui2_self_test; exit $? ;;
   "") oqa_tui2_main; exit $? ;;
