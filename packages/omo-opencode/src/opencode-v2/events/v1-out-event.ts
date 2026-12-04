@@ -1,10 +1,10 @@
 import type { Part, SessionStatus } from "@opencode-ai/sdk"
 import type { V1MessageInfo, V1Part } from "../client/shape-codec-types"
 
-// V1 event shapes emitted by the OpenCode 2 translation layer (plan task 14).
+// V1 event shapes emitted by the OpenCode 2 translation layer.
 // The union mirrors @opencode-ai/sdk Event members where they can be populated
 // honestly (session.idle, session.status, message.part.updated) and uses the
-// task-11 tolerant mirrors where the strict SDK shapes cannot be populated
+// tolerant mirrors where the strict SDK shapes cannot be populated
 // from OpenCode 2 payloads (session info, message info, session.error).
 
 export type V1SessionInfoOut = {

@@ -11,8 +11,8 @@ import type { V2Runtime } from "../runtime/stop-v2-runtime"
 import { createFakeV2Context } from "./fake-v2-context"
 import { unsafeCast } from "./rows-h-orch-background-checks"
 
-// The host idle-edge bridge check bodies of the wave-4 H-ORCH rows (plan
-// task 32): the bridge registers standalone over the fake ctx with a
+// The host idle-edge bridge check bodies of the wave-4 H-ORCH rows: the
+// bridge registers standalone over the fake ctx with a
 // counting engine event handler and an injected clock, so the rows are
 // deterministic and sleep-free; the row ledger lives in
 // rows-h-orch-continuation.ts.

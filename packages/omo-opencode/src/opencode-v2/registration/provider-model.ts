@@ -1,11 +1,11 @@
-// Provider and model registration (task 28 of the opencode-v2-compat plan):
+// Provider and model registration:
 // registerProviderModelTransforms registers the two host transforms whose
 // replay bodies FIRST record the pristine pre-transform state through the
-// task-22 snapshot and then apply the plan contributions (the OpenGateway
+// base snapshot and then apply the plan contributions (the OpenGateway
 // provider and the provider-phase settings through editor.add({ info, models }),
 // the model restrictions and overrides plus the plan.model default through the
 // model editor). The returned pair of recompute steps is registered on the
-// task-23 plan source (runtime.planSource.registerStep) so every recompute
+// registration plan source (runtime.planSource.registerStep) so every recompute
 // re-applies the contributions; the plan source is the ONLY caller of the
 // domain reloads. Replay is idempotent: add when absent, update when present.
 // The editor mirrors are the REAL pinned SDK item types (MutableModelInfo /
@@ -70,7 +70,7 @@ export type ProviderModelContext = {
   }
 }
 
-// The plan-source step shape tasks 24 to 28 register through
+// The plan-source step shape the domain steps register through
 // runtime.planSource.registerStep (the narrower run-input stays assignable).
 export type ProviderModelPlanStep = {
   readonly id: string
@@ -101,11 +101,11 @@ export async function registerProviderModelTransforms(
 
   // The replays no longer record the editor state into the snapshot: the
   // provider and model editors list the whole models.dev catalog (329
-  // providers / 9218 models on the live host), while the task-22 base mirrors
+  // providers / 9218 models on the live host), while the base snapshot mirrors
   // the V1 CONFIG surface (ctx.provider.list() and ctx.model.list()), and a
   // catalog-recorded base made every plan carry the full catalog so the apply
   // rewrote thousands of model mirrors per reload, blocking the host event
-  // loop (the wave-3 run-b CLI timeout). The API fallback read in the
+  // loop. The API fallback read in the
   // snapshot is the correct pristine base for both domains and reflects
   // foreign host changes directly.
   const providerReplay = guardReplayEditor("provider-model:provider", (editor: ProviderRegistrationEditor) => {

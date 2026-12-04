@@ -1,5 +1,5 @@
-// computeRegistrationPlan (task 23 of the opencode-v2-compat plan): clone the
-// pristine task-22 base, run the REAL V1 config handler over the clone (the
+// computeRegistrationPlan: clone the
+// pristine base snapshot, run the REAL V1 config handler over the clone (the
 // six-phase pipeline of SRC/plugin-handlers/config-handler.ts plus the agent
 // prompt rewrite of SRC/plugin-interface.ts), and diff the result into the
 // plain JSON registration plan. The handler rejection propagates: the runtime

@@ -6,7 +6,7 @@ import type { BtwSideControllerDependencies, BtwPromptRef } from "../../features
 import { btwSideKeymapLayer, createBtwEscapeMachine, registerBtwSideKeymap } from "./btw-side-keymap"
 import type { FakeBtwKeymapLayer } from "./btw-side-fake-host"
 
-// The V2 keymap layer factory (plan task 39): the pinned host evaluates the
+// The V2 keymap layer factory: the pinned host evaluates the
 // factory as a pure function, so the same handlers must produce the same
 // command shapes; the run closures dispatch to the handlers; and the escape
 // machine keeps the V1 double-escape semantics with an injected clock.

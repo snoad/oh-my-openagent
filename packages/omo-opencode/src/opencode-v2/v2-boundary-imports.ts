@@ -6,7 +6,7 @@ import type { SourceFile } from "typescript/unstable/ast"
 import { TypeScriptSourceParser } from "../shared/typescript-native-source-parser"
 import type { BoundaryRuleResult } from "./v2-boundary-rules"
 
-// Import-boundary rules (a) to (c) of the opencode-v2-compat plan, task 6, attached by the parity rows in
+// Import-boundary rules (a) to (c), attached by the parity rows in
 // parity/rows-h-bound.ts (which imports this module, so this module must not import parity/rows.ts). Rule (b)
 // scopes entry-file pinning to production files: the SDK surface test may runtime-import the two define leaves
 // to pin them.

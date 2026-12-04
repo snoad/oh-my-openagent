@@ -7,8 +7,7 @@ import { createFakeV2Context, type FakeV2Context } from "../parity/fake-v2-conte
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 import { registerRequestHookAdapters, type V2ModelRequestEvent } from "./adapt-request-hooks"
 
-// Contract tests for the chat.headers -> model.request adapter (plan task 18
-// of the opencode-v2-compat plan): the engine receives the V1 chat.headers
+// Contract tests for the chat.headers -> model.request adapter: the engine receives the V1 chat.headers
 // input ({ sessionID, provider: { id }, message: { id, role } }), the
 // produced headers merge into the mutable event.headers, a message carried
 // by the event skips the shim lookup, a missing or failing message lookup

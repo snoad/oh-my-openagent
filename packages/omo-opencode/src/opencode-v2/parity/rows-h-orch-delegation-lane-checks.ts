@@ -15,7 +15,7 @@ import {
 } from "./rows-h-orch-delegation-checks"
 
 // The sync-lane and category-lane check bodies of the wave-4 H-ORCH
-// delegation rows (plan task 30): each drives the real engine task tool
+// delegation rows: each drives the real engine task tool
 // execute against the fixture-backed fake ctx inside the shared harness of
 // rows-h-orch-delegation-checks.ts.
 

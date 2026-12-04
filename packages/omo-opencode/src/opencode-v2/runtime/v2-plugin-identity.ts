@@ -1,6 +1,6 @@
 import type { DuplicateOmoPluginResult, ExternalSkillPluginResult } from "../../shared/external-plugin-detector"
 
-// Plugin identity resolution over the OpenCode 2 plugin list (plan task 13).
+// Plugin identity resolution over the OpenCode 2 plugin list.
 // The V1 detectors read the opencode.json plugin entries from disk; OpenCode 2
 // already resolved them, so the V2 detectors answer from ctx.plugin.list().
 // A duplicate means more than one listed plugin source resolving to

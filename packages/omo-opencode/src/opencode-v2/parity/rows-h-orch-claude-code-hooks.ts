@@ -4,7 +4,7 @@ import {
   checkClaudeCodeMappedHooksRun,
 } from "./rows-h-orch-claude-code-hooks-checks"
 
-// Wave-4 H-ORCH Claude Code hooks rows (plan task 35): the mapped surfaces
+// Wave-4 H-ORCH Claude Code hooks rows: the mapped surfaces
 // run the configured Claude Code command hooks over the shim. The tool
 // execute.before/after adapter events drive PreToolUse and PostToolUse, the
 // translated session.idle edge drives the Stop half of the event handler and

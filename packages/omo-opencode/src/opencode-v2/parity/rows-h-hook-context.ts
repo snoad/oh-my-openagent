@@ -8,7 +8,7 @@ import type { V2HookContextEvent } from "../hooks/context-message-codec"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-HOOK rows (plan task 17): the context hook adapter drives the three
+// Wave-2 H-HOOK rows: the context hook adapter drives the three
 // V1 request transforms over the recorded host payload. The messages row is
 // the id-keyed write-back regression: when the V1 output order differs from
 // the input order, no part may move between message ids (the upstream

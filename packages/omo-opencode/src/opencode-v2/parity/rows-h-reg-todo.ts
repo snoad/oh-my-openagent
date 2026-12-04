@@ -11,7 +11,7 @@ import {
 } from "../registration/todo-store"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-3 H-REG todo rows (plan task 29): the plugin todo store (per-session
+// Wave-3 H-REG todo rows: the plugin todo store (per-session
 // metadata under the reserved omo.todos key behind the per-session metadata
 // mutex) and the plugin todo tools with the V1 built-in contract, registered
 // only when the host lacks todowrite.

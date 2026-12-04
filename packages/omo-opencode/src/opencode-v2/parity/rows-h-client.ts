@@ -10,7 +10,7 @@ import { createV2ClientShim } from "../client/v2-client-shim"
 import { createFakeV2Context, type FakeV2Context } from "./fake-v2-context"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-1 H-CLIENT rows (plan task 12): one per V1 client shim session method,
+// Wave-1 H-CLIENT rows: one per V1 client shim session method,
 // each driving the real shim over the hermetic fake ctx and asserting the
 // routed ctx call (__calls) plus the returned V1 shape. The admission rows go
 // through dispatchInternalPrompt (gate-routed dispatch is the only sanctioned

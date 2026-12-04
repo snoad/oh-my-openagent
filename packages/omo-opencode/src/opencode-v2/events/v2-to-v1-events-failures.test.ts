@@ -11,7 +11,7 @@ import {
 import type { V1OutEvent } from "./v1-out-event"
 import { translate } from "./v2-to-v1-events"
 
-// Failure-class replays of the task-33 translation contract: every recorded
+// Failure-class replays of the translation contract: every recorded
 // host-2.4.1 failure fixture synthesizes exactly one session.error carrying
 // the V1 error name the fallback owners branch on, the host's
 // session.retry.scheduled becomes the V1 session.status retry, and payloads

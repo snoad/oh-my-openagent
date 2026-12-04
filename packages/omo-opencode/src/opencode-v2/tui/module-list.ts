@@ -3,8 +3,8 @@ import { btwSideModule } from "./btw-side-module"
 import { rosterModule } from "./roster-module"
 import type { TuiSetupContext } from "./tui-context-types"
 
-// The ordered V2 TUI module list (plan task 37). Tasks 38 (roster) and 39
-// (btw-side) fill their own leaf files, so parallel waves never append to
+// The ordered V2 TUI module list. The roster and btw-side modules fill
+// their own leaf files, so parallel waves never append to
 // this list; absent slots are skipped so a list with holes stays valid.
 // Registration runs in order and the returned cleanup disposes every
 // registration in reverse order exactly once.

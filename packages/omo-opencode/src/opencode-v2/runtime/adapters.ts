@@ -10,7 +10,7 @@ import { registerPromptHookAdapter } from "../hooks/adapt-prompt-hook"
 import { registerToolHookAdapters, type V2ToolHookContext } from "../hooks/adapt-tool-hooks"
 import { registerCompactionHookAdapters } from "../hooks/adapt-compaction-hooks"
 import { registerIdleContinuationAdapter } from "../hooks/adapt-idle-continuation"
-// task 32: the live host idle-edge bridge
+// The live host idle-edge bridge
 import { registerHostIdleEdgeBridge } from "../hooks/host-idle-edge-bridge"
 import { createPlanSource } from "../registration/plan-source"
 import type { PlanSourceContext } from "../registration/plan-source-context"
@@ -21,21 +21,20 @@ import { v2CommandRegistrationAdapter } from "./adapter-command-registration"
 import { v2McpRegistrationAdapter } from "./adapter-mcp-registration"
 import { v2PermissionRegistrationAdapter } from "./adapter-permission-registration"
 import { v2ProviderModelAdapterRegistration } from "./provider-model-adapter"
-// task 36: the omo RPC channel between the server part and the TUI part
+// The omo RPC channel between the server part and the TUI part
 import { v2RpcChannelAdapterRegistration } from "../rpc/server-side"
-// task 39: the omo-btw RPC channel between the server part and the TUI part
+// The omo-btw RPC channel between the server part and the TUI part
 import { v2BtwRpcAdapterRegistration } from "../rpc/btw/server-side-btw"
 import { markHook } from "./hook-markers"
 import { createReplayStartMark } from "./first-session-churn-tracker"
 import type { V2Runtime } from "./stop-v2-runtime"
 import type { V2RuntimePluginContext } from "./start-v2-runtime"
 
-// Ordered adapter registration list (plan task 13). The runtime applies every
+// Ordered adapter registration list. The runtime applies every
 // registration in order after the engine started, passing the ctx and the
-// runtime record (engine hooks, abort signal). Task 14 adds the event
-// translation adapter; tasks 15 to 19 and 22 to 28 append their registrations
-// here, so a later wave only adds entries and never touches startV2Runtime
-// again.
+// runtime record (engine hooks, abort signal). The event translation adapter
+// runs first; the domain adapters append their registrations here, so new
+// adapters only add entries and never touch startV2Runtime again.
 
 export type V2AdapterRegistration = {
   readonly id: string
@@ -45,9 +44,9 @@ export type V2AdapterRegistration = {
   }) => void | Promise<void>
 }
 
-// Plan task 14: the translated V1 events reach the engine's event handler
+// The translated V1 events reach the engine's event handler
 // and the event hook marker fires once per session. The SDK's strict Event
-// union cannot be honestly populated from OpenCode 2 payloads (the task-12
+// union cannot be honestly populated from OpenCode 2 payloads (the
 // message-mirror decision), so the tolerant V1OutEvent crosses at this one
 // boundary; the runtime handler reads the event loosely.
 const v2EventAdapterRegistration: V2AdapterRegistration = {
@@ -66,7 +65,7 @@ const v2EventAdapterRegistration: V2AdapterRegistration = {
   },
 }
 
-// Plan task 18: the model.request hook reaches the engine's chat.headers
+// The model.request hook reaches the engine's chat.headers
 // handler; the session hook registrar is absent from the static shim context
 // slice, so the registration narrows the ctx to the hook-capable view.
 const v2RequestHooksAdapterRegistration: V2AdapterRegistration = {
@@ -76,10 +75,9 @@ const v2RequestHooksAdapterRegistration: V2AdapterRegistration = {
   },
 }
 
-// Plan task 17: one context hook registration routes the request payload
-// through the V1 system/messages/params transforms (GAP-4 request
-// transforms); the id-keyed write-back lives in hooks/context-message-*.
-// Task 27 adds the request-level tool filter that deletes the plan's hidden
+// One context hook registration routes the request payload
+// through the V1 system/messages/params transforms; the id-keyed write-back lives in hooks/context-message-*.
+// The request-level tool filter deletes the plan's hidden
 // V1 tool entries from the request before the transforms run.
 const v2ContextHookAdapterRegistration: V2AdapterRegistration = {
   id: "v2-context-hook",
@@ -88,9 +86,8 @@ const v2ContextHookAdapterRegistration: V2AdapterRegistration = {
   },
 }
 
-// Plan task 16: the prompt hook replays the V1 command interception and the
-// chat.message handler against the mutable admission (GAP-4 prompt, GAP-7
-// command entry); the model resolve adapter applies the same-provider model
+// The prompt hook replays the V1 command interception and the
+// chat.message handler against the mutable admission; the model resolve adapter applies the same-provider model
 // override the chat.message handler requested and drops cross-provider
 // requests with the LIM-3 evidence.
 const v2PromptHookAdapterRegistration: V2AdapterRegistration = {
@@ -107,7 +104,7 @@ const v2ModelResolveAdapterRegistration: V2AdapterRegistration = {
   },
 }
 
-// Plan task 15: the tool execute hooks reach the engine's tool.execute
+// The tool execute hooks reach the engine's tool.execute
 // handlers with the aliased V1 tool names; the args write-back, the veto
 // propagation and the failed-call mirror live in hooks/adapt-tool-hooks.
 const v2ToolHooksAdapterRegistration: V2AdapterRegistration = {
@@ -117,7 +114,7 @@ const v2ToolHooksAdapterRegistration: V2AdapterRegistration = {
   },
 }
 
-// Plan task 19: the raw session.compaction lifecycle drives the V1
+// The raw session.compaction lifecycle drives the V1
 // capture/restore halves and the session compaction hook feeds the captured
 // context into the compaction request; the restore runs through
 // experimental.compaction.autocontinue exactly once per compaction.
@@ -128,7 +125,7 @@ const v2CompactionHooksAdapterRegistration: V2AdapterRegistration = {
   },
 }
 
-// Plan task 19: the translated V1 session.idle event stays the only
+// The translated V1 session.idle event stays the only
 // continuation trigger; the experimental.idle host hook registers as a
 // marker and the per-session idle budget bounds consecutive gate-dispatched
 // internal admissions.
@@ -139,7 +136,7 @@ const v2IdleContinuationAdapterRegistration: V2AdapterRegistration = {
   },
 }
 
-// Plan task 32: OpenCode 2.4 emits no session.status/session.idle events, so
+// OpenCode 2.4 emits no session.status/session.idle events, so
 // the live host's experimental.idle hook bridges into the V1 idle edge; a
 // host that emits the translated events keeps the single-edge semantics.
 const v2HostIdleEdgeBridgeRegistration: V2AdapterRegistration = {
@@ -149,7 +146,7 @@ const v2HostIdleEdgeBridgeRegistration: V2AdapterRegistration = {
   },
 }
 
-// Plan task 23: the registration plan source recomputes the V1 config
+// The registration plan source recomputes the V1 config
 // pipeline into the registration plan (initial recompute awaited here) and
 // subscribes the config.updated / *.updated debounce. A pipeline failure
 // fails the plugin setup: the exact marker line plus the rejection, and no
@@ -181,7 +178,7 @@ export const v2AdapterRegistrations: readonly V2AdapterRegistration[] = [
   v2ToolHooksAdapterRegistration,
   v2CompactionHooksAdapterRegistration,
   v2IdleContinuationAdapterRegistration,
-  // task 32: the live host idle-edge bridge
+  // The live host idle-edge bridge
   v2HostIdleEdgeBridgeRegistration,
   v2PlanSourceAdapterRegistration,
   v2ProviderModelAdapterRegistration,
@@ -191,8 +188,8 @@ export const v2AdapterRegistrations: readonly V2AdapterRegistration[] = [
   v2PermissionRegistrationAdapter,
   v2McpRegistrationAdapter,
   v2CommandRegistrationAdapter,
-  // task 36: the omo rpc channel
+  // The omo rpc channel
   v2RpcChannelAdapterRegistration,
-  // task 39: the omo-btw rpc channel
+  // The omo-btw rpc channel
   v2BtwRpcAdapterRegistration,
 ]

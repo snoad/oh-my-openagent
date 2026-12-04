@@ -4,7 +4,7 @@ import { buildBtwPickerOptions, parseBtwPickerValue } from "../../features/btw-s
 import { classifyBtwSessionCatalog } from "../../features/btw-side/tui-session-catalog"
 import type { BtwDataView, BtwUiView } from "./btw-side-types"
 
-// The BTW picker of the V2 port (plan task 39), replacing the V1
+// The BTW picker of the V2 port, replacing the V1
 // features/btw-side/tui-picker.ts: the pinned ui.dialog.select promise
 // (context.d.ts L321-341) replaces the V1 DialogSelect replace/clear dance,
 // and the catalog classifies the ctx.data session cache instead of the paged

@@ -1,4 +1,4 @@
-// Shape types of the fake OpenCode 2 plugin context (tasks 9 and 12-35 of the opencode-v2-compat plan),
+// Shape types of the fake OpenCode 2 plugin context,
 // split out of fake-v2-context.ts and re-exported from there. Domains mirror the pinned
 // node_modules/@opencode/plugin 2.4.1 surface; app and the session methods are typed through the sanctioned
 // root type import (they are plain in the 2.4.1 client types), the editor and hook payload surfaces are
@@ -104,7 +104,7 @@ export type FakeV2ContextOptions = {
   readonly tools?: ReadonlyArray<FakeToolInfo>
   readonly plugins?: ReadonlyArray<FakePluginInfo>
   readonly scheduler?: FakeScheduler
-  // Task 30: observed synchronously on EVERY prompt admission, internal tag
+  // Observed synchronously on EVERY prompt admission, internal tag
   // included (the session.prompt hook stays internal-only per the H-FAKE
   // contract); the delegation rows complete the child session from here.
   readonly onPromptAdmission?: (input: {

@@ -6,7 +6,7 @@ import { V1_EVENT_CATALOG } from "../events/v1-event-catalog"
 import { createSyncEventReplay } from "./fake-v2-event-replay"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-EVT ignored rows (plan task 14): one row per catalog entry the
+// Wave-2 H-EVT ignored rows: one row per catalog entry the
 // OpenCode 2 event stream cannot produce, each pinning the catalog entry
 // (mode ignored, no v2 source) and a behavioral probe that no translation
 // emits the V1 name. The tool-lifecycle rows live in

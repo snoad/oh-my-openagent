@@ -17,8 +17,7 @@ import {
 } from "./rows-h-orch-monitor-probe"
 import { bootToolFamilyEngine, stopToolFamilyBoot, type ToolFamilyBoot } from "./rows-h-reg-tools"
 
-// The real-engine check bodies of the wave-4 H-ORCH monitor rows (plan task
-// 35); rows-h-orch-monitor.ts holds the row ledger.
+// The real-engine check bodies of the wave-4 H-ORCH monitor rows; rows-h-orch-monitor.ts holds the row ledger.
 
 const MON_PARENT = "ses_mon_parent"
 const MON_LINE = "OQA_MONITORED_LINE_42"

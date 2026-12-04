@@ -7,12 +7,12 @@ import { createFakeV2Context, type FakeV2Context } from "../parity/fake-v2-conte
 import { expectSameRealPath } from "../skill-path-assert.test-support"
 import { contributeDiscoveredSkills, isValidSkillInfo, type SkillContributionOptions } from "./skills"
 
-// Unit tests for the skill contribution (plan task 27): a discovered skill
+// Unit tests for the skill contribution: a discovered skill
 // contributes with its real path and content, an id the host already lists is
 // not duplicated, built-ins without an on-disk path are skipped through the
 // report, and the disabled-skills filter drops a disabled skill.
 
-const SKILL_BODY = "---\nname: oqa-probe-skill\ndescription: probe skill for task 27\n---\n\nprobe body\n"
+const SKILL_BODY = "---\nname: oqa-probe-skill\ndescription: neutral probe skill\n---\n\nprobe body\n"
 
 async function listedSkillIds(ctx: FakeV2Context): Promise<string[]> {
   return (await ctx.skill.list()).data.map((skill) => skill.id)

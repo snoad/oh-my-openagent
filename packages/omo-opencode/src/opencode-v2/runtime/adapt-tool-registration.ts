@@ -2,8 +2,8 @@ import { registerToolTransform, type ToolRegistrationContext } from "../registra
 import type { V2Runtime } from "./stop-v2-runtime"
 import type { V2RuntimePluginContext } from "./start-v2-runtime"
 
-// Plan task 25: the plugin tools register on OpenCode 2 through one recompute
-// step with domain "tool" on the task-23 plan source. The adapter wires the
+// The plugin tools register on OpenCode 2 through one recompute
+// step with domain "tool" on the registration plan source. The adapter wires the
 // runtime pieces (plan source, snapshot, engine hooks) into
 // registerToolTransform and awaits the initial recompute so the tools are
 // visible before any later adapter or session starts. The static shim context

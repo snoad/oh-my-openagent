@@ -1,5 +1,5 @@
-// The real pinned OpenCode 2 SDK item types for the MCP registration (task
-// 26 of the opencode-v2-compat plan). The 2.4.1 Mcp.ServerConfig is the
+// The real pinned OpenCode 2 SDK item types for the MCP registration. The
+// 2.4.1 Mcp.ServerConfig is the
 // tagged local|remote union of the schema types, and the host editors hand
 // Types.DeepMutable items, so the registration mirrors them through
 // homomorphic mutable views (the provider-model-info precedent). The pinned

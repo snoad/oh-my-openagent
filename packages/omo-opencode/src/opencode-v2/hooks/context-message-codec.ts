@@ -3,7 +3,7 @@ import type { SessionMessageInfo, SessionMessageNative } from "@opencode/client"
 // Local structural mirror of the OpenCode 2 `context` hook payload (2.4.1
 // node_modules/@opencode/plugin/dist/promise/session.d.ts SessionContext).
 // The SDK hook types carry effect brands, so the V2 adapters consume
-// plain-string mirrors (task-9 sanctioned branch); `messages` is the
+// plain-string mirrors; `messages` is the
 // LLM-facing shape recorded in parity/fixtures/host-2.4.1/hook-context-b.json:
 // user and assistant messages carry ids, the tool message has no id and is
 // correlated through its tool-result part id (the toolCallId).
@@ -24,7 +24,7 @@ export type V2HookContextEvent = {
   messages: V2HookMessage[]
   options: Record<string, unknown>
   // The 2.4.1 SessionContext tools map (name -> {description, input}); the
-  // task-27 request filter deletes hidden entries in place.
+  // request filter deletes hidden entries in place.
   tools: Record<string, { description: string; input: unknown }>
 }
 
@@ -38,7 +38,7 @@ export function systemTextsOf(system: ReadonlyArray<V2HookSystemPart>): string[]
   return system.filter(isTextSystemPart).map((part) => part.text ?? "")
 }
 
-// Write-back per plan task 17: replace the text parts in order, append extra
+// Write-back: replace the text parts in order, append extra
 // entries as text parts and leave every non-text part untouched.
 export function writeBackSystem(system: V2HookSystemPart[], texts: string[]): void {
   let textIndex = 0
@@ -56,7 +56,7 @@ export function writeBackSystem(system: V2HookSystemPart[], texts: string[]): vo
 type AssistantEntry = Extract<SessionMessageInfo, { type: "assistant" }>
 type AssistantToolContent = Extract<AssistantEntry["content"][number], { type: "tool" }>
 
-// Converts the hook payload into the storage shape the task-11 codecs accept.
+// Converts the hook payload into the storage shape the V1 codecs accept.
 // Tool-result messages are not standalone V1 messages (V1 only knows user and
 // assistant), so each result merges into the assistant tool part that owns its
 // toolCallId, regardless of array position (the order-shuffle regression).

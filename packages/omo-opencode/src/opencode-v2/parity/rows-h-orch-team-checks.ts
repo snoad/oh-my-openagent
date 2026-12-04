@@ -28,7 +28,7 @@ import {
   toolContextOf,
 } from "./rows-h-orch-delegation-checks"
 
-// The team-mode harness of the wave-4 H-ORCH team rows (plan task 34): the
+// The team-mode harness of the wave-4 H-ORCH team rows: the
 // real engine boots with team_mode.enabled over a throwaway teams base dir,
 // the member prompt completes inside the fake store, and the twelve team_*
 // tools plus the four team-session-event handlers run over the client shim.

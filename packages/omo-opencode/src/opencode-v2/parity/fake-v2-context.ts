@@ -1,5 +1,4 @@
-// createFakeV2Context: the hermetic OpenCode 2 plugin ctx used by every later V2 test (tasks 12-35 of the
-// opencode-v2-compat plan). The ctx shape types live in fake-v2-context-shape.ts (re-exported below); the
+// createFakeV2Context: the hermetic OpenCode 2 plugin ctx used by every later V2 test. The ctx shape types live in fake-v2-context-shape.ts (re-exported below); the
 // domains come from the per-domain fake modules. Test hooks are prefixed __: __fire, __replay, __sessions,
 // __pushEvent, __calls, __storage, __scheduler. __calls records every domain method call as
 // "<domain>.<method>" with its arguments.

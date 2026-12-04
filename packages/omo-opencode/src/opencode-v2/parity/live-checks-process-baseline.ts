@@ -1,6 +1,6 @@
 import { fail, pass, readText, type LiveCheck, type LiveCheckContext } from "./live-check-context"
 
-// Live check L-14 (plan task 35): a plugin reload runs cleanup and the MCP
+// Live check L-14: a plugin reload runs cleanup and the MCP
 // child-process count returns to its baseline. The driver captures the
 // server's lsp-tools-mcp stdio children before the reload trigger and again
 // after the reload settled (the post-reload scenarios give the reconnects

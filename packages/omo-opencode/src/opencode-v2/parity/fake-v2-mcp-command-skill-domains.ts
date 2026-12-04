@@ -1,5 +1,5 @@
 // MCP, command and skill editor domains for the fake OpenCode 2 plugin
-// context, task 9 of the opencode-v2-compat plan. Local structural mirrors of
+// context. Local structural mirrors of
 // the pinned node_modules/@opencode/plugin 2.4.1 declarations (the SDK
 // editors expose effect-branded schema types that cannot be constructed
 // without the schema runtime). MCP is keyed by server name; the command editor

@@ -5,7 +5,7 @@ import {
   checkMonitorToolsAnswerThroughShim,
 } from "./rows-h-orch-monitor-checks"
 
-// Wave-4 H-ORCH monitor rows (plan task 35): the four monitor_* tools and the
+// Wave-4 H-ORCH monitor rows: the four monitor_* tools and the
 // output injector run over the OpenCode 2 client shim. The tools answer
 // through the real engine with monitor.enabled on; the injector admits the
 // batch through the prompt-async gate and defers while the parent reads busy

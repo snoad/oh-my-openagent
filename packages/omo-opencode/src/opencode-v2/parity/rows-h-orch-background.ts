@@ -7,7 +7,7 @@ import {
   checkInspectorSeesToolState,
 } from "./rows-h-orch-background-manager-checks"
 
-// Wave-4 H-ORCH background rows (plan task 31): background tasks and the
+// Wave-4 H-ORCH background rows: background tasks and the
 // parent wake run over the OpenCode 2 client shim. The spawn and the tools
 // drive the real engine task/background_output/background_cancel tools; the
 // wake dedupe, the abort and the inspector drive the real BackgroundManager

@@ -7,7 +7,7 @@ import { subscribeV2Events, type V2EventSubscriptionContext } from "./subscribe-
 import type { V1OutEvent } from "./v1-out-event"
 import type { V2IncomingEvent } from "./v2-event-payload"
 
-// Subscription loop of plan task 14: ctx.event.subscribe({ types: <all
+// Subscription loop ctx.event.subscribe({ types: <all
 // catalog sources>, signal }), per event translate then await onV1Event for
 // each result inside try/catch with error isolation, and a stop() that aborts
 // and awaits loop completion through an injectable timeout.

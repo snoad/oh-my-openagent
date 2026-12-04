@@ -2,7 +2,7 @@ import { registerCommandTransform, type CommandRegistrationContext } from "../re
 import type { V2AdapterRegistration } from "./adapters"
 import type { V2RuntimePluginContext } from "./start-v2-runtime"
 
-// Plan task 27: the command step joins the task-23 plan source (the skills
+// The command step joins the registration plan source (the skills
 // contribution rides inside it) and one recompute applies both at startup.
 // The plan source is the only caller of ctx.command.reload(); the static shim
 // context slice omits the host command and skill transforms, so the

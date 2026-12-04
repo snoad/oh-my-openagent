@@ -12,7 +12,7 @@ import {
   type LiveScenarioRun,
 } from "./live-check-context"
 
-// Strict L-03 (plan task 24): the registered agent set on the OpenCode 2
+// Strict L-03: the registered agent set on the OpenCode 2
 // host equals the V1 baseline agent set. The check asserts the ordered id
 // set, the per-agent mode/hidden flags and the built-in demotion against
 // fixtures/v1-baseline/agents.json (display names only for the plugin

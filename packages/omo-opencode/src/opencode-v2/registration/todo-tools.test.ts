@@ -33,7 +33,7 @@ function inlinePlanSource(): TodoToolPlanSource & {
   }
 }
 
-// Todo tools tests (plan task 29): the registered argument schema equals the
+// Todo tools tests: the registered argument schema equals the
 // V1 built-in contract, the execute results carry the V1 result text and the
 // host-provides gate registers nothing while the store substrate keeps
 // serving session metadata.

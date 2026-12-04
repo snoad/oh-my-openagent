@@ -7,7 +7,7 @@ import { sidebarViewFromState } from "./roster-view-model"
 import { themeOf } from "./roster-runtime"
 import type { TuiSetupContext } from "./tui-context-types"
 
-// The roster theme mapping (plan task 38 review follow-up): the pinned host
+// The roster theme mapping: the pinned host
 // hands the adapter a ResolvedTheme nested by category, while the reused V1
 // view model reads the flat V1 token names. These tests pin the host's own
 // V1 migration (v1-migrate.ts at v2.4.1) leaf per token, the accent step

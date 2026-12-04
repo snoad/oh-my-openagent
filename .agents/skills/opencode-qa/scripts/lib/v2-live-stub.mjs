@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// v2-live-stub.mjs - tiny stub API for the live runner self-test (plan task
-// 20). Serves canned responses from a directory: GET /api/plugin answers the
+// v2-live-stub.mjs - tiny stub API for the live runner self-test. Serves
+// canned responses from a directory: GET /api/plugin answers the
 // directory's plugin.json, GET /api/session/<id>/context answers
 // context-<id>.json. One-off Node server: `node v2-live-stub.mjs <port> <dir>`
 // Prints "v2-live-stub listening on <port>" once bound. GET /health -> ok.

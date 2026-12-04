@@ -1,4 +1,4 @@
-// Error taxonomy (plan task 33): the OpenCode 2 host reports SessionError
+// Error taxonomy: the OpenCode 2 host reports SessionError
 // objects ({ type, message, status?, response?, retryAfterMs? }, pinned in
 // @opencode/schema session-error.d.ts) on session.execution.failed and
 // session.step.failed, while the V1 fallback owners branch on V1 error names
@@ -112,7 +112,7 @@ export function classifyV2SessionError(error: V2SessionError): V2ErrorClass | un
 
 // Maps one host SessionError onto the V1 error object. Returns undefined for
 // anything that is not a structured SessionError (the translator drops those
-// payloads, unchanged from task 14).
+// payloads, unchanged from the event translation).
 export function mapV2SessionErrorToV1(value: unknown): V1SessionError | undefined {
   const error = readV2SessionError(value)
   if (error === undefined) return undefined

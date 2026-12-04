@@ -4,7 +4,7 @@ import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 import { markHook } from "../runtime/hook-markers"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 
-// registerRequestHookAdapters (plan task 18): bridges the OpenCode 2
+// registerRequestHookAdapters: bridges the OpenCode 2
 // session.hook("model.request") hook to the V1 engine's chat.headers handler.
 // The 2.4.1 host fires model.request for every request kind
 // (primary/compaction/title/generate) with mutable headers and no message

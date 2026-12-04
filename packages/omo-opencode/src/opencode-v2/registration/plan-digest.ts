@@ -3,8 +3,8 @@
 // per recompute lands in the plugin log naming every plan section's
 // added/modified/removed keys, a 4-hex content digest per section and the
 // recorded base sizes per domain. A live-host capture reads these lines to
-// show exactly which sections flip between consecutive recomputes (the
-// wave-3 reload-loop investigation); the switch is never set in production.
+// show exactly which sections flip between consecutive recomputes; the
+// switch is never set in production.
 
 import { log } from "../../shared"
 

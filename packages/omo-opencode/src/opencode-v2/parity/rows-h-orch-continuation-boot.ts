@@ -14,7 +14,7 @@ import { resetV2ProcessStateForTesting } from "../runtime/v2-runtime-deps"
 import { createFakeV2Context, type FakeV2Context, type FakeV2ContextOptions } from "./fake-v2-context"
 import { createFakeV2SideEffects } from "./fake-v2-side-effects"
 
-// The shared boot of the wave-4 H-ORCH continuation rows (plan task 32): the
+// The shared boot of the wave-4 H-ORCH continuation rows: the
 // real engine over the fake ctx with side-effect-free deps, the environment
 // isolated to a temp home so the machine's real goal/ulw state cannot leak
 // in, and an optional config override (the goal rows need goal.enabled).
@@ -121,7 +121,7 @@ export function continuationCompletionOptions(answer: string): {
   }
 }
 
-// Seeds the plugin todo store through session metadata (the task-29 store),
+// Seeds the plugin todo store through session metadata,
 // the way the registered todo tools write. The row stamp moves because the
 // shim snapshot cache keys on it.
 export async function seedSessionTodos(
@@ -169,7 +169,7 @@ export async function seedAssistantTurn(
 }
 
 // Fires the translated V1 idle event straight into the engine event handler,
-// the only continuation trigger (task 19): the V2 event loop's session.idle
+// the only continuation trigger: the V2 event loop's session.idle
 // path is the same handler, so the row drives the dispatch without the 5s
 // event-loop gates.
 export async function fireIdleEdge(booted: ContinuationBoot, sessionID: string): Promise<void> {
@@ -178,7 +178,7 @@ export async function fireIdleEdge(booted: ContinuationBoot, sessionID: string):
   } as Parameters<NonNullable<typeof booted.runtime.engine.event>>[0])
 }
 
-// Fires the host experimental.idle hook, the live 2.4 idle edge the task-32
+// Fires the host experimental.idle hook, the live 2.4 idle edge the idle-edge
 // bridge turns into the V1 idle event.
 export async function fireHostIdleHook(ctx: ContinuationBoot["ctx"], sessionID: string): Promise<void> {
   await ctx.__fire("session", "experimental.idle", { sessionID, background: [] })

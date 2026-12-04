@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
-// Shared context and helpers for the live parity runner (plan task 20). The
+// Shared context and helpers for the live parity runner. The
 // runner is a bun SCRIPT, not a test: every filesystem read goes through
 // node:fs and every API call through fetch, so the raw-Bun runtime audit
 // stays green. The shell driver writes the manifest; the checks below read
@@ -50,7 +50,7 @@ export type LiveManifest = {
     // capture taken after the host config change (L-16).
     readonly d?: LiveScenarioRun
     readonly e?: LiveScenarioRun
-    // task 32: i carries the pending-todo continuation run (L-12); j carries
+    // i carries the pending-todo continuation run (L-12); j carries
     // the explicit compaction run (L-25).
     readonly i?: LiveScenarioRun
     readonly j?: LiveScenarioRun
@@ -63,7 +63,7 @@ export type LiveManifest = {
   readonly sandboxOmoConfig?: string
   readonly sandboxPath?: string
   readonly isolation?: LiveIsolationReceipt
-  // task 35: the MCP child-process captures around the plugin reload (L-14)
+  // The MCP child-process captures around the plugin reload (L-14)
   readonly processBaseline?: {
     readonly beforeFile: string
     readonly afterFile: string

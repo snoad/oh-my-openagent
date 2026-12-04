@@ -1,5 +1,5 @@
-// Plugin, permission and shell domains for the fake OpenCode 2 plugin context, task 9 of the opencode-v2-compat
-// plan. Local structural mirrors of the pinned node_modules/@opencode/plugin 2.4.1 declarations: plugin.list
+// Plugin, permission and shell domains for the fake OpenCode 2 plugin context.
+// Local structural mirrors of the pinned node_modules/@opencode/plugin 2.4.1 declarations: plugin.list
 // serves the {location, data} envelope, permission fires the evaluate hook on assert and rejects on deny, and
 // shell is hook-only. The rpc and storage domains live in fake-v2-rpc-storage-domains.ts.
 

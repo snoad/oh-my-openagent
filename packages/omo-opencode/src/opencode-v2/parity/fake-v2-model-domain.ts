@@ -1,5 +1,5 @@
 // Model editor domain for the fake OpenCode 2 plugin context, split out of
-// fake-v2-provider-model-domains.ts for the 200-line file budget (task 28).
+// fake-v2-provider-model-domains.ts for the 200-line file budget.
 // Local structural mirror of the pinned node_modules/@opencode/plugin 2.4.1
 // ModelEditor: the editor owns model overrides and the default selection, and
 // its update consults the provider records exactly like get, so overrides and

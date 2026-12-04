@@ -6,11 +6,11 @@ import { createHostStateSnapshot } from "../registration/host-state-snapshot"
 import type { V1ConfigProjection } from "../registration/v1-config-projection"
 import { toastSinkFor } from "../rpc/channel-registry"
 
-// The non-session domains of the V2 client shim (plan task 12). tui.showToast
-// enqueues into the omo RPC channel sink for the ctx directory (plan task 36)
+// The non-session domains of the V2 client shim. tui.showToast
+// enqueues into the omo RPC channel sink for the ctx directory
 // and keeps the [opencode-v2] toast log marker for the no-TUI case; app.agents
 // and provider.list are built from ctx reads, config.get is served by the
-// host-state snapshot (plan task 22).
+// host-state snapshot.
 
 const TOAST_ROUTE = "/tui/show-toast"
 const AGENTS_ROUTE = "/agent"

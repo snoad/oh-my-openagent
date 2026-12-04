@@ -15,7 +15,7 @@ import { translateToolSnapshotPatch } from "./snapshot-tool-patches"
 import type { V1OutEvent } from "./v1-out-event"
 import { isRecord, numberField, stringField, type V2EventPayload } from "./v2-event-payload"
 
-// Routing of the snapshot-diff V2 sources (plan task 14): each event patches
+// Routing of the snapshot-diff V2 sources: each event patches
 // the session entries from its own payload when the payload carries the
 // identity a V1 consumer reads, and schedules a coalesced context() refresh
 // through the store when it does not. The session.tool.* cases live in

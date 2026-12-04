@@ -26,7 +26,7 @@ import {
   type CoverageSideEffects,
 } from "./hook-coverage-triggers"
 
-// Hook reachability ledger test (plan task 19). The real engine boots over
+// Hook reachability ledger test. The real engine boots over
 // the hermetic ctx with every composed hook record wrapped in an invocation
 // spy installed through the createHooks dep, the wave-2 adapter trigger set
 // plus the wave-4 surfaces (tool execution, context call, prompt admission,

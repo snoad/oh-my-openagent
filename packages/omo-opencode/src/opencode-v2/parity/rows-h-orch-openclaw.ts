@@ -4,7 +4,7 @@ import {
   checkOpenclawOffDispatchesNothing,
 } from "./rows-h-orch-openclaw-checks"
 
-// Wave-4 H-ORCH openclaw rows (plan task 35): the outbound dispatch runs over
+// Wave-4 H-ORCH openclaw rows: the outbound dispatch runs over
 // the OpenCode 2 event translation. The three translated session events POST
 // their mapped wakes (session-start, stop, session-end) to a local test
 // endpoint with the session id; with no openclaw config the same events

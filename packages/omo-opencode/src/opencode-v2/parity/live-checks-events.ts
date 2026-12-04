@@ -1,7 +1,7 @@
 import { fail, pass, readCapturedEvents, readText, type LiveCheck } from "./live-check-context"
 import { parseEventStats, statsEntryForDirectory } from "./live-check-stats"
 
-// Strict live checks for the event pipeline rows (plan task 20). L-11 and
+// Strict live checks for the event pipeline rows. L-11 and
 // L-24 depend on the translator stats lines that the runtime emits at
 // cleanup, so the cleanup-dependent assertions are evaluated in the POST
 // phase (after the driver stopped the server and copied the final logs) and

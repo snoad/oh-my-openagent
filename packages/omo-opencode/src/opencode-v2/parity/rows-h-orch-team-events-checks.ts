@@ -19,8 +19,8 @@ import {
   type TeamBoot,
 } from "./rows-h-orch-team-checks"
 
-// The team event handler check bodies of the wave-4 H-ORCH team rows (plan
-// task 34): the four direct handlers run inside the real V1 engine event
+// The team event handler check bodies of the wave-4 H-ORCH team rows: the
+// four direct handlers run inside the real V1 engine event
 // handler from the events the 2.4.1 translator synthesizes.
 
 const MEMBER_ERROR_TEXT = "team member parity boom"

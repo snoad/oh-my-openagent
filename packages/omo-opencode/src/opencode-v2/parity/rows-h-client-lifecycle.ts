@@ -4,7 +4,7 @@ import { createV2ClientShim } from "../client/v2-client-shim"
 import { callOps, newSession, row, rowSetup } from "./rows-h-client"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-1 H-CLIENT lifecycle rows (plan task 12): the session create/list/get/
+// Wave-1 H-CLIENT lifecycle rows: the session create/list/get/
 // delete/children/todo shim methods. Shares the H-CLIENT id space with
 // rows-h-client.ts and rows-h-client-misc.ts.
 

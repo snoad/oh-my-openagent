@@ -7,11 +7,11 @@ import type { PlanSource } from "./plan-source"
 import { guardReplayEditor } from "./replay-guard"
 import { toV2ToolDefinition, v1ToolMirrorOf, type SdkToolOptions, type V2ToolDefinition } from "./tool-codec"
 
-// registerToolTransform (plan task 25): registers ONE recompute step with
-// domain "tool" on the task-23 plan source. The tool set is the engine's own
+// registerToolTransform: registers ONE recompute step with
+// domain "tool" on the registration plan source. The tool set is the engine's own
 // ToolsRecord (engine.tool, already filtered by disabled_tools and
 // experimental.max_tools at engine start). The step calls
-// ctx.tool.transform(editor => ...) with the task-23 guard: the replay
+// ctx.tool.transform(editor => ...) with the replay guard: the
 // callback FIRST records the pristine editor.list() into the snapshot (before
 // any edit), then replaces a same-named host tool and otherwise adds (V1
 // parity: a plugin tool shadows a host tool of the same name, for example the
@@ -19,8 +19,8 @@ import { toV2ToolDefinition, v1ToolMirrorOf, type SdkToolOptions, type V2ToolDef
 // snippets the V1 way: engine["tool.definition"]({ toolID: name },
 // { description, parameters }) for every visible tool (skipping the host-only
 // name "invalid"), so toolSnippets and the todoDescriptionOverride hook match
-// V1. Tool steps run BEFORE the config pipeline inside a recompute (the
-// task-23 order), so agent prompts embed the final snippets. The step never
+// V1. Tool steps run BEFORE the config pipeline inside a recompute (the fixed
+// registration order), so agent prompts embed the final snippets. The step never
 // calls ctx.tool.reload(): the plan source reloads a domain only when its
 // plan section changed. The JSON Schema conversion happens at registration
 // time, never inside the synchronous transform callback.

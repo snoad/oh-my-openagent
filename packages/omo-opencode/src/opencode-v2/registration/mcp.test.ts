@@ -12,7 +12,7 @@ import { registerMcpTransform, type McpRegistrationEditor } from "./mcp"
 import { isValidServerConfig, toV2ServerConfig } from "./mcp-mapping"
 import type { PlanServerConfig } from "./registration-plan"
 
-// Registration tests for the MCP transform (plan task 26): every V1 config
+// Registration tests for the MCP transform: every V1 config
 // variant maps onto the pinned OpenCode 2 definition, the registered set
 // equals the V1 pipeline output on the same base over the real engine, and
 // replay is idempotent with the recorded pre-transform value surviving a

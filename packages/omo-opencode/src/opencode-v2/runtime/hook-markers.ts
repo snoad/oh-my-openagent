@@ -1,4 +1,4 @@
-// markHook (plan task 13): logs the "[opencode-v2] hook <name> fired" marker
+// markHook: logs the "[opencode-v2] hook <name> fired" marker
 // once per session per hook. The later adapter registrations call it on every
 // V1 handler invocation and the live runner greps the marker out of the
 // sandboxed plugin log as the "hook fired" proof.

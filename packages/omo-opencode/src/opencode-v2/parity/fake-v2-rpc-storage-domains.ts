@@ -1,4 +1,4 @@
-// Rpc and storage domains for the fake OpenCode 2 plugin context (task 9 of the opencode-v2-compat plan,
+// Rpc and storage domains for the fake OpenCode 2 plugin context,
 // split out of fake-v2-support-domains.ts). Local structural mirrors of the pinned
 // node_modules/@opencode/plugin 2.4.1 declarations: rpc dispatches call() to registered handlers, and
 // storage is a map with the SDK scan semantics (prefix + after cursor + limit).

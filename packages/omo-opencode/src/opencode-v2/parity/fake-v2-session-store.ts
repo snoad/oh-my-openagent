@@ -1,5 +1,5 @@
-// In-memory session store behind the fake OpenCode 2 ctx.session (task 9 of
-// the opencode-v2-compat plan). Method types are derived from the pinned
+// In-memory session store behind the fake OpenCode 2 ctx.session. Method
+// types are derived from the pinned
 // node_modules/@opencode/plugin 2.4.1 declarations through the sanctioned root
 // type import: the client-side session shapes are plain (unbranded) in 2.4.1,
 // so the fake returns values the SDK itself would return. Only the prompt
@@ -64,7 +64,7 @@ export type FakeSessionStore = {
   readonly sessions: ReadonlyMap<string, FakeSessionRecord>
 }
 
-// The V2 shim (plan task 12) stamps metadata.omo.internal = true on every
+// The V2 shim stamps metadata.omo.internal = true on every
 // admission it makes; the fake uses the same nested path to separate internal
 // continuations from real user prompts.
 function isInternalAdmission(metadata: PromptMetadata): boolean {

@@ -4,7 +4,7 @@ import { createV2ClientShim } from "../client/v2-client-shim"
 import { createFakeV2Context } from "./fake-v2-context"
 import { assistantEntry, userEntry } from "./rows-h-orch-delegation-continuation-checks"
 
-// The stale-snapshot check (plan task 30, live attempt-2 run 1): the V1 task
+// The stale-snapshot check: the V1 task
 // tool's sync poller fetches messages through the shim on its first poll,
 // which lands before the admitted execution finishes whenever the child runs
 // slower than one poll interval. The snapshot cache must notice the row

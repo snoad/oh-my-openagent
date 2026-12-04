@@ -5,11 +5,11 @@ import type { Hooks } from "@opencode-ai/plugin"
 import { createFakeV2Context } from "./fake-v2-context"
 import { hOrchBackgroundRows } from "./rows-h-orch-background"
 import { hOrchDelegationRows } from "./rows-h-orch-delegation"
-// task 34: team mode rows
+// Team mode rows
 import { hOrchTeamRows } from "./rows-h-orch-team"
-// task 32: todo continuation, compaction preservation, goal and ulw-loop rows
+// Todo continuation, compaction preservation, goal and ulw-loop rows
 import { hOrchContinuationRows } from "./rows-h-orch-continuation"
-// task 35: monitor, openclaw, Claude Code hooks and interactive bash rows
+// Monitor, openclaw, Claude Code hooks and interactive bash rows
 import { hOrchMonitorRows } from "./rows-h-orch-monitor"
 import { hOrchOpenclawRows } from "./rows-h-orch-openclaw"
 import { hOrchClaudeCodeHooksRows } from "./rows-h-orch-claude-code-hooks"
@@ -25,8 +25,8 @@ import type { V2Runtime } from "../runtime/stop-v2-runtime"
 import { hOrchFallbackRows } from "./rows-h-orch-fallback"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-HOOK compaction rows and the H-ORCH single-edge row (plan task
-// 19): the raw session.compaction.started event drives the V1 capture half,
+// Wave-2 H-HOOK compaction rows and the H-ORCH single-edge row: the raw
+// session.compaction.started event drives the V1 capture half,
 // the compaction hook feeds the captured context into the request system
 // parts without ever setting result, the ended event drives the restore half
 // exactly once, and one idle edge produces exactly one continuation-owner
@@ -166,16 +166,16 @@ export const hOrchRows: ParityRow[] = [
   ...hOrchBackgroundRows,
   ...hOrchFallbackRows,
   ...hOrchDelegationRows,
-  // task 34: team mode rows
+  // Team mode rows
   ...hOrchTeamRows,
-  // task 32: todo continuation, compaction preservation, goal and ulw-loop rows
+  // Todo continuation, compaction preservation, goal and ulw-loop rows
   ...hOrchContinuationRows,
-  // task 35: monitor rows
+  // Monitor rows
   ...hOrchMonitorRows,
-  // task 35: openclaw rows
+  // Openclaw rows
   ...hOrchOpenclawRows,
-  // task 35: Claude Code hooks rows
+  // Claude Code hooks rows
   ...hOrchClaudeCodeHooksRows,
-  // task 35: interactive bash rows
+  // Interactive bash rows
   ...hOrchInteractiveBashRows,
 ]

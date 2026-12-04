@@ -12,7 +12,7 @@ import {
 import { loadFixtureEvents } from "../parity/fake-v2-event-replay"
 import { classifyV2SessionError, mapV2SessionErrorToV1 } from "./error-taxonomy"
 
-// One hermetic test per recorded failure class (plan task 33): the exact
+// One hermetic test per recorded failure class: the exact
 // error payload the host-2.4.1 fixtures recorded maps onto the V1 error name,
 // and the real V1 readers branch the way the V1 handlers do on a V1 host.
 // The retry_on_errors list is the runtime-fallback default.

@@ -7,8 +7,8 @@ import {
   sessionIDOfFixture,
 } from "./rows-h-orch-fallback-drive"
 
-// The runtime-fallback check bodies of the wave-4 H-ORCH fallback rows (plan
-// task 33): the rate-limit execution fires the runtime-fallback retry exactly
+// The runtime-fallback check bodies of the wave-4 H-ORCH fallback rows: the
+// rate-limit execution fires the runtime-fallback retry exactly
 // once across ten host retry statuses plus one synthesized failure, and the
 // first-prompt watchdog arms on the translated user message of a silent
 // subagent and fires on the injectable test clock exactly once.

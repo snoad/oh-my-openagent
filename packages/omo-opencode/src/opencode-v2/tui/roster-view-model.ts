@@ -5,7 +5,7 @@ import type { SidebarView } from "../../features/tui-sidebar/state-types"
 import type { OmoStateSections } from "../rpc/contract"
 import type { RosterTheme } from "./roster-types"
 
-// The pure half of the V2 sidebar roster (plan task 38): the omo.state()
+// The pure half of the V2 sidebar roster: the omo.state()
 // sections become the V1 SidebarView through the existing computeView, and a
 // rejected state read becomes one error row. The idle roster rows are passed
 // through in the server's order (resolveRoster sorts on the engine side);

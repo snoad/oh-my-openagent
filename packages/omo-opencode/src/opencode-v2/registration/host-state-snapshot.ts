@@ -1,9 +1,8 @@
-// Host state snapshot as the V1 base config (task 22 of the
-// opencode-v2-compat plan). The projection is built from the PRISTINE
+// Host state snapshot as the V1 base config. The projection is built from the PRISTINE
 // pre-transform host state: on OpenCode 2 a domain read reflects every
 // registration applied so far, including this plugin's own transforms, so a
 // base read taken after the first registration would poison every later diff.
-// Each domain transform of tasks 24 to 28 therefore hands the snapshot the
+// Each domain transform therefore hands the snapshot the
 // value it saw at replay time BEFORE its own edits through record(), and
 // get()/refresh() fall back to the ctx domain reads only for domains whose
 // value was never recorded (first start). A recorded value is never re-read

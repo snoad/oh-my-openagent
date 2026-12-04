@@ -5,7 +5,7 @@ import { runEntryHashRule, runFileSizeRule, runNamingRule, type BoundaryRuleResu
 import { defineGroup, type ParityRow } from "./rows"
 
 // Wave-0 boundary rows. The six rows map one-to-one onto the boundary rules
-// (a) to (f) of the opencode-v2-compat plan; each check runs the real rule
+// (a) to (f); each check runs the real rule
 // from v2-boundary-imports.ts / v2-boundary-rules.ts, so the matrix exercises
 // the same assertions as V2/v2-boundary.test.ts. The budget mirrors
 // SRC/shared/prompt-async-route-audit.test.ts for the TypeScript native parse.

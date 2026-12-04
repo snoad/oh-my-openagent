@@ -5,7 +5,7 @@ import { createPlanSource, type PlanSource } from "../registration/plan-source"
 import { createFakeV2Context, type FakeV2Context } from "./fake-v2-context"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-3 H-REG MCP rows (plan task 26): every V1 config variant maps onto the
+// Wave-3 H-REG MCP rows: every V1 config variant maps onto the
 // pinned OpenCode 2 definition, the registered set equals the V1 pipeline
 // output on the same base, replay is idempotent and the recorded
 // pre-transform value survives a reload-triggered recompute without a ctx

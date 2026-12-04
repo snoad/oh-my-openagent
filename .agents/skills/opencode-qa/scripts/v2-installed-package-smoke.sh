@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# v2-installed-package-smoke.sh - live row L-19 (plan task 42): the
+# v2-installed-package-smoke.sh - live row L-19: the
 # installed-package smoke on a shared-machine layout.
 #
 # Flow (everything under the QA sandbox libraries; the real machine is never

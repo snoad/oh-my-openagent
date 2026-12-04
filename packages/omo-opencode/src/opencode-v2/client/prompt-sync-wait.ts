@@ -2,7 +2,7 @@ import { ensureAdmissionStarted } from "./admission-start-watchdog"
 import { isSessionExecutionSettled, type SessionLivenessInfo } from "./session-methods"
 import type { V2ShimContext } from "./shim-context"
 
-// The synchronous admission wait of the V1 prompt shim (plan task 30). It is
+// The synchronous admission wait of the V1 prompt shim. It is
 // deterministic against the admission that caused it: the 2.4.1 host stamps
 // time.busy only after the admission call has returned (continuation
 // samples: 2 ms after the second prompt started the row still read the

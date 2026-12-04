@@ -6,7 +6,7 @@ import { captureConsoleLines } from "../parity/fake-v2-engine"
 import { createRuntimeDeps, resetV2ProcessStateForTesting, v2ProcessSnapshot } from "./v2-runtime-deps"
 import { defaultPluginModuleDeps } from "../../testing/create-plugin-module"
 
-// The D-9 DI override object of the OpenCode 2 runtime (plan task 13): it
+// The D-9 DI override object of the OpenCode 2 runtime: it
 // overrides exactly the agreed keys, wraps the config chain so
 // auto-update-checker is always disabled (LIM-18), re-implements the plugin
 // detectors over the listed OpenCode 2 plugins, memoizes the startup

@@ -1,9 +1,8 @@
-// Ordered recompute step registry (task 23): the fixed pipeline order the
-// registration plan recomputes through. Tools and tool snippets (plan task
-// 25) run first so their data exists before the V1 config pipeline embeds
-// them into the agent prompts; the config pipeline step (this task) runs
-// second; the agent transform of task 24 and the remaining domains of tasks
-// 26 to 28 plug in after it through registerStep.
+// Ordered recompute step registry: the fixed pipeline order the
+// registration plan recomputes through. Tools and tool snippets run first so
+// their data exists before the V1 config pipeline embeds them into the agent
+// prompts; the config pipeline step runs second; the agent transform and the
+// remaining domains plug in after it through registerStep.
 
 import type { V1ConfigProjection } from "./v1-config-projection"
 import type { RegistrationPlan, PlanDomain } from "./registration-plan"
@@ -23,7 +22,7 @@ export type PlanStepRunInput = {
   // False on a settled recompute: the step still records its pristine base
   // (that read is what detects a foreign host change) but must not write the
   // editors, because the host republishes the mutations as *.updated events
-  // and would arm the debounce forever (the wave-3 echo loop).
+  // and would arm the debounce forever.
   readonly apply: boolean
 }
 

@@ -13,7 +13,7 @@ import { updateSessionMetadata, writeSessionTodos } from "../registration/todo-s
 import { registerTodoTools, type TodoToolPlanSource } from "../registration/todo-tools"
 import { createV2ClientShim } from "../client/v2-client-shim"
 
-// Engine-level checks for the wave-3 H-REG todo rows (plan task 29): the
+// Engine-level checks for the wave-3 H-REG todo rows: the
 // host-provides gate over a seeded host tool, and the V1 hook contract
 // (todoDescriptionOverride + tasksTodowriteDisabler) driven through the real
 // engine's composed handlers.

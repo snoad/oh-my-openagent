@@ -10,7 +10,7 @@ import type { BtwUiView } from "./btw-side-types"
 export type { FakeBtwMessageSeed, FakeBtwSessionSeed } from "./btw-side-fake-domains"
 
 // The hand-written fake OpenCode 2 TUI host for the btw-side module tests and
-// the H-TUI-BTW parity rows (task 39): a recording structural double of the
+// the H-TUI-BTW parity rows: a recording structural double of the
 // pinned context members the module consumes (keymap layers, slot claims,
 // router, dialog, toasts) assembled over the data and rpc doubles in
 // btw-side-fake-domains.ts. No module mocks, no timers: the rpc methods

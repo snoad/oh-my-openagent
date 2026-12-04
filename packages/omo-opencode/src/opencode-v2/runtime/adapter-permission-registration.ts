@@ -1,8 +1,8 @@
 import { permissionStep } from "../registration/permissions"
 import type { V2AdapterRegistration } from "./adapters"
 
-// Plan task 27: the permission step joins the task-23 plan source. The
-// per-agent rules are already complete on the agent items (the task-24
+// The permission step joins the registration plan source. The
+// per-agent rules are already complete on the agent items (the
 // builder renders them through the one owner in registration/permissions.ts
 // with the plan's global tools map), so this step carries no editor work: it
 // reports the plan's unmappable glob tool rules once per registration

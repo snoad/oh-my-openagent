@@ -1,15 +1,15 @@
-// MCP registration (task 26 of the opencode-v2-compat plan): one recompute
+// MCP registration: one recompute
 // step, domain "mcp", that replays the registration plan's mcp section (the
 // V1 config.mcp diff the pipeline produced) onto the OpenCode 2 mcp editor.
 // Inside the transform callback the pristine pre-edit editor value is
-// recorded into the task-22 snapshot FIRST (as plain name/config pairs,
+// recorded into the base snapshot FIRST (as plain name/config pairs,
 // before any edit), then every added and modified plan entry maps onto the
 // pinned Mcp.ServerConfig union, passes the completeness guard and lands
 // through editor.set; removed ids go through editor.remove. ctx.mcp.reload()
-// is never called here: the task-23 plan source reloads the domain once when
+// is never called here: the registration plan source reloads the domain once when
 // the step registers and afterwards only when the plan's mcp section changed.
 // An entry the V2 union cannot express is skipped with one log line naming
-// the server and reported through the reporter (the task-28 rule), while the
+// the server and reported through the reporter, while the
 // other servers still register.
 
 import { log } from "../../shared"

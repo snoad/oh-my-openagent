@@ -12,11 +12,11 @@ import { computeRegistrationPlan } from "../registration/project-config"
 import { createFakeV2Context } from "./fake-v2-context"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-3 H-HOOK row for the `config` handler (plan task 23): the REAL V1
+// Wave-3 H-HOOK row for the `config` handler: the REAL V1
 // pipeline (SRC/plugin-handlers/config-handler.ts plus the agent prompt
-// rewrite) runs over the task-22 snapshot projection of the fixture ctx
+// rewrite) runs over the base snapshot projection of the fixture ctx
 // through computeRegistrationPlan. The hermetic atlas model override mirrors
-// the documented keyless-sandbox fix (task 3: model resolution otherwise
+// the documented keyless-sandbox constraint: model resolution otherwise
 // skips atlas).
 
 const CANONICAL_AGENTS = ["sisyphus", "hephaestus", "prometheus", "atlas"] as const

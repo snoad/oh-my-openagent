@@ -5,8 +5,8 @@ import { diffSnapshots } from "./snapshot-diff"
 import type { V2EventFetchStats } from "./event-stats"
 import type { V1OutEvent, WritableV1SessionInfo } from "./v1-out-event"
 
-// Per-session snapshot store (plan task 14): holds the V2 session entries,
-// the V1 mirror the task-11 codec produces over them, and the session info
+// Per-session snapshot store: holds the V2 session entries,
+// the V1 mirror the event codec produces over them, and the session info
 // registry. patch() returns the differences as V1 events; refresh requests
 // for one session coalesce so N events cause one ctx.session.context call
 // through the injectable scheduler; at most 64 sessions stay cached with the

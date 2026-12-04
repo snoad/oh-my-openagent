@@ -1,6 +1,6 @@
 import { existsSyncSafe, fail, pass, type LiveCheck } from "./live-check-context"
 
-// L-15 (post phase, plan task 20): leak-based isolation. Unrelated sessions
+// L-15 (post phase): leak-based isolation. Unrelated sessions
 // created by other processes during the run must NOT fail the row (their
 // directories are recorded as ambient). A real leak FAILs: any real-DB
 // session row whose directory lies inside the sandbox, a sandbox directory

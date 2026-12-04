@@ -1,5 +1,5 @@
-// The plan-contribution appliers of the provider and model registration
-// (task 28). The provider applier adds or merges each plan.provider entry
+// The plan-contribution appliers of the provider and model registration.
+// The provider applier adds or merges each plan.provider entry
 // with the editor.add({ info, models }) shape; the model applier writes the
 // expressible overrides onto present models, disables the whitelist and
 // blacklist restrictions and applies the plan.model default. Every built item
@@ -7,7 +7,7 @@
 // entry is skipped and reported through the LIM-21 unsupported-entry
 // reporter, so the host never sees a partial Model.Info / Provider.Info (the
 // host reads time.released in its model sort and crashes on entries without
-// it). The record converters build the task-22 snapshot values from the
+// it). The record converters build the base snapshot values from the
 // pre-edit editor state.
 
 import type {

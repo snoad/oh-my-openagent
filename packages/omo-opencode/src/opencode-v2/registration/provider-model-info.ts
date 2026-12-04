@@ -1,5 +1,5 @@
 // The real OpenCode 2 SDK item types and the named brand helpers for the
-// provider and model registration (task 28 repair). The pinned 2.4.1
+// provider and model registration (the completeness repair). The pinned 2.4.1
 // @opencode/schema makes every registration item field required (Model.Info
 // carries time.released, cost, status, enabled, limit, capabilities, variants;
 // Provider.Info carries activation and package), so the registration mirrors

@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test"
 import { createFakeV2Context } from "../parity/fake-v2-context"
 import { OMO_TODOS_METADATA_KEY, readSessionTodos, updateSessionMetadata, writeSessionTodos } from "./todo-store"
 
-// Todo store tests (plan task 29): the metadata merge never overwrites other
+// Todo store tests: the metadata merge never overwrites other
 // keys, two concurrent updateSessionMetadata calls both land (no lost update,
 // ordered by explicit promises) and the todo roundtrip keeps the V1 Todo shape
 // with deterministic ids.

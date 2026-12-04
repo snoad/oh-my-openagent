@@ -1,4 +1,4 @@
-// Tool name aliases (plan task 15): maps the OpenCode 2 tool names carried by
+// Tool name aliases: maps the OpenCode 2 tool names carried by
 // the tool hook events to the V1 names the engine's hooks key on. The
 // classification table covers every tool of the recorded host-2.4.1 fixture
 // (parity/fixtures/host-2.4.1/tools.json): shell routes to the V1 bash name so
@@ -16,7 +16,7 @@ export type V2ToolNameClassification =
   | { readonly v2: string; readonly kind: "no-v1-equivalent" }
 
 // One classification per tool of the host-2.4.1 tools.json fixture. The V1
-// name universe is the task-3 v1-baseline tool list: no V1 execute,
+// name universe is the v1-baseline tool list: no V1 execute,
 // generate_image, generate_video or websearch exists, and the V1 names for
 // shell/patch/subagent hook behavior are bash/edit/task.
 export const V2_TOOL_NAME_CLASSIFICATIONS: readonly V2ToolNameClassification[] = [

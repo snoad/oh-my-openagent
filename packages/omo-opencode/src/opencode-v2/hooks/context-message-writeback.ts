@@ -5,7 +5,7 @@ import type { V1MessageWithParts } from "../client/shape-codec-types"
 import type { V2HookContextEvent, V2HookMessage } from "./context-message-codec"
 
 // Id-keyed write-back of the V1 messages-transform output onto the OpenCode 2
-// context payload (plan task 17). The upstream bug class this module exists
+// context payload. The upstream bug class this module exists
 // for: an index-based write-back moved an assistant's reasoning and tool-call
 // parts into the tool message and every provider rejected the request
 // (issues #9389, PR #9391). Keying follows the recorded host payload

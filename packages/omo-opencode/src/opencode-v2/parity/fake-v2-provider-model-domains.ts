@@ -1,5 +1,5 @@
-// Provider and model editor domains for the fake OpenCode 2 plugin context, task 9 of the opencode-v2-compat
-// plan. Local structural mirrors of the pinned node_modules/@opencode/plugin 2.4.1 declarations: the provider
+// Provider and model editor domains for the fake OpenCode 2 plugin context.
+// Local structural mirrors of the pinned node_modules/@opencode/plugin 2.4.1 declarations: the provider
 // editor owns the provider records (with their model maps), the model editor owns model overrides and the
 // default selection, and its provider view reads the same records before model transforms (ModelEditor.provider).
 
@@ -13,12 +13,12 @@ import { createModelEditor, type FakeModelDomain, type FakeModelEditor } from ".
 import type { FakeHookRegistry, FakeRegistration } from "./fake-v2-registry"
 import type { RegisteredModelInfo, RegisteredProviderInfo } from "../registration/provider-model"
 
-// Provider editor domain for the fake OpenCode 2 plugin context, task 9 of
-// the opencode-v2-compat plan. The fake carries the REAL pinned registration
+// Provider editor domain for the fake OpenCode 2 plugin context. The fake
+// carries the REAL pinned registration
 // item types (MutableProviderInfo / MutableModelInfo over @opencode/plugin
 // 2.4.1): a fake whose item types make every field optional proves nothing
 // about entry completeness, which is how the missing Model.Info time field
-// slipped through to the host (task 28 repair).
+// slipped through to the host (the completeness repair).
 
 export type FakeProviderInfo = RegisteredProviderInfo
 

@@ -27,9 +27,8 @@ export type V2Limit = {
   gracefulCheck?: () => void | Promise<void>
 }
 
-// LAW (opencode-v2-compat plan, task 5): a limit id NOT seeded here may never
-// be added. A newly discovered gap is stop-and-report BLOCKED, not a new limit.
-// Task 43 closes the ledger: each entry is removed when its wave reached parity
+// LAW: a limit id NOT seeded here may never be added. A newly discovered gap is stop-and-report BLOCKED, not a new limit.
+// The close checks retire each entry: it is removed when its wave reached parity
 // or set to confirmed with apiEvidence resolvable from
 // node_modules/@opencode/plugin/dist (the schema declarations cited through
 // the pinned plugin package's own dependencies) plus a passing gracefulCheck.
@@ -42,7 +41,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-9", "IS-13"],
     reason:
-      "TUI raw key interception and pixel-level parity: V1 intercepted renderer._internalKeyInput keypress plus renderer.stdin data bytes and keymap.intercept raw/key sequences and registered {key,cmd} binding layers (features/btw-side/tui-keymap.ts:70-114), and the inline enter interception read the prompt draft (tui-keymap.ts:185-197); the pinned 2.4.1 TUI context offers only reactive keymap layers with commands carrying bind/palette/slash (tui/context.d.ts Keymap.layer, L343-420), no raw-key seam, no key consumption, no clearPendingSequence, no prompt-content accessor and no foreign dialog-open accessor, so the btw port drives commands through one keymap layer, replaces the inline enter interception with the btw slash command, always returns false so the host continues the dispatch, tracks only its own dialog state and claims pixel parity is out of scope (task 39)",
+      "TUI raw key interception and pixel-level parity: V1 intercepted renderer._internalKeyInput keypress plus renderer.stdin data bytes and keymap.intercept raw/key sequences and registered {key,cmd} binding layers (features/btw-side/tui-keymap.ts:70-114), and the inline enter interception read the prompt draft (tui-keymap.ts:185-197); the pinned 2.4.1 TUI context offers only reactive keymap layers with commands carrying bind/palette/slash (tui/context.d.ts Keymap.layer, L343-420), no raw-key seam, no key consumption, no clearPendingSequence, no prompt-content accessor and no foreign dialog-open accessor, so the btw port drives commands through one keymap layer, replaces the inline enter interception with the btw slash command, always returns false so the host continues the dispatch, tracks only its own dialog state and claims pixel parity is out of scope",
     apiEvidence: "tui/context.d.ts#L343-420",
     gracefulCheck: () => {
       const packageJsonPath = Bun.resolveSync("@opencode/plugin/package.json", import.meta.dir)
@@ -61,7 +60,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-8", "IS-13"],
     reason:
-      "V1 session.summarize semantics: the session domain exposes compact only and the compact input names no model, so the V1 summarize-model selection is not expressible; the shim routes summarize to the session's own model (task 12, client/session-methods.ts)",
+      "V1 session.summarize semantics: the session domain exposes compact only and the compact input names no model, so the V1 summarize-model selection is not expressible; the shim routes summarize to the session's own model (client/session-methods.ts)",
     apiEvidence: "promise/session.d.ts#L214",
     gracefulCheck: lim5SummarizeModelCheck,
   },
@@ -70,7 +69,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-10", "IS-13"],
     reason:
-      "omo run on an OpenCode 2 host: the V1 SDK session/event surface omo run drives has no OpenCode 2 counterpart, so omo run refuses with one clear message naming opencode run and a non-zero exit before any config load or server start (task 42; live refusal evidence EV/task-42/run-guard.txt)",
+      "omo run on an OpenCode 2 host: the V1 SDK session/event surface omo run drives has no OpenCode 2 counterpart, so omo run refuses with one clear message naming opencode run and a non-zero exit before any config load or server start",
     apiEvidence: "promise/session.d.ts#L214",
     gracefulCheck: lim6RunGuardCheck,
   },
@@ -79,7 +78,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-5", "IS-17", "IS-13"],
     reason:
-      "plugin config resolved per plugin instance location: the host creates one plugin instance per location (one setup per ctx.location), so startup migrations and config reads key on the instance directory (plan task 13, D-9)",
+      "plugin config resolved per plugin instance location: the host creates one plugin instance per location (one setup per ctx.location), so startup migrations and config reads key on the instance directory (D-9)",
     apiEvidence: "promise/plugin.d.ts#L28",
     gracefulCheck: lim7PerInstanceLocationCheck,
   },
@@ -97,7 +96,7 @@ export const V2_LIMITS: V2Limit[] = [
     id: "LIM-11",
     status: "confirmed",
     is: ["IS-8", "IS-13"],
-    reason: "todos live in plugin session metadata, so host todo surfaces do not show them (task 29)",
+    reason: "todos live in plugin session metadata, so host todo surfaces do not show them",
     apiEvidence: "promise/session.d.ts#L214",
     gracefulCheck: lim11TodoSubstrateCheck,
   },
@@ -106,7 +105,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-4", "IS-13"],
     reason:
-      "compaction context injection: on the live host the compaction hook fires before the plugin compaction.started capture (EV/task-32/live-run-13 serve.out order), so the captured context cannot ride the hook's event.system; capture, restore and autocontinue still run (task 19, live row L-25)",
+      "compaction context injection: on the live host the compaction hook fires before the plugin compaction.started capture, so the captured context cannot ride the hook's event.system; capture, restore and autocontinue still run (live row L-25)",
     apiEvidence: "promise/session.d.ts#L51-L54",
     gracefulCheck: lim12CompactionCarryCheck,
   },
@@ -115,7 +114,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-2", "IS-13"],
     reason:
-      "agent list order: the host lists agents in insertion order (default agent first, then the pre-existing host agents, plugin registrations interleaved by editor update re-insertion), so GET /api/agent order never equals the V1 baseline order; the L-03 order assertion holds the reduced guarantee (default agent leads, omo ids in canonical order, host ids keep their before-capture relative order) instead (live evidence 20261127 task-28/live: captured order sisyphus,build,general,explore,compaction,title,summary,plan,hephaestus,prometheus,atlas,librarian,metis,momus,multimodal-looker,oracle,sisyphus-junior). apiEvidence: promise/agent.d.ts L5-L11 declares the AgentEditor surface list/get/default/update/remove only; update on a missing id inserts at the end and there is no reorder or insert-at operation, so a registration cannot impose the V1 list order without removing and re-adding host agents (evidence attached by task 24)",
+      "agent list order: the host lists agents in insertion order (default agent first, then the pre-existing host agents, plugin registrations interleaved by editor update re-insertion), so GET /api/agent order never equals the V1 baseline order; the L-03 order assertion holds the reduced guarantee (default agent leads, omo ids in canonical order, host ids keep their before-capture relative order) instead (captured order sisyphus,build,general,explore,compaction,title,summary,plan,hephaestus,prometheus,atlas,librarian,metis,momus,multimodal-looker,oracle,sisyphus-junior). apiEvidence: promise/agent.d.ts L5-L11 declares the AgentEditor surface list/get/default/update/remove only; update on a missing id inserts at the end and there is no reorder or insert-at operation, so a registration cannot impose the V1 list order without removing and re-adding host agents",
     apiEvidence: "promise/agent.d.ts#L5-L11",
     gracefulCheck: () => {
       if (!existsSync(`${import.meta.dir}/fixtures/v1-baseline/agents.json`)) {
@@ -128,7 +127,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-4", "IS-13"],
     reason:
-      "the auto-update-checker hook is inert on OpenCode 2: the host updates version-following plugins itself and offers the plugin no update surface (list only), so the runtime wraps the config chain to force-disable the hook (plan task 13, D-9; hooks/hook-coverage.ts)",
+      "the auto-update-checker hook is inert on OpenCode 2: the host updates version-following plugins itself and offers the plugin no update surface (list only), so the runtime wraps the config chain to force-disable the hook (D-9; hooks/hook-coverage.ts)",
     apiEvidence: "promise/plugin.d.ts#L49",
     gracefulCheck: lim18AutoUpdateInertCheck,
   },
@@ -137,7 +136,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-4", "IS-13"],
     reason:
-      "Code Mode tool calls: a call with codemode true passes through under the OpenCode 2 name, so the name-keyed V1 guards do nothing for it; the codemode alias table stays empty until a host naming is captured (task 15)",
+      "Code Mode tool calls: a call with codemode true passes through under the OpenCode 2 name, so the name-keyed V1 guards do nothing for it; the codemode alias table stays empty until a host naming is captured",
     apiEvidence: "promise/tool.d.ts#L35-L62",
     gracefulCheck: lim19CodemodePassthroughCheck,
   },
@@ -145,7 +144,7 @@ export const V2_LIMITS: V2Limit[] = [
     id: "LIM-15",
     status: "confirmed",
     is: ["IS-2", "IS-13"],
-    reason: "V1 glob tool rules: literal action strings have no pattern match; the context hook hides them (task 27)",
+    reason: "V1 glob tool rules: literal action strings have no pattern match; the context hook hides them",
     apiEvidence: "../../../@opencode/schema/dist/agent.d.ts#L115-L119",
     gracefulCheck: lim15PermissionProjectionCheck,
   },
@@ -154,7 +153,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-5", "IS-13"],
     reason:
-      "V1 provider model entries the OpenCode 2 model schema cannot express: the V1 per-model cost object and the per-model provider.npm override have no OpenCode 2 model-info counterpart, so catalog entries register without them and entries that carry none of the expressible fields (name, limit, modalities, tool_call, temperature, options, headers) are skipped with one log line naming the entry (task 28)",
+      "V1 provider model entries the OpenCode 2 model schema cannot express: the V1 per-model cost object and the per-model provider.npm override have no OpenCode 2 model-info counterpart, so catalog entries register without them and entries that carry none of the expressible fields (name, limit, modalities, tool_call, temperature, options, headers) are skipped with one log line naming the entry",
     apiEvidence: "../../../@opencode/schema/dist/model.d.ts#L507-L539",
     gracefulCheck: lim21UnsupportedEntryCheck,
   },
@@ -176,7 +175,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-5", "IS-13"],
     reason:
-      "the system bytes of the hidden host built-ins compaction, summary and title are host-owned: the plugin preserves them (the name_only replay path never writes system), so the live prompts carry the 2.4.1 host's own bytes while the V1 baseline carries the V1 host's own bytes. Captured 20261127 (before+after, task-24-25/live L-03.txt): 6 diff lines, exactly those agents' system bytes; every agent whose prompt the pipeline produces matches the regenerated baseline byte-for-byte minus the per-process model-core ref. Live row L-03 names this limit for each native hidden row instead of printing the diff",
+      "the system bytes of the hidden host built-ins compaction, summary and title are host-owned: the plugin preserves them (the name_only replay path never writes system), so the live prompts carry the 2.4.1 host's own bytes while the V1 baseline carries the V1 host's own bytes. Captured 20261127 (before+after): 6 diff lines, exactly those agents' system bytes; every agent whose prompt the pipeline produces matches the regenerated baseline byte-for-byte minus the per-process model-core ref. Live row L-03 names this limit for each native hidden row instead of printing the diff",
     apiEvidence: "promise/agent.d.ts#L12-L16",
     gracefulCheck: () => {
       const prompts = `${import.meta.dir}/fixtures/v1-baseline/agent-prompts.json`
@@ -192,7 +191,7 @@ export const V2_LIMITS: V2Limit[] = [
     status: "confirmed",
     is: ["IS-14", "IS-13"],
     reason:
-      "live OpenCode 2 parity is automated on Linux only: the parity workflow runs one ubuntu job and the sandbox driver needs tmux and a headless host, so macOS and Windows run the hermetic rows only and live parity there is manual QA with the same scripts (IS-14; task 41 workflow)",
+      "live OpenCode 2 parity is automated on Linux only: the parity workflow runs one ubuntu job and the sandbox driver needs tmux and a headless host, so macOS and Windows run the hermetic rows only and live parity there is manual QA with the same scripts (IS-14)",
     ciEvidence: ".github/workflows/opencode-v2-parity.yml#L32-L34",
     gracefulCheck: vl1LinuxOnlyCheck,
   },

@@ -1,7 +1,7 @@
 import { installRuntimeFallbackTestClock } from "../../hooks/runtime-fallback/test-timeout-clock.test-support"
 import type { V1OutEvent } from "../events/v1-out-event"
 
-// Shared harness pieces of the wave-4 H-ORCH fallback drive (plan task 33):
+// Shared harness pieces of the wave-4 H-ORCH fallback drive:
 // the recording client factory and the clock-drain helpers. The
 // prompt-async gate settles captured-clock timers, so the V1 owner drive and
 // the injectable test clock advance concurrently.

@@ -2,7 +2,7 @@ import { registerTodoTools, type TodoToolEditor } from "../registration/todo-too
 import type { V2Runtime } from "./stop-v2-runtime"
 import type { V2RuntimePluginContext } from "./start-v2-runtime"
 
-// Plan task 29: the plugin todo tools register once at adapter time (they are
+// The plugin todo tools register once at adapter time (they are
 // not config-driven, so no plan-source recompute step is needed). The static
 // shim ctx slice omits session.update and the host tool transform, so the
 // registration narrows the ctx to the update-capable view at this one

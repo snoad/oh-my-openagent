@@ -5,7 +5,7 @@ import { createSessionLifecycleMethods } from "./session-methods"
 import type { V2ShimContext } from "./shim-context"
 import type { V1ClientShimSurface } from "./v1-client-surface"
 
-// createV2ClientShim (plan task 12): the OpenCode 2 ctx dressed as the V1
+// createV2ClientShim: the OpenCode 2 ctx dressed as the V1
 // client surface the engine calls. Every method routes to the pinned 2.4.1
 // domains and answers in the V1 result envelope; the object satisfies the
 // SDK-derived V1ClientShimSurface so the seam is type-checked. Unsupported

@@ -22,7 +22,7 @@ import {
 } from "./rows-h-orch-fallback-harness"
 import type { V1OutEvent } from "../events/v1-out-event"
 
-// The drive harness of the wave-4 H-ORCH fallback rows (plan task 33): one
+// The drive harness of the wave-4 H-ORCH fallback rows: one
 // recorded host-2.4.1 failure fixture replays through the real translator and
 // every resulting V1 event drives the real V1 owner chain (createEventHandler
 // with the real model-fallback, runtime-fallback and anthropic-recovery

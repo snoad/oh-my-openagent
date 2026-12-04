@@ -1,12 +1,12 @@
 import { apiJson } from "./live-check-api"
 import { fail, pass, readText, type LiveCheck, type LiveCheckContext, type LiveScenarioRun } from "./live-check-context"
 
-// Strict L-09 (plan task 20): the scenario B read tool result carries a
+// Strict L-09: the scenario B read tool result carries a
 // hashline LINE# tag in its model-visible content text, and the scenario C
 // cat call was VETOED by the V1 bashFileReadGuard: state.status is "error",
 // the guard WARNING_MESSAGE appears byte-for-byte in the error text and no
 // line of the scenario file content leaks into the content or error text.
-// Real 2.4.1 shapes (task-20 runtime capture): a completed read carries
+// Real 2.4.1 shapes (runtime capture): a completed read carries
 // state.content as [{type:"text",text:"1#NS|..."}]; a vetoed call carries
 // {"status":"error","content":null,"error":{"type":"unknown","message":"..."}}.
 // The evidence quotes status, error and content verbatim.

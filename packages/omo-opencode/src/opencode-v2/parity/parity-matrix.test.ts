@@ -5,7 +5,7 @@ import { LANDED_WAVES } from "./lan"
 import { ALL_IS_IDS, PARITY_ROWS } from "./rows"
 import { V2_LIMITS } from "./v2-limits"
 
-// task 35: the landed-row sweep boots the real engine per row across every
+// The landed-row sweep boots the real engine per row across every
 // wave-4 group, which outgrew the 30s ledger default.
 setDefaultTimeout(process.platform === "win32" ? 240_000 : 180_000)
 

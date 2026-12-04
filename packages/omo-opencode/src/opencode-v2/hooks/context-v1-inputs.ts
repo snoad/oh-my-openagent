@@ -1,8 +1,7 @@
 import type { ProviderContext } from "@opencode-ai/plugin"
 import type { Model, Provider, UserMessage } from "@opencode-ai/sdk"
 
-// Honest V1 hook payload stubs for the OpenCode 2 context adapter (plan task
-// 17). The V2 context hook only carries Model.Ref {id, providerID}, so the
+// Honest V1 hook payload stubs for the OpenCode 2 context adapter. The V2 context hook only carries Model.Ref {id, providerID}, so the
 // adapter fabricates the remaining V1 payload fields. Capabilities are
 // all-true so the chat.params compatibility layer never strips host-provided
 // knobs (a false value would read as "unsupported by model metadata" and

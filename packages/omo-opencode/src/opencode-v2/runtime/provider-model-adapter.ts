@@ -2,8 +2,8 @@ import { registerProviderModelTransforms, type ProviderModelContext } from "../r
 import type { V2AdapterRegistration } from "./adapters"
 import type { V2RuntimePluginContext } from "./start-v2-runtime"
 
-// Plan task 28: the provider and model contributions register on the task-23
-// plan source. The plan source is created by the earlier v2-plan-source
+// The provider and model contributions register on the
+// registration plan source. The plan source is created by the earlier v2-plan-source
 // adapter, so its initial recompute already ran; the registration applies the
 // two transforms once against that plan and registers the two recompute steps
 // so every later recompute re-applies them. The plan source stays the only

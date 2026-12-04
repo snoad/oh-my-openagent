@@ -1,4 +1,4 @@
-// Skill contribution (task 27 of the opencode-v2-compat plan): the skills
+// Skill contribution: the skills
 // the plugin discovers from sources OpenCode 2 does not scan (the Claude
 // paths, the config sources and the shared-skills bundle) are contributed to
 // the host skill registry through ctx.skill.transform with the pinned
@@ -6,7 +6,7 @@
 // handover. Skills the host already lists keep the host entry (the host scan
 // wins its own names), and built-in skills without an on-disk path are
 // skipped with one log line: the Skill.Info path is a required absolute path
-// and fabricating one is not honest. The `skill` tool of task 25 stays the
+// and fabricating one is not honest. The `skill` tool stays the
 // loader front-end for everything the plugin serves to the model; the
 // registration runs in the command step of commands.ts (skills are not
 // plan-driven, so no plan-source step, reload target or snapshot domain
@@ -42,7 +42,7 @@ export type SkillContributionOptions = {
 const LOG_MARKER = "[opencode-v2] skill-contribution"
 
 // The pinned schema brands (Skill.ID, Skill.Name, AbsolutePath) cannot be
-// constructed hermetically; one cast per brand, the task-28 repair pattern.
+// constructed hermetically; one cast per brand.
 function skillIdBrand(value: string): Skill.Info["id"] {
   return value as Skill.Info["id"]
 }

@@ -10,14 +10,14 @@ import {
 } from "./live-check-context"
 
 // Live checks for the session rows driven by the fake model request log
-// (plan task 20): L-07 the chat.message marker plus the admitted text, L-08
+// L-07 the chat.message marker plus the admitted text, L-08
 // the system transform marker plus the system content of the first request.
 // L-09 moved to live-check-tool-hooks.ts (strict version).
 
 const CHAT_MESSAGE_MARKER = "[opencode-v2] hook chat.message fired"
 const SYSTEM_TRANSFORM_MARKER = "[opencode-v2] hook experimental.chat.system.transform fired"
 
-const L08_OWNER = "agent registration, plan task 24; re-proven by IS-5"
+const L08_OWNER = "agent registration; re-proven by IS-5"
 
 function scenarioOr(ctx: LiveCheckContext, key: "a" | "b" | "c"): LiveScenarioRun | undefined {
   return (ctx.manifest.scenarios as Record<string, LiveScenarioRun | undefined>)[key]
@@ -62,7 +62,7 @@ export const checkChatMessageAdmission: LiveCheck = async (ctx) => {
 
 // L-08: PASS requires the system transform marker, a system message in the
 // first fake model request AND the Sisyphus prompt first line. When the
-// sisyphus line is absent (agent registration lands with plan task 24) the
+// sisyphus line is absent (the agent registration step owns that line) the
 // check answers partial with the named owner instead of PASS.
 export const checkSystemTransform: LiveCheck = async (ctx) => {
   const scenario = scenarioOr(ctx, "a")
@@ -96,7 +96,7 @@ export const checkSystemTransform: LiveCheck = async (ctx) => {
   if (!hasSystem) return fail("first fake model request carries no system message", evidence)
   if (!sisyphusPresent) {
     return partial(
-      "system transform marker and system content held; the Sisyphus system line is deferred (owner: agent registration, plan task 24; re-proven by IS-5)",
+      "system transform marker and system content held; the Sisyphus system line is deferred (owner: agent registration; re-proven by IS-5)",
       evidence,
       L08_OWNER,
     )

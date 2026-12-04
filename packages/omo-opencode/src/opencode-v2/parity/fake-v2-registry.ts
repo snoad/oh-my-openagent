@@ -1,5 +1,5 @@
-// Hook, transform and event substrate for the fake OpenCode 2 plugin context
-// (task 9 of the opencode-v2-compat plan). Shapes mirror the pinned
+// Hook, transform and event substrate for the fake OpenCode 2 plugin context.
+// Shapes mirror the pinned
 // node_modules/@opencode/plugin 2.4.1 declarations: a registration is
 // { dispose } (registration.d.ts), hooks run in registration order and a
 // rejection aborts the run (hook semantics recorded in the plan), transforms

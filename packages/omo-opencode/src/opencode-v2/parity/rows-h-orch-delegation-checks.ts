@@ -20,7 +20,7 @@ import { resetV2ProcessStateForTesting } from "../runtime/v2-runtime-deps"
 import { createFakeV2Context, type FakeV2Context, type FakeV2ContextOptions } from "./fake-v2-context"
 import { createFakeV2SideEffects } from "./fake-v2-side-effects"
 
-// The shared harness of the wave-4 H-ORCH delegation rows (plan task 30):
+// The shared harness of the wave-4 H-ORCH delegation rows:
 // the delegation lanes run the REAL engine task tool execute against the
 // fake ctx through the shim, with the environment isolated to a temp home so
 // the machine's real user config and provider caches cannot leak into the

@@ -6,14 +6,14 @@ import {
 } from "./rows-h-reg-permission-checks"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-3 H-REG permission rows (plan task 27): the registered agent items
+// Wave-3 H-REG permission rows: the registered agent items
 // carry the documented correspondence (shell for bash, subagent for task,
 // edit for write and patch, dotted actions verbatim) closed by the wildcard
 // allow, the plan's every-agent global tool rules land on each omo agent,
 // a rule OpenCode 2 cannot express (the V1 glob tool patterns) reports once
 // through LIM-15 while the expressible rules still apply, and a tool an agent
 // must not see at all is deleted from that agent's request tools in the
-// registered task-17 context hook.
+// registered context hook.
 export const hRegPermissionRows: ParityRow[] = defineGroup("H-REG", [
   {
     suffix: "PERM-CORRESPONDENCE",

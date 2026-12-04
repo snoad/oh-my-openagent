@@ -1,4 +1,4 @@
-// Per-session model override store (plan task 16 of opencode-v2-compat).
+// Per-session model override store.
 // The V1 chat.message handler can rewrite output.message.model to request a
 // different model for the message it just saw. On OpenCode 2 that request
 // crosses to the model resolution point through the

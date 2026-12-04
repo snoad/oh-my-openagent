@@ -17,14 +17,14 @@ import {
   type V1SessionError,
 } from "../orchestration/error-taxonomy"
 
-// translate (plan task 14): maps one OpenCode 2 event onto the V1 events the
+// translate: maps one OpenCode 2 event onto the V1 events the
 // engine consumes. Identity-first: session, message and part ids, tool
 // names, statuses and error objects come from the event payload whenever it
 // carries a field a V1 consumer reads; a payload that lacks them schedules a
 // coalesced context() fetch through the snapshot store. Every translation
 // needs the sessionID the payload carries; everything the catalog does not
 // subscribe to is dropped with a debug log.
-// Task 33: the synthesized session.error carries the V1 error name the V1
+// The synthesized session.error carries the V1 error name the V1
 // fallback owners branch on (orchestration/error-taxonomy.ts), one execution
 // synthesizes exactly one error (the host repeats the step failure on the
 // execution event), and session.retry.scheduled becomes the V1 session.status

@@ -4,7 +4,7 @@ import { createV2ClientShim } from "../client/v2-client-shim"
 import { callOps, dispatchViaGate, newSession, row, rowSetup, seedAssistant } from "./rows-h-client"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-1 H-CLIENT message-domain rows (plan task 12): the session
+// Wave-1 H-CLIENT message-domain rows: the session
 // messages/message/status/abort/summarize shim methods. Shares the H-CLIENT id
 // space with rows-h-client.ts, rows-h-client-lifecycle.ts and
 // rows-h-client-misc.ts.

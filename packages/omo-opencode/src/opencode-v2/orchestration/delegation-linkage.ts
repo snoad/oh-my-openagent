@@ -1,6 +1,6 @@
 import type { SessionCreateInput } from "@opencode/client"
 
-// Delegation child creation on OpenCode 2 (plan task 30). The V1 delegation
+// Delegation child creation on OpenCode 2. The V1 delegation
 // creators (tools/delegate-task sync-session-creator, tools/call-omo-agent
 // session-creator) send a create body whose typed fields are only parentID
 // and title, plus tolerant extras carried through `as Record<string,
@@ -10,7 +10,7 @@ import type { SessionCreateInput } from "@opencode/client"
 // so the mapping below is a field rename, not a degradation: the parent
 // linkage needs no plugin-owned metadata fallback. This is the glue with no
 // V1 home; the prompt-side routing (agents: [{ name }], generation params) is
-// owned by the prompt codec and the task-17 context hook, never by this
+// owned by the prompt codec and the context hook, never by this
 // module.
 
 // The tolerant V1 create body view (the typed V1 SessionCreateData body plus

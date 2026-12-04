@@ -5,12 +5,13 @@ import { tuiSetupModuleMarker } from "../tui/module-marker"
 import { callOpencodeV2TuiSetup, createFakeOmoHost } from "./fake-v2-tui-host"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-5 H-TUI setup row (plan task 37): the rewritten V2 tui entry
+// Wave-5 H-TUI setup row: the rewritten V2 tui entry
 // evaluates the setup modules only when a host calls setup, serves the two
 // queued toasts exactly once each beside the floor toast of an unsupported
 // host, delivers the matching-location push once, and its cleanup stops the
-// push. GAP-9 infrastructure and GAP-1 toast policy; maps IS-9 (the H-TUI
-// group) and IS-15 (the version-floor toast on the TUI).
+// push. Covers the missing TUI rpc surface and the unsupported-host floor
+// toast policy; maps IS-9 (the H-TUI group) and IS-15 (the version-floor
+// toast on the TUI).
 
 async function checkTuiLazySetup(): Promise<void> {
   const host = createFakeOmoHost({
@@ -54,7 +55,7 @@ export const hTuiSetupRows: ParityRow[] = defineGroup("H-TUI-SETUP", [
   {
     suffix: "LAZY-SETUP",
     title:
-      "the V2 tui entry evaluates the setup modules only on a host setup call, serves queued toasts once each with the floor toast, and its cleanup stops the push (plan task 37)",
+      "the V2 tui entry evaluates the setup modules only on a host setup call, serves queued toasts once each with the floor toast, and its cleanup stops the push",
     kind: "hermetic",
     is: ["IS-9", "IS-15"],
     wave: 5,

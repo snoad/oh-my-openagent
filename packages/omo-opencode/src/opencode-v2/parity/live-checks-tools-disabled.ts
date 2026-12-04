@@ -1,7 +1,7 @@
 import { fail, pass, type LiveCheck, type LiveCheckContext, type LiveScenarioRun } from "./live-check-context"
 import { requestToolsOf } from "./live-checks-tools"
 
-// Live check L-16 (plan task 25): the sandbox omo.json disabled_tools entry
+// Live check L-16: the sandbox omo.json disabled_tools entry
 // (look_at) removes the probe tool while the control tool (grep) stays
 // visible, re-asserted after the host config change through scenario e (post
 // phase, the captures exist only after the plugin reload).

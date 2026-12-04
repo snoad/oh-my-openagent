@@ -51,8 +51,8 @@ export async function startV2EngineWithRetry(
   return runtime
 }
 
-// OpenCode 2 entry point. setup classifies the host version (task 8), then
-// starts the real V1 engine through startV2Runtime: the task-12 client shim
+// OpenCode 2 entry point. setup classifies the host version, then
+// starts the real V1 engine through startV2Runtime: the client shim
 // over this ctx, the D-9 dependency overrides and the refcounted process-wide
 // state. Console output of the server process is what the host writes into
 // the sandbox serve log, so the markers go through console. The returned

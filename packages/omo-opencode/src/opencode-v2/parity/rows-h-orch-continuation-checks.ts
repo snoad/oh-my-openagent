@@ -17,8 +17,7 @@ import {
 } from "./rows-h-orch-continuation-boot"
 import { admissionsOnto, settleTurns, waitForObservation } from "./rows-h-orch-background-checks"
 
-// The todo-continuation check bodies of the wave-4 H-ORCH rows (plan task
-// 32): the boulder todo continuation runs over the REAL engine hook through
+// The todo-continuation check bodies of the wave-4 H-ORCH rows: the boulder todo continuation runs over the REAL engine hook through
 // the client shim; the compaction-preservation bodies live in the sibling
 // compaction checks file and the row ledger in rows-h-orch-continuation.ts.
 

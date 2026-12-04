@@ -19,8 +19,8 @@ import {
 } from "./rows-h-orch-delegation-checks"
 import { createFakeV2Context, type FakeV2Context, type FakeV2ContextOptions } from "./fake-v2-context"
 
-// The real-engine check bodies of the wave-4 H-ORCH background rows (plan
-// task 31): the background spawn and the background tools run through the
+// The real-engine check bodies of the wave-4 H-ORCH background rows: the
+// background spawn and the background tools run through the
 // real engine tools over the client shim; rows-h-orch-background.ts holds
 // the row ledger and the manager-level rows live in the sibling checks file.
 

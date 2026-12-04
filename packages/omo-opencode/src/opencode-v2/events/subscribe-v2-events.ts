@@ -5,7 +5,7 @@ import type { V1OutEvent } from "./v1-out-event"
 import { translate } from "./v2-to-v1-events"
 import type { V2IncomingEvent } from "./v2-event-payload"
 
-// Subscription loop (plan task 14): subscribes to every catalog source on
+// Subscription loop: subscribes to every catalog source on
 // the OpenCode 2 event stream, translates each event and awaits the V1
 // delivery for every result inside try/catch error isolation (a failing V1
 // handler or translation is logged and skipped, the loop continues).
@@ -108,7 +108,7 @@ async function runLoop(
   }
 }
 
-// Raw V2 event listeners (plan task 19): the compaction lifecycle arrives as
+// Raw V2 event listeners: the compaction lifecycle arrives as
 // raw OpenCode 2 events whose payloads the V1 translation drops, so the
 // compaction adapter subscribes through this list and receives each event
 // BEFORE translation (pre-processor). A listener that throws is logged and

@@ -7,12 +7,12 @@ import { rosterErrorView, sidebarViewFromState } from "../tui/roster-view-model"
 import { createFakeRosterHost, createFakeSolidRuntime, fakeNodeTexts } from "./fake-v2-tui-roster-host"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-5 H-TUI roster rows (plan task 38): the sidebar view model (the
+// Wave-5 H-TUI roster rows: the sidebar view model (the
 // omo.state sections through the existing computeView, the server-order
 // roster rows, the failure row) and the real roster registration driven over
 // a structural fake host (the sidebar.content append claim, the interval
 // plus agent.updated refresh, the disabled gate, the once-per-streak error
-// row with one read per interval, cleanup). GAP-9 sidebar; maps IS-9 (the
+// row with one read per interval, cleanup). The sidebar transport rides the omo rpc channel; maps IS-9 (the
 // H-TUI group).
 
 const MARKER_PREFIX = "[opencode-v2:tui] roster "
@@ -129,7 +129,7 @@ export const hTuiRosterRows: ParityRow[] = defineGroup("H-TUI-ROSTER", [
   {
     suffix: "VIEW-MODEL",
     title:
-      "the sidebar view model maps the omo.state sections onto the V1 computeView kinds with the server-order roster rows and the failure row (plan task 38)",
+      "the sidebar view model maps the omo.state sections onto the V1 computeView kinds with the server-order roster rows and the failure row",
     kind: "hermetic",
     is: ["IS-9"],
     wave: 5,
@@ -139,7 +139,7 @@ export const hTuiRosterRows: ParityRow[] = defineGroup("H-TUI-ROSTER", [
   {
     suffix: "SLOT",
     title:
-      "the roster registration claims sidebar.content with append, refreshes on the V1 interval and agent.updated, honors the disabled gate and reports a rejected read once per streak (plan task 38)",
+      "the roster registration claims sidebar.content with append, refreshes on the V1 interval and agent.updated, honors the disabled gate and reports a rejected read once per streak",
     kind: "hermetic",
     is: ["IS-9"],
     wave: 5,

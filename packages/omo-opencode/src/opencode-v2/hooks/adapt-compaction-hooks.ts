@@ -9,7 +9,7 @@ import { markHook } from "../runtime/hook-markers"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 
-// Compaction adapter (plan task 19). OpenCode 2 reports the compaction
+// Compaction adapter. OpenCode 2 reports the compaction
 // lifecycle as raw events whose payloads the V1 translation drops, so the
 // raw subscription drives both V1 halves: session.compaction.started runs
 // engine["experimental.session.compacting"] (capture + context injection)
@@ -20,7 +20,7 @@ import type { V2Runtime } from "../runtime/stop-v2-runtime"
 // captured context into the compaction request by appending text parts to
 // event.system; result is never set, because setting it would skip the model
 // request. A live check that the host ignores an edited system lands in
-// LIM-12 (live row L-25, task 20).
+// LIM-12 (live row L-25).
 
 export type V2CompactionSystemPart = { type: string; text: string }
 
@@ -106,7 +106,7 @@ export async function registerCompactionHookAdapters(input: {
   })
   const rawCtx = input.ctx as V2RuntimePluginContext & V2EventSubscriptionContext
   const runtime = input.runtime
-  // task 32: the V1 preserver restores todos through a V1-host module absent on OpenCode 2
+  // The V1 preserver restores todos through a V1-host module absent on OpenCode 2
   const todoSnapshot = createCompactionTodoSnapshot(input.ctx)
   subscribeV2RawEvents(
     rawCtx,

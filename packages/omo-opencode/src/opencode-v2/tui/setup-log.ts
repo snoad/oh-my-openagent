@@ -1,4 +1,4 @@
-// The one setup log line of the V2 TUI entry (plan task 37), in the
+// The one setup log line of the V2 TUI entry, in the
 // established `[opencode-v2]` console.warn convention. The outcome travels
 // as data (supported flag, missing member, push availability, module count)
 // so the line is machine-consumable and never asserts wording.

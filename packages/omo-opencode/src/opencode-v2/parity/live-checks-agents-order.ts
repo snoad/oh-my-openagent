@@ -1,4 +1,4 @@
-// L-03 agent check helpers (plan task 24). Order assertions under the
+// L-03 agent check helpers. Order assertions under the
 // recorded host limit LIM-13: the OpenCode 2 host lists agents in insertion
 // order (default agent first, plugin registrations interleaved by editor
 // update re-insertion) and the AgentEditor offers no reorder, so the row
@@ -38,7 +38,7 @@ function contextAgentsOf(body: unknown): string[] {
   return [...agents]
 }
 
-// The default-agent proof (plan task 24): scenario A's request body carries
+// The default-agent proof: scenario A's request body carries
 // the fixture body's identity line and the session context (manifest
 // contextAFile, fetched while the server was alive) carries agent sisyphus.
 // The host recomputes the omo-model-core ref hash for the live model, so the

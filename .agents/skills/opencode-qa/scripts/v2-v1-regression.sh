@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# v2-v1-regression.sh - live row L-18 (plan task 20): the V1 regression on
+# v2-v1-regression.sh - live row L-18: the V1 regression on
 # the system OpenCode 1.x.
 #
 # Boots the V1 sandbox under the SAME sandbox config the baseline capture
@@ -23,8 +23,8 @@
 #                     drift, and tui-smoke.out
 #
 # System dependencies: bash, the system V1 `opencode` binary (1.x), curl, jq,
-# sqlite3 and tmux (tui-smoke.sh). The CI job of plan task 21 installs only
-# tmux and jq on ubuntu-latest; curl/git/sqlite3 are preinstalled there and
+# sqlite3 and tmux (tui-smoke.sh). The ubuntu-latest CI job installs only
+# tmux and jq; curl/git/sqlite3 are preinstalled there and
 # the job runs with --skip-v1, so the V1 host is a local-QA dependency only.
 
 set -uo pipefail
@@ -46,6 +46,18 @@ oqa_v1r_log()  { printf '[v2-v1-regression] %s\n' "$*" >&2; }
 oqa_v1r_pass() { printf 'PASS: %s\n' "$*"; }
 oqa_v1r_fail() { printf 'FAIL: %s\n' "$*" >&2; FAILS=$((FAILS + 1)); return 1; }
 FAILS=0
+
+OQA_V1R_LEFTOVERS=()
+# The db dump files must die with the process: this EXIT trap covers the
+# early-return and interrupt paths the inline rm -f calls never reach, and
+# chains the common.sh cleanup this trap replaces.
+oqa_v1r_on_exit() {
+  local p
+  for p in "${OQA_V1R_LEFTOVERS[@]:-}"; do [ -n "$p" ] && rm -rf "$p"; done
+  oqa_cleanup
+  return 0
+}
+trap oqa_v1r_on_exit EXIT
 
 oqa_v1r_require_v1_host() {
   local ver
@@ -97,6 +109,7 @@ oqa_v1r_main() {
   real_db="$(oqa_db_path)"
   dump_before="$(mktemp -t oqa-v1r-db.XXXXXX)"
   dump_after="$(mktemp -t oqa-v1r-db.XXXXXX)"
+  OQA_V1R_LEFTOVERS+=("$dump_before" "$dump_after")
   oqa_v1r_dump_db_sessions "$real_db" "$dump_before"
 
   oqa_mk_isolated_xdg || return 1
@@ -163,6 +176,7 @@ oqa_v1r_main() {
   count_before="$(wc -l < "$dump_before" | tr -d ' ')"
   count_after="$(wc -l < "$dump_after" | tr -d ' ')"
   awk -F'|' 'NR==FNR { seen[$1] = 1; next } !($1 in seen)' "$dump_before" "$dump_after" > "$dump_after.new"
+  OQA_V1R_LEFTOVERS+=("$dump_after.new")
   leak_count="$(awk -F'|' -v root="$xdg_root" 'index($2, root "/") == 1 || $2 == root' "$dump_after.new" | wc -l | tr -d ' ')"
   awk -F'|' -v root="$xdg_root" 'index($2, root "/") == 1 || $2 == root' "$dump_after.new" > "$work/leak-rows.txt" 2>/dev/null || : > "$work/leak-rows.txt"
   awk -F'|' -v root="$xdg_root" 'index($2, root "/") != 1 && $2 != root { print $2 }' "$dump_after.new" > "$work/ambient-dirs.txt" 2>/dev/null || : > "$work/ambient-dirs.txt"

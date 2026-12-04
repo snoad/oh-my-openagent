@@ -1,7 +1,7 @@
 import type { TuiDataEvent } from "./tui-context-types"
 import type { BtwDataView } from "./btw-side-types"
 
-// Session-cache and rpc doubles of the fake OpenCode 2 TUI host (task 39),
+// Session-cache and rpc doubles of the fake OpenCode 2 TUI host,
 // split out of btw-side-fake-host.ts to keep both files readable: the seed
 // types describe the in-memory sessions, the view helpers project them into
 // the structural Data.session cache shapes, and the rpc stub records every

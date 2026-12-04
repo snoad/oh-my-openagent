@@ -24,7 +24,7 @@ import {
 } from "./command-codec"
 import type { RegistrationPlan } from "./registration-plan"
 
-// Registration tests for the command step (plan task 27): every V1 command
+// Registration tests for the command step: every V1 command
 // entry maps onto the pinned OpenCode 2 definition with the right execute
 // behavior, the registered set equals the V1 pipeline output on the same base
 // and equals the committed expected fixture, replay is idempotent, the
@@ -233,7 +233,7 @@ describe("command step over the real pipeline", () => {
     mkdirSync(skillDir, { recursive: true })
     writeFileSync(
       join(skillDir, "SKILL.md"),
-      "---\nname: oqa-probe-skill\ndescription: probe skill for task 27\n---\n\nprobe body\n",
+      "---\nname: oqa-probe-skill\ndescription: neutral probe skill\n---\n\nprobe body\n",
     )
     const { ctx, source } = await planSourceWithCommands()
     const step = registerCommandTransform(ctx, source.getPlan, source.snapshot, { skillDirectory: seededDir })

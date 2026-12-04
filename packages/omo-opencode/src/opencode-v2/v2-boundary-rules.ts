@@ -3,7 +3,7 @@ import { existsSync } from "node:fs"
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
-// Filesystem boundary rules (d) to (f) of the opencode-v2-compat plan, task 6. The
+// Filesystem boundary rules (d) to (f). The
 // import-boundary rules (a) to (c) live in v2-boundary-imports.ts; both are attached
 // to the H-BOUND parity rows by parity/rows-h-bound.ts. This module must not import
 // parity/rows.ts (rows.ts already imports rows-h-bound.ts, which imports this module).

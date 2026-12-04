@@ -1,4 +1,4 @@
-// Command interception (plan task 16 of opencode-v2-compat). OpenCode 2 has
+// Command interception. OpenCode 2 has
 // no command.execute.before hook, so plugin commands arrive as plain prompt
 // text through the prompt hook. matchPluginCommand recognizes the command
 // names V1 dispatches on inside plugin/command-execute-before.ts:

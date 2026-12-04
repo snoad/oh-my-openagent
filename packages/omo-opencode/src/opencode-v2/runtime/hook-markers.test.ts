@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, test } from "bun:test"
 import { captureConsoleLines } from "../parity/fake-v2-engine"
 import { markHook, resetV2HookMarkersForTesting } from "./hook-markers"
 
-// markHook (plan task 13): logs the "[opencode-v2] hook <name> fired" marker
-// once per session per hook; later tasks wire the adapter registrations that
+// markHook: logs the "[opencode-v2] hook <name> fired" marker
+// once per session per hook; the adapter registrations
 // call it, and the live runner greps the marker out of the sandboxed plugin
 // log.
 

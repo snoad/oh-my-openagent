@@ -1,7 +1,7 @@
 import type { BtwSideState } from "../../features/btw-side/tui-controller-types"
 import type { BtwDataSessionCache, BtwFooterInput, BtwUiView } from "./btw-side-types"
 
-// The prompt.footer slot contribution of the btw-side port (plan task 39),
+// The prompt.footer slot contribution of the btw-side port,
 // replacing the V1 session_prompt_right label slot. The pinned 2.4.1 slot
 // tree (context.d.ts L136-182) exposes prompt.footer with
 // { sessionID?, mode, showDetails }; the claim appends to it and renders the

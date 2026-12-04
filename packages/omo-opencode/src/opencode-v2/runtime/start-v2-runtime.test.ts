@@ -17,7 +17,7 @@ import {
   type V2ProcessDepStatus,
 } from "./v2-runtime-deps"
 
-// startV2Runtime / stopV2Runtime lifecycle (plan task 13): one engine per
+// startV2Runtime / stopV2Runtime lifecycle: one engine per
 // location, the process-wide dependencies shared through the refcounted
 // records, a host reload stopping the previous runtime first, and the
 // auto-update reload cycle ending with zero live state.
@@ -132,7 +132,7 @@ describe("startV2Runtime", () => {
     // then
     expect(
       runtime.subscriptions?.length,
-      "v2-events loop + task-23 plan-source raw listener + first-session registry observer + task-36 rpc channel + task-39 omo-btw rpc channel",
+      "v2-events loop + plan-source raw listener + first-session registry observer + omo rpc channel + omo-btw rpc channel",
     ).toBe(5)
     const stats = lines.filter((line) => line.startsWith("[opencode-v2] event stats "))
     expect(stats, "exactly one stats line at runtime stop").toHaveLength(1)

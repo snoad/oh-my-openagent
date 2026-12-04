@@ -39,7 +39,7 @@ function createManualScheduler(start = 0): ToastScheduler & { readonly advance: 
   }
 }
 
-// The omo RPC channel (plan task 36 of the opencode-v2-compat plan): method
+// The omo RPC channel: method
 // dispatch over the fake ctx rpc domain, the shim showToast routing, the
 // no-TUI log behavior, caller isolation, and the runtime adapter cleanup.
 
@@ -337,7 +337,7 @@ describe("omo rpc channel", () => {
         // when
         const state = await stateOutputOf(ctx)
 
-        // then: the V1 readView sections plus the two task-38 keys
+        // then: the V1 readView sections plus the sidebar and config keys
         expect(["rows", "empty"]).toContain(state.roster?.kind)
         expect(state.sidebar).toEqual({ enabled: true })
         expect(state.config).toBeDefined()

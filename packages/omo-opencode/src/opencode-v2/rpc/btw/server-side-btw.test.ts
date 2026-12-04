@@ -4,7 +4,7 @@ import { createFakeV2Context, type FakeV2Context } from "../../parity/fake-v2-co
 import { omoBtwContract } from "./contract-btw"
 import { createBtwRpcChannel, v2BtwRpcAdapterRegistration } from "./server-side-btw"
 
-// The omo-btw rpc channel server half (plan task 39) driven over the fake
+// The omo-btw rpc channel server half driven over the fake
 // ctx rpc domain: the contract registers under the "omo-btw" id, create
 // builds the side session with the btw metadata, prompt admits the queued
 // question through the sanctioned prompt-raw seam (untagged), abort reports

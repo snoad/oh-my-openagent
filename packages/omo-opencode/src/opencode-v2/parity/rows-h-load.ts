@@ -5,8 +5,8 @@ import { parseHostVersion, type HostVersionRejectReason } from "../version-guard
 import { defineGroup, type ParityRow } from "./rows"
 
 // Wave-0 export shape facts, asserted through the real plugin entry. The SDK
-// pin and Plugin.define identity live in sdk-surface.test.ts (task 1), and the
-// version guard matrix rows are checked by task 8 through parseHostVersion.
+// pin and Plugin.define identity live in sdk-surface.test.ts, and the
+// version guard matrix rows are checked through parseHostVersion.
 function checkServerExportKeys(): void {
   // given
   const definition = pluginModule

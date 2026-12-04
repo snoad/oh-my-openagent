@@ -8,7 +8,7 @@ import { createV2ClientShim } from "../client/v2-client-shim"
 import { createFakeV2Context, type FakeV2Context, type FakeV2ContextOptions } from "./fake-v2-context"
 import type { FakeSessionRecord } from "./fake-v2-session-store"
 
-// The swallowed-wake rewake checks (plan task 30, live-run-2 of 20261128):
+// The swallowed-wake rewake checks:
 // the 2.4.1 host can accept a prompt admission into a completed session and
 // never run it (the prompt hook fired, the steer row stayed parked in the
 // host inbox, the session row kept its stamps for the whole wait). The fake

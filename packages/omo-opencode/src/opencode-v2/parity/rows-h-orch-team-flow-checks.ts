@@ -20,7 +20,7 @@ import {
 } from "./rows-h-orch-team-checks"
 
 // The create and live-delivery check bodies of the wave-4 H-ORCH team rows
-// (plan task 34); rows-h-orch-team-checks.ts holds the shared harness.
+//; rows-h-orch-team-checks.ts holds the shared harness.
 
 const LIVE_BODY = "live delivery parity body"
 const SECOND_BODY = "second live parity body"

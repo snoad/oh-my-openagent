@@ -13,7 +13,7 @@ import type { TuiModuleDeps } from "./module-list"
 import type { TuiPollScheduler } from "./toast-poller"
 import type { TuiSetupContext } from "./tui-context-types"
 
-// The V2 btw-side TUI wiring (plan task 39), replacing the V1
+// The V2 btw-side TUI wiring, replacing the V1
 // features/btw-side/tui-wiring.ts: the reused V1 controller drives through
 // the V2 bridge, the keymap layer replaces the raw stdin and
 // _internalKeyInput interception (recorded under LIM-4), the prompt.footer

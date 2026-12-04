@@ -1,7 +1,7 @@
 import type { createBtwSideController } from "../../features/btw-side/tui-controller"
 import type { BtwKeymapCommandView, BtwKeymapLayerView } from "./btw-side-types"
 
-// The V2 keymap layer of the btw-side port (plan task 39), replacing the V1
+// The V2 keymap layer of the btw-side port, replacing the V1
 // features/btw-side/tui-keymap.ts. V1 intercepted renderer._internalKeyInput
 // keypress, renderer.stdin data bytes and keymap.intercept raw sequences and
 // registered {key,cmd} binding layers; the pinned 2.4.1 context offers

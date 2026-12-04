@@ -13,7 +13,7 @@ import { checkDelegationContinuationSnapshotRefresh } from "./rows-h-orch-delega
 import { checkDelegationCategoryRouting, checkDelegationCreateMapping } from "./rows-h-orch-delegation-mapping-checks"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-4 H-ORCH delegation rows (plan task 30): the delegation lanes run on
+// Wave-4 H-ORCH delegation rows: the delegation lanes run on
 // OpenCode 2 through the client shim. The check bodies live in
 // rows-h-orch-delegation-checks.ts (each drives the real engine task tool
 // execute against the fixture-backed fake ctx in an isolated environment).
@@ -61,7 +61,7 @@ export const hOrchDelegationRows: ParityRow[] = defineGroup("H-ORCH", [
   {
     suffix: "CONTINUATION-LIVENESS",
     title:
-      "a second execution on a completed session still waits: the shim's settled rule keys on busy newer than idle because the host keeps outcome set across prompts (live probe 20261129)",
+      "a second execution on a completed session still waits: the shim's settled rule keys on busy newer than idle because the host keeps outcome set across prompts",
     kind: "hermetic",
     is: ["IS-8"],
     wave: 4,
@@ -81,7 +81,7 @@ export const hOrchDelegationRows: ParityRow[] = defineGroup("H-ORCH", [
   {
     suffix: "CONTINUATION-REWAKE-SYNC",
     title:
-      "a host that accepts a continuation admission on a completed session and never runs it gets one interrupt resume:true re-wake, and the synchronous prompt fails loud instead of answering silently (live-run-2 shape)",
+      "a host that accepts a continuation admission on a completed session and never runs it gets one interrupt resume:true re-wake, and the synchronous prompt fails loud instead of answering silently",
     kind: "hermetic",
     is: ["IS-8"],
     wave: 4,
@@ -101,7 +101,7 @@ export const hOrchDelegationRows: ParityRow[] = defineGroup("H-ORCH", [
   {
     suffix: "CONTINUATION-CACHE-REFRESH",
     title:
-      "a messages read that landed mid-execution is not served forever: the snapshot cache refetches when the session row stamps move, so the sync poller sees the completed assistant (live attempt-2 run 1 shape)",
+      "a messages read that landed mid-execution is not served forever: the snapshot cache refetches when the session row stamps move, so the sync poller sees the completed assistant",
     kind: "hermetic",
     is: ["IS-8"],
     wave: 4,
@@ -111,7 +111,7 @@ export const hOrchDelegationRows: ParityRow[] = defineGroup("H-ORCH", [
   {
     suffix: "CATEGORY-ROUTING",
     title:
-      "the delegation generation params applySessionPromptParams records reach the V2 request options through the task-17 context hook, never around it",
+      "the delegation generation params applySessionPromptParams records reach the V2 request options through the context hook, never around it",
     kind: "hermetic",
     is: ["IS-8"],
     wave: 4,

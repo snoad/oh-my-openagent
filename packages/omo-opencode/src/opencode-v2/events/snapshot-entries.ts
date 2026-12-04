@@ -3,7 +3,7 @@ import type { SessionMessageInfo } from "@opencode/client"
 import { isRecord } from "./v2-event-payload"
 
 // Copy-on-write merges of OpenCode 2 event payloads into the V2 session
-// entry list the snapshot store diffs (plan task 14). Identity-first: every
+// entry list the snapshot store diffs. Identity-first: every
 // merge takes the message and part identities straight from the event
 // payload; a merge that cannot build or update the entry returns undefined,
 // which tells translate to schedule a context() refresh instead.

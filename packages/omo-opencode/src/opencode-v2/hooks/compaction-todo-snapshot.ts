@@ -1,7 +1,7 @@
 import { readSessionTodos, writeSessionTodos, type TodoStoreContext } from "../registration/todo-store"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 
-// The compaction todo snapshot (plan task 32): the V1 compaction-todo
+// The compaction todo snapshot: the V1 compaction-todo
 // preserver captures through the shim todo read but restores through the V1
 // host module `opencode/session/todo`, which does not exist on OpenCode 2, so
 // its restore is skipped there. This adapter-side snapshot closes the gap:

@@ -10,13 +10,13 @@ import { readMirror } from "../../features/tui-sidebar/mirror-io"
 import { resolveRoster } from "../../features/tui-sidebar/roster-resolver"
 import type { OmoSidebarGate, OmoStateSections } from "./contract"
 
-// The omo.state roster sections on the engine side (plan tasks 36 and 38).
+// The omo.state roster sections on the engine side.
 // The V1 sidebar readView derives agents, jobs and loop from the mirror file
 // the engine-side TuiStateMirror writes (buildTuiRuntimeSnapshot ->
 // writeMirror) and config from validatePluginConfig; the same two accessors
 // serve the RPC state on the server machine, so a TUI attached to a remote
 // server receives through omo.state exactly what it used to read from the
-// local file. Task 38 adds the two remaining readView sections: the idle
+// local file. The two remaining readView sections are the idle
 // roster (the exact V1 call deriveRoster(resolveRoster(directory)),
 // resolveRoster already degrades to [] on error) and the sidebar gate
 // (disabled only when tui.sidebar.enabled is explicitly false, src/tui.ts

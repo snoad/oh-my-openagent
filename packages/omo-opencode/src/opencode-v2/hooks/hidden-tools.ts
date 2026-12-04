@@ -1,7 +1,7 @@
-// Request-level tool hiding (task 27 of the opencode-v2-compat plan). A V1
+// Request-level tool hiding. A V1
 // tools-map entry with value false removes the tool from every affected
 // agent's model request; on OpenCode 2 a deny permission rule keeps the tool
-// listed, so the task-17 context hook deletes the hidden entries from
+// listed, so the context hook deletes the hidden entries from
 // event.tools (the 2.4.1 SessionContext.tools map) before the request
 // transforms run. The V1 names can be glob patterns ("task_*"), which the V2
 // permission actions cannot express (LIM-15), so the matcher implements the

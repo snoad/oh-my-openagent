@@ -2,11 +2,11 @@ import { apiJson } from "./live-check-api"
 import { countLiteral, fail, pass, readText, type LiveCheck, type LiveCheckContext } from "./live-check-context"
 import expectedCommands from "./fixtures/expected/commands.json"
 
-// Live check L-06 (plan task 27): the plugin commands are listed by
+// Live check L-06: the plugin commands are listed by
 // GET /api/command, and a command submission reaches the prompt hook: the
 // check submits the registered stop-continuation command through the host's
 // own command endpoint (POST /api/session/{id}/command, the client contract
-// carrying the command name) and proves the task-16 interception marker
+// carrying the command name) and proves the interception marker
 // "[opencode-v2] hook command.execute.before fired" lands in the sandboxed
 // plugin log afterwards. That is the live answer to how a command submission
 // appears to the prompt hook on 2.4.1: the host routes the named submission

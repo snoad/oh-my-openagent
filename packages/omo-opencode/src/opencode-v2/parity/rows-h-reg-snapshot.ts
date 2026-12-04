@@ -7,7 +7,7 @@ import { createFakeV2Context } from "./fake-v2-context"
 import { callOps, rowSetup } from "./rows-h-client"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-3 H-REG base-snapshot rows (plan task 22): the host state snapshot as
+// Wave-3 H-REG base-snapshot rows: the host state snapshot as
 // the V1 base config. Every check drives the real snapshot and mapping
 // functions over the fixture-backed fake ctx (fixtures host-2.4.1/agents.json
 // and tools.json).

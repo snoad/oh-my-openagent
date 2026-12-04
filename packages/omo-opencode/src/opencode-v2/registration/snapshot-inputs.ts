@@ -1,9 +1,9 @@
-// Input mirrors of the OpenCode 2 host state the registration snapshot reads
-// (task 22 of the opencode-v2-compat plan). Structural mirrors of the pinned
+// Input mirrors of the OpenCode 2 host state the registration snapshot reads.
+// Structural mirrors of the pinned
 // node_modules/@opencode/plugin 2.4.1 domain surfaces, kept plain so the real
 // ctx, the fake ctx (parity/fake-v2-context.ts) and the client shim context
-// all satisfy them. The record values are what a domain transform (tasks 24 to
-// 28) hands back from editor.list() at replay time BEFORE its own edits.
+// all satisfy them. The record values are what a domain transform hands back from editor.list()
+// at replay time BEFORE its own edits.
 
 export type SnapshotPermissionRule = {
   readonly action: string

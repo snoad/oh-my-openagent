@@ -9,7 +9,7 @@ import { resetV2ProcessStateForTesting } from "../runtime/v2-runtime-deps"
 import type { AgentReplayEditor } from "../registration/agent-replay-types"
 import type { RegistrationPlan } from "../registration/registration-plan"
 
-// The check bodies of the wave-3 H-REG agent rows (plan task 24): every check
+// The check bodies of the wave-3 H-REG agent rows: every check
 // boots the real engine over the fixture-backed fake ctx and drives the
 // registered agent editor. rows-h-reg-agents.ts holds the row definitions.
 

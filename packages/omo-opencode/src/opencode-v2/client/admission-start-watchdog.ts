@@ -1,10 +1,8 @@
 import { isSessionExecutionSettled, type SessionLivenessInfo } from "./session-methods"
 import type { V2ShimContext } from "./shim-context"
 
-// The admission-start watchdog (plan task 30): the 2.4.1 host can accept a
-// prompt admission into a completed session and never run it (live-run-2 of
-// 20261128: prepare fired, the session row kept the previous busy/idle pair,
-// outcome stayed succeeded for the whole wait). The prompt gate's dispatch
+// The admission-start watchdog: the 2.4.1 host can accept a
+// prompt admission into a completed session and never run it. The prompt gate's dispatch
 // resolves, so the caller sees success while the steer row sits parked in
 // the host inbox. This watchdog watches for the execution the admission
 // should have started and re-rings the host doorbell once when it does not:
@@ -78,7 +76,7 @@ type PromptAsyncWatchArgs = {
   readonly log: (message: string, detail?: unknown) => void
 }
 
-// The async lane's watch (task 30): the V1 task tool admits through
+// The async lane's watch: the V1 task tool admits through
 // promptAsync and polls the child itself, so nobody waits for the execution
 // to start. The watch runs detached: on the swallowed-wake shape it re-wakes
 // the host once and logs loudly when even that does not start an execution,

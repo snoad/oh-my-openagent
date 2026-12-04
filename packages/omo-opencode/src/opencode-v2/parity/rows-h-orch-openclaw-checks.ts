@@ -9,8 +9,7 @@ import { unsafeCast, waitForObservation, settleTurns } from "./rows-h-orch-backg
 import { bootToolFamilyEngine, stopToolFamilyBoot, type ToolFamilyBoot } from "./rows-h-reg-tools"
 import { releaseAllPromptAsyncReservationsForTesting } from "@oh-my-opencode/utils/prompt-async-gate"
 
-// The real-engine check bodies of the wave-4 H-ORCH openclaw rows (plan task
-// 35): the outbound dispatch fires on the translated session.created,
+// The real-engine check bodies of the wave-4 H-ORCH openclaw rows: the outbound dispatch fires on the translated session.created,
 // session.idle and session.deleted events and POSTs the wake payload to a
 // local test endpoint. rows-h-orch-openclaw.ts holds the row ledger.
 

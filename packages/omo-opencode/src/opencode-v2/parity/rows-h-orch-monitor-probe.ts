@@ -2,8 +2,8 @@ import { expect } from "./bun-test-shim"
 
 import { tokenizeCommand } from "../../tools/interactive-bash/tools"
 
-// The monitor probe command shape for the wave-4 H-ORCH monitor rows (plan
-// task 35 platform honesty): spawnMonitoredProcess tokenizes the command and
+// The monitor probe command shape for the wave-4 H-ORCH monitor rows (host
+// platform honesty): spawnMonitoredProcess tokenizes the command and
 // spawns argv directly with no shell, so argv[0] must be a real executable on
 // every platform. echo is only a shell builtin on Windows; the bun runtime is
 // a real executable on all three CI legs. tokenizeCommand drops one escape

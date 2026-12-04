@@ -12,7 +12,7 @@ import {
 } from "@oh-my-opencode/utils/prompt-async-gate"
 import { registerIdleContinuationAdapter, resetIdleContinuationStateForTesting } from "./adapt-idle-continuation"
 
-// Idle continuation adapter (plan task 19). The ONLY continuation trigger is
+// Idle continuation adapter. The ONLY continuation trigger is
 // the translated V1 session.idle event delivered through engine.event, so
 // every V1 idle consumer runs exactly as on V1 and admits through the prompt
 // gate; the experimental.idle host hook is registered as a marker only. A

@@ -1,14 +1,14 @@
-// Agent registration (task 24): one recompute step, domain "agent", that
+// Agent registration: one recompute step, domain "agent", that
 // replays the registration plan's agent section onto the OpenCode 2 agent
 // editor. Inside the transform callback the pristine pre-edit value is
-// recorded into the task-22 snapshot FIRST (the base every later diff reads),
+// recorded into the base snapshot FIRST (the base every later diff reads),
 // then every added and modified plan agent is upserted through
 // editor.update(id, ...) in plan key order - the canonical order and the
 // agent_order the pipeline already encoded - and removed agents go through
 // editor.remove. Creation relies on the pinned host behavior that update
-// inserts a missing id (no add on the 2.4.1 editor; wave-0 interim L-03
-// evidence). ctx.agent.reload() is never called here: the task-23 plan source
-// reloads the domain only when its plan section changed.
+// inserts a missing id (no add on the 2.4.1 editor). ctx.agent.reload() is
+// never called here: the registration plan source reloads the domain only
+// when its plan section changed.
 
 import { log } from "../../shared"
 
@@ -30,7 +30,7 @@ const LOG_MARKER = "[opencode-v2] agent-registration"
 // the name against BOTH the canonical id and the raw plan key. Host agents
 // the step only updated (the name_only entries) stay base material: filtering
 // them too made every re-record shrink the base until their plan entries
-// vanished (surfaced by the task-27 command step's extra recompute). The
+// vanished (surfaced by the command step's extra recompute). The
 // default the runtime applied itself is neutralized in the same two forms.
 function ownAgentItemOf(item: AgentReplayItem, own: ReadonlySet<string>): boolean {
   if (own.has(item.id)) return true

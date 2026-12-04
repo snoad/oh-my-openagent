@@ -4,7 +4,7 @@ import { checkTeamShutdown, checkTeamTasksQuery } from "./rows-h-orch-team-lifec
 import { checkTeamMemberErrorOnce, checkTeamStatusWake } from "./rows-h-orch-team-events-checks"
 import { checkTeamGating, checkTeamTmux } from "./rows-h-orch-team-gating-checks"
 
-// Wave-4 H-ORCH team rows (plan task 34, GAP-8): team mode runs over the
+// Wave-4 H-ORCH team rows: team mode runs over the
 // OpenCode 2 client shim. The twelve team_* tools, the live delivery through
 // the prompt gate, the member session routing, the four direct event handlers
 // and the tool gate drive the real engine over the fake ctx with

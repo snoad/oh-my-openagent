@@ -19,7 +19,7 @@ import { claudeCodeHookHandlerProbe, type ClaudeCodeHookProbeDeps } from "./rows
 import type { FakeV2Context } from "./fake-v2-context"
 
 // The real-engine check bodies of the wave-4 H-ORCH Claude Code hooks rows
-// (plan task 35): the mapped hook surfaces (tool.execute.before,
+// the mapped hook surfaces (tool.execute.before,
 // tool.execute.after, the event handler Stop half and the compaction
 // handler) execute the configured Claude Code command hooks over the shim.
 // rows-h-orch-claude-code-hooks.ts holds the row ledger.
