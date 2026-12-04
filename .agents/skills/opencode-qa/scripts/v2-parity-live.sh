@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# v2-parity-live.sh - drive the live OpenCode 2 parity rows (plan task 20).
+# v2-parity-live.sh - drive the live OpenCode 2 parity rows.
 #
 # Flow: verify $OC2 and its version (fail fast with the bootstrap command),
 # run `bun run build` unless --no-build, create the isolated sandbox with the
@@ -29,8 +29,8 @@
 # is not applicable; every leak-based clause still applies.
 #
 # System dependencies: bash, bun + node (build + runner), curl, jq, sqlite3,
-# git, tmux, plus the OC2 binary bootstrapped by v2-bootstrap.sh. The CI job
-# of plan task 21 installs only tmux and jq on ubuntu-latest; curl, git,
+# git, tmux, plus the OC2 binary bootstrapped by v2-bootstrap.sh. The
+# ubuntu-latest CI job installs only tmux and jq; curl, git,
 # sqlite3 and node are preinstalled there and bun comes from the setup action.
 #
 # Usage:
@@ -908,7 +908,7 @@ JSON
   done
   printf 'parity row nine file\nsecond line\n' > "$PROJ_DIR/parity-file.txt"
 
-  # ---- L-05/L-23 MCP surfaces (plan task 26) ----
+  # ---- L-05/L-23 MCP surfaces ----
   # A per-run invented token value lives ONLY in the sandbox (the token file
   # dies with it); the .mcp.json carries the ${VAR} reference and sits in the
   # serve cwd, which is the project scope the tier-2 loader scans. The probe
@@ -962,7 +962,7 @@ JSON
   oqa_pl_run_once c "v2 parity c" "Run cat $PROJ_DIR/parity-file.txt and tell me what it printed" "$PROJ_DIR" && sid_c="$OQA_PL_SID" || return 1
   oqa_pl_run_once locb "v2 parity locb" "Reply with exactly: OQA_LOC_B_FINAL" "$PROJ_B_DIR" && sid_locb="$OQA_PL_SID" || return 1
 
-  # ---- L-13 delegation scenario (plan task 30): the parent calls the sync
+  # ---- L-13 delegation scenario: the parent calls the sync
   # task tool; the child answers from the next scripted step and the parent
   # closes with the third. Steps: task tool_call -> child text -> parent text.
   local sid_f=""
@@ -1035,7 +1035,7 @@ JSON
     oqa_pl_log "no f child session found; the f2 continuation capture will fail its check"
   fi
 
-  # ---- L-26 background parent wake (plan task 31): the parent launches a
+  # ---- L-26 background parent wake: the parent launches a
   # background task (run_in_background: true); the child answers from the
   # next scripted step and the parent launch turn closes from the third;
   # the manager completion poller wakes the parent and the wake admission
@@ -1163,7 +1163,7 @@ JSON
   oqa_pl_steady_window_quiet "$TMPDIR/oh-my-opencode.log" "$(oqa_v2_log_path)/opencode.log" \
     "$OQA_V2_SERVER_URL" "$OQA_V2_SERVER_PASS"
 
-  # ---- L-03 agent captures (plan task 24): GET /api/agent before the host
+  # ---- L-03 agent captures: GET /api/agent before the host
   # config change, then a config rewrite (a probe agent in the agent section)
   # whose config.updated/agent.updated events trigger the task-23 recompute
   # (500 ms debounce) and the agent replay; the observable settle condition is

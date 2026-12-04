@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# v2-tui-smoke.sh - live row L-17 (plan task 40): the OpenCode 2 TUI smoke
+# v2-tui-smoke.sh - live row L-17: the OpenCode 2 TUI smoke
 # under tmux, isolated through lib/v2-sandbox.sh.
 #
 # Flow: sandbox (HOME + XDG_* + TMPDIR rewritten) -> plugin + provider config
