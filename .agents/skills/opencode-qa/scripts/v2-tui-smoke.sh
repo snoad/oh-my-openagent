@@ -77,6 +77,23 @@ TUI2_BTW_BAD='[opencode-v2:tui] btw-side {"registered":false'
 TUI2_ROSTER_PANE='prometheus|hephaestus|metis|momus|multimodal-looker'
 TUI2_LAUNCH_MARK="$(mktemp -t oqa-tui2-mark.XXXXXX)"
 OQA_TUI2_LAUNCH_MARK="$TUI2_LAUNCH_MARK"
+OQA_TUI2_DB_DUMPS=()
+
+# The mark must die with the process: this EXIT trap replaces the sandbox
+# lib's trap and chains it, so the sandbox teardown and the OQA_TMPDIRS
+# removal keep running on every exit path. The db dump files are removed
+# here too because oqa_tui2_main can return before its own rm -f.
+oqa_tui2_mark_cleanup() {
+  [ -n "${TUI2_LAUNCH_MARK:-}" ] && rm -f "$TUI2_LAUNCH_MARK"
+  local d
+  for d in "${OQA_TUI2_DB_DUMPS[@]:-}"; do [ -n "$d" ] && rm -f "$d"; done
+  return 0
+}
+oqa_tui2_on_exit() {
+  oqa_tui2_mark_cleanup
+  oqa_v2_teardown
+}
+trap oqa_tui2_on_exit EXIT
 
 FAILS=0
 oqa_tui2_log()  { printf '[v2-tui-smoke] %s\n' "$*" >&2; }
@@ -127,6 +144,28 @@ oqa_tui2_self_test() {
   if [ "$rc" -eq 0 ] && printf '%s' "$verdict" | grep -q '^L-17 (PASS):' \
     && grep -qiE -- "$TUI2_ROSTER_PANE" "$capture"; then
     oqa_pass "positive self-test: the fake TUI passed the full detection path"
+    # Cleanup proof: the EXIT trap must install the chained cleanup, and that
+    # cleanup must remove a mark file created the way the script creates it.
+    if ! trap -p EXIT | grep -q 'oqa_tui2_on_exit'; then
+      oqa_log "FAIL: the EXIT trap does not install the mark cleanup"
+      exit 1
+    fi
+    local probe real_mark
+    real_mark="$TUI2_LAUNCH_MARK"
+    probe="$(mktemp -t oqa-tui2-mark.XXXXXX)"
+    TUI2_LAUNCH_MARK="$probe"
+    oqa_tui2_mark_cleanup
+    TUI2_LAUNCH_MARK="$real_mark"
+    if [ -e "$probe" ]; then
+      oqa_log "FAIL: the mark cleanup left $probe behind"
+      rm -f "$probe"
+      exit 1
+    fi
+    if [ ! -e "$real_mark" ]; then
+      oqa_log "FAIL: the real launch mark vanished before the exit cleanup ran"
+      exit 1
+    fi
+    oqa_pass "mark cleanup removes the launch mark the EXIT trap names"
     exit 0
   fi
   oqa_log "FAIL: positive self-test expected rc=0 with L-17 (PASS):, got rc=$rc verdict='$verdict'"
@@ -147,6 +186,7 @@ oqa_tui2_main() {
   local dump_before dump_after
   dump_before="$(mktemp -t oqa-tui2-db.XXXXXX)"
   dump_after="$(mktemp -t oqa-tui2-db.XXXXXX)"
+  OQA_TUI2_DB_DUMPS+=("$dump_before" "$dump_after")
   oqa_tui2_db_dump "$realdb" "$dump_before"
 
   oqa_v2_mk_sandbox || { oqa_tui2_fail "sandbox creation failed"; return 1; }

@@ -59,6 +59,16 @@ jobs:
         run: |
           bash .agents/skills/opencode-qa/scripts/v2-parity-live.sh --wave "$(bun -e 'console.log((await import("./packages/omo-opencode/src/opencode-v2/parity/lan.ts")).LANDED_WAVES)')" --ci --skip-v1 --no-build --recapture-v1-baseline
 
+      # A finished run leaves nothing behind: no oqa-v2-parity-build log and
+      # no oqa-tui2-mark file may survive the driver step.
+      - name: Refuse leaked QA temp files
+        run: |
+          leftovers="$(ls /tmp/oqa-v2-parity-build.*.log /tmp/oqa-tui2-mark.* 2>/dev/null || true)"
+          if [ -n "$leftovers" ]; then
+            printf 'leaked QA temp files:\n%s\n' "$leftovers" >&2
+            exit 1
+          fi
+
       - name: Upload parity evidence
         if: always()
         uses: actions/upload-artifact@v7

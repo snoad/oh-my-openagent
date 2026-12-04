@@ -1387,6 +1387,35 @@ driver_tests() {
   RECAPTURE_V1_BASELINE=0
   unset OQA_PL_V1_BASELINE_SCRIPT
 
+  # 6j. build-log cleanup: a finished run removes the build log, a failed
+  # build keeps it because the failure line names the log path. The file is
+  # created exactly the way the driver creates it.
+  local bl
+  bl="$(mktemp -t oqa-v2-parity-build.XXXXXX.log)"
+  WORK_BUILD_LOG="$bl"
+  OQA_PL_BUILD_FAILED=0
+  oqa_pl_buildlog_cleanup
+  if [ ! -e "$bl" ]; then
+    oqa_st_pass "driver: the exit cleanup removes the build log on a finished run"
+  else
+    bad "driver: build log left behind on a finished run"
+    driver_fails=$((driver_fails + 1))
+    rm -f "$bl"
+  fi
+  bl="$(mktemp -t oqa-v2-parity-build.XXXXXX.log)"
+  WORK_BUILD_LOG="$bl"
+  OQA_PL_BUILD_FAILED=1
+  oqa_pl_buildlog_cleanup
+  if [ -e "$bl" ]; then
+    oqa_st_pass "driver: a failed build keeps its log because the failure line names it"
+  else
+    bad "driver: failed-build log was removed"
+    driver_fails=$((driver_fails + 1))
+  fi
+  rm -f "$bl"
+  OQA_PL_BUILD_FAILED=0
+  WORK_BUILD_LOG=""
+
   FAILS=$((self_fails + driver_fails))
 }
 

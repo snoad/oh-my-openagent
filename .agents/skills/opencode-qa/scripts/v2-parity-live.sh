@@ -792,6 +792,15 @@ oqa_pl_wait_mcp_reconnected() {
   return "$rc"
 }
 
+# A failed build keeps its log because the failure line names it; every
+# other exit path removes the log. Defined above the import gate so the
+# self-test can exercise both branches.
+oqa_pl_buildlog_cleanup() {
+  [ -n "${WORK_BUILD_LOG:-}" ] || return 0
+  [ "${OQA_PL_BUILD_FAILED:-0}" = "1" ] && return 0
+  rm -f "$WORK_BUILD_LOG"
+}
+
 # Import mode: the self-test sources this file to exercise the verdict
 # table, the strict gate, the L-18 verdict write-back and the bun/ guard
 # without any OC2 dependency or trap overwrite. Everything above is
@@ -811,6 +820,7 @@ oqa_pl_main() {
   if [ "$NO_BUILD" -eq 0 ]; then
     oqa_pl_log "building the plugin (flocked)..."
     if ! flock /tmp/oqa-w2-build.lock -c "cd '$REPO_ROOT' && bun run build" > "$WORK_BUILD_LOG" 2>&1; then
+      OQA_PL_BUILD_FAILED=1
       oqa_pl_fail "bun run build failed; log: $WORK_BUILD_LOG"
       return 1
     fi
@@ -822,6 +832,7 @@ oqa_pl_main() {
   if [ ! -f "$REPO_ROOT/packages/lsp-tools-mcp/dist/cli.js" ]; then
     oqa_pl_log "building lsp-tools-mcp (dist missing)..."
     flock /tmp/oqa-w2-build.lock -c "cd '$REPO_ROOT' && bun run build:lsp-tools-mcp" > "$WORK_BUILD_LOG" 2>&1 || {
+      OQA_PL_BUILD_FAILED=1
       oqa_pl_fail "bun run build:lsp-tools-mcp failed; log: $WORK_BUILD_LOG"
       return 1
     }
@@ -1489,7 +1500,6 @@ JSON
 }
 
 EV_LIVE="${OQA_V2_OUT:-$REPO_ROOT/.omo/evidence/$(date +%Y%m%d)-opencode-v2-compat/task-20/live}"
-WORK_BUILD_LOG="$(mktemp -t oqa-v2-parity-build.XXXXXX.log)"
 [ "$CI" -eq 1 ] && oqa_pl_log "ci mode: non-interactive, evidence under $EV_LIVE"
 
 while [ $# -gt 0 ]; do
@@ -1518,10 +1528,16 @@ fi
 
 . "$SCRIPT_DIR/lib/v2-sandbox.sh"
 
+# The build log belongs after the early exit paths (help, argument errors,
+# the self-test exec): none of those arms the EXIT trap, so an earlier
+# creation would leak the file.
+WORK_BUILD_LOG="$(mktemp -t oqa-v2-parity-build.XXXXXX.log)"
+
 oqa_pl_on_exit() {
   for s in "${TUI_SESSIONS[@]:-}"; do [ -n "$s" ] && tmux kill-session -t "$s" 2>/dev/null || true; done
   oqa_pl_stop_evt
   [ -n "$FAKE_PID" ] && kill "$FAKE_PID" 2>/dev/null || true
+  oqa_pl_buildlog_cleanup
   oqa_v2_teardown
   # OQA_PL_KEEP=1 keeps the work dir for post-mortem diagnosis of a failed
   # run (the sandbox itself still dies; the work dir holds the captures).
