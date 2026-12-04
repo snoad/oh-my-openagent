@@ -12,7 +12,7 @@ import { contributeDiscoveredSkills, isValidSkillInfo, type SkillContributionOpt
 // not duplicated, built-ins without an on-disk path are skipped through the
 // report, and the disabled-skills filter drops a disabled skill.
 
-const SKILL_BODY = "---\nname: oqa-probe-skill\ndescription: probe skill for task 27\n---\n\nprobe body\n"
+const SKILL_BODY = "---\nname: oqa-probe-skill\ndescription: neutral probe skill\n---\n\nprobe body\n"
 
 async function listedSkillIds(ctx: FakeV2Context): Promise<string[]> {
   return (await ctx.skill.list()).data.map((skill) => skill.id)

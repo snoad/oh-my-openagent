@@ -19,7 +19,7 @@ import { defineGroup, type ParityRow } from "./rows"
 // lists is not duplicated and replay stays idempotent, and the `skill` tool
 // stays the loader front-end (the command step registers no tool).
 
-const SKILL_BODY = "---\nname: oqa-probe-skill\ndescription: probe skill for task 27\n---\n\nprobe body\n"
+const SKILL_BODY = "---\nname: oqa-probe-skill\ndescription: neutral probe skill\n---\n\nprobe body\n"
 
 type SeededSkillDir = { readonly dir: string; readonly skillDir: string }
 

@@ -50,7 +50,7 @@ export type LiveManifest = {
     // capture taken after the host config change (L-16).
     readonly d?: LiveScenarioRun
     readonly e?: LiveScenarioRun
-    // task 32: i carries the pending-todo continuation run (L-12); j carries
+    // i carries the pending-todo continuation run (L-12); j carries
     // the explicit compaction run (L-25).
     readonly i?: LiveScenarioRun
     readonly j?: LiveScenarioRun
@@ -63,7 +63,7 @@ export type LiveManifest = {
   readonly sandboxOmoConfig?: string
   readonly sandboxPath?: string
   readonly isolation?: LiveIsolationReceipt
-  // task 35: the MCP child-process captures around the plugin reload (L-14)
+  // The MCP child-process captures around the plugin reload (L-14)
   readonly processBaseline?: {
     readonly beforeFile: string
     readonly afterFile: string

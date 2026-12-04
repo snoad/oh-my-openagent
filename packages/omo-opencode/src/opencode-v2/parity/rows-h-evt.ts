@@ -82,7 +82,7 @@ function checkError(): void {
     { type: "session.execution.failed", created: 5, data: { sessionID: SESSION, error } },
     replay.store,
   )
-  // task 33: one execution synthesizes one session.error with the mapped V1
+  // One execution synthesizes one session.error with the mapped V1
   // error name; the step echo of the same failure is suppressed
   expect(execution.map((event) => event.type)).toEqual(["session.error"])
   const mapped = (execution[0]?.properties as { error?: Record<string, unknown> }).error

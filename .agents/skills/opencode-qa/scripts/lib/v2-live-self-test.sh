@@ -4,7 +4,7 @@
 # Runs V2/parity/live-runner.ts against a tiny stub API (canned responses
 # served by lib/v2-live-stub.mjs) and proves PASS and FAIL detection for
 # every implemented check. The stub models the FIXED runtime with the REAL
-# 2.4.1 host shapes (task-20 runtime capture): the scenario B read result
+# 2.4.1 host shapes (live runtime capture): the scenario B read result
 # carries hashline LINE# tags as the whole content text ("1#NS|..."), the
 # scenario C shell call is the real vetoed envelope
 # {"status":"error","content":null,"error":{"type":"unknown","message":...}}
@@ -30,7 +30,7 @@
  #                    (stats line, translated > 0), L-24 PASS (bound holds),
  #                    L-10 PASS (scripted grep call, string result), L-16 PASS
  #                    (disabled_tools entry across the host config change)
- #   wave-4 run       L-13 PASS at --wave 4 (task 30 scenario f: the sync
+ #   wave-4 run       L-13 PASS at --wave 4 (scenario f: the sync
  #                    task tool result carries the V1 <task_metadata> block,
  #                    the session list carries the child bound to the parent
  #                    with the explore title, and the f2 task_id continuation
@@ -126,7 +126,7 @@ run_runner() {
   return $?
 }
 
-# The wave-4 variant (task 30): same runner invocation at a different wave so
+# The wave-4 variant: same runner invocation at a different wave so
 # the wave-4 live rows (L-13) execute against the stub.
 run_runner_wave() {
   local wave="$1" dir="$2" manifest="$3" out="$4" extra="${5:-}"
@@ -342,7 +342,7 @@ LOG
   jq -c '{data: [.[] | {name: ., description: "stub command"}]}' \
     "$REPO_ROOT/packages/omo-opencode/src/opencode-v2/parity/fixtures/expected/commands.json" \
     > "$dir/command.json"
-  # L-13 (task 30, scenario f): the parent context carries the sync task
+  # L-13 (scenario f): the parent context carries the sync task
   # tool result with the V1 <task_metadata> block, and GET /api/session
   # carries the child session bound to the parent with the explore title.
   cat > "$dir/context-f.json" <<JSON
@@ -360,7 +360,7 @@ JSON
 JSON
   mkdir -p "$dir/req-f2"
   printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Continue the earlier delegation child"}]}],"tools":[]}' > "$dir/req-f2/requests.jsonl"
-  # L-26 (task 31, scenario h): the parent context records the wake
+  # L-26 (scenario h): the parent context records the wake
   # notification exactly once, the notification reached the fake model
   # request, and GET /api/session carries the background child bound to the
   # parent with the explore title.
@@ -373,7 +373,7 @@ JSON
   ]}' > "$dir/sessions-h.json"
   mkdir -p "$dir/req-h"
   printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Launch a background parity probe"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"<system-reminder>\n[BACKGROUND TASK COMPLETED]\n- bg_stubh: parity background probe\n</system-reminder>"}]}],"tools":[]}' > "$dir/req-h/requests.jsonl"
-  # task 32 (L-12, scenario i): the pending-todo session context with the
+  # L-12 (scenario i): the pending-todo session context with the
   # continuation directive exactly once and the completed continuation turn.
   cat > "$dir/context-i.json" <<JSON
 {"data":[{"id":"m1","type":"user","text":"Write your todo list and finish what you can this turn"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_tw1","name":"todowrite","state":{"status":"completed","content":[{"type":"text","text":"1 todos"}]}}]},{"id":"m3","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_I_TURN1 closed with a pending todo"}]},{"id":"m4","type":"user","text":"[SYSTEM DIRECTIVE: OH-MY-OPENCODE - TODO CONTINUATION]\n\n[Status: 1/2 completed, 1 remaining]\n\nRemaining tasks:\n- [pending] parity todo pending"},{"id":"m5","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_tw2","name":"todowrite","state":{"status":"completed","content":[{"type":"text","text":"0 todos"}]}}]},{"id":"m6","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_I_ALL_DONE every todo completed"}]}]}
@@ -381,7 +381,7 @@ JSON
   mkdir -p "$dir/req-i"
   printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Write your todo list and finish what you can this turn"}]}],"tools":[]}' > "$dir/req-i/requests.jsonl"
   printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"[SYSTEM DIRECTIVE: OH-MY-OPENCODE - TODO CONTINUATION]\n\n[Status: 1/2 completed, 1 remaining]\n\nRemaining tasks:\n- [pending] parity todo pending"}]}],"tools":[]}' >> "$dir/req-i/requests.jsonl"
-  # task 32 (L-25, scenario j): the explicit compaction run with the started
+  # L-25 (scenario j): the explicit compaction run with the started
   # and ended events and the post-compaction continuation.
   cat > "$dir/events-j.sse" <<SSE
 data: {"type":"session.created","data":{"sessionID":"ses_stub_j"}}
@@ -400,7 +400,7 @@ SSE
 JSON
   mkdir -p "$dir/req-j"
   printf '%s\n' '{"model":"gpt-fake","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"Reply with exactly: OQA_J_ONE"}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"You MUST summarize the conversation above into a structured summary"}]}],"tools":[]}' > "$dir/req-j/requests.jsonl"
-  # L-14 (task 35): the MCP child-process captures around the plugin reload.
+  # L-14: the MCP child-process captures around the plugin reload.
   # Two lsp-tools-mcp stdio children before the reload, the same two after it.
   printf '%s\n%s\n' 'mcp_children: 2' 'child 41001' 'child 41002' > "$dir/process-baseline-before.txt"
   printf '%s\n%s\n' 'mcp_children: 2' 'child 41001' 'child 41002' > "$dir/process-baseline-after.txt"
@@ -612,7 +612,7 @@ main() {
   expect_row "$good/out-live/results.json" "L-10" "true" "good post"
   expect_row "$good/out-live/results.json" "L-16" "true" "good post"
 
-  # 2b. L-13 (wave-4 delegation row, task 30): PASS on the good fixtures at
+  # 2b. L-13 (wave-4 delegation row): PASS on the good fixtures at
   #     --wave 4; FAIL when the metadata block or the child session is gone.
   l13_case() {
     local label="$1" mutation="$2" want="$3" dir out
@@ -634,7 +634,7 @@ main() {
   l13_case child-session-missing 'jq ".data |= [.[] | select(.parentID != \"ses_stub_f\")]" "$dir/sessions.json" > "$dir/sessions.tmp" && mv "$dir/sessions.tmp" "$dir/sessions.json"' "false"
   l13_case continuation-missing 'jq ".data[1].content[0].state.content[0].text = \"Task completed in 2.1s. but no continuation answer\"" "$dir/context-f2.json" > "$dir/context-f2.tmp" && mv "$dir/context-f2.tmp" "$dir/context-f2.json"' "false"
 
-  # 2c. L-26 (wave-4 background parent wake row, task 31): PASS on the good
+  # 2c. L-26 (wave-4 background parent wake row): PASS on the good
   #     fixtures at --wave 4; FAIL when the wake never lands, when it lands
   #     twice, when no model request carries it, or when a second accepted
   #     dispatch marker appears.
@@ -660,7 +660,7 @@ main() {
   l26_case dispatch-twice 'printf "%s\n%s\n" "[background-agent] Sent deferred parent wake: {\"sessionID\":\"ses_stub_h\"}" "[background-agent] Sent deferred parent wake: {\"sessionID\":\"ses_stub_h\"}" >> "$dir/plugin-file.log"' "false"
   l26_case child-missing 'jq ".data |= [.[] | select(.parentID != \"ses_stub_h\")]" "$dir/sessions-h.json" > "$dir/sessions-h.tmp" && mv "$dir/sessions-h.tmp" "$dir/sessions-h.json"' "false"
 
-  # 2d. L-12 (wave-4 todo continuation row, task 32): PASS on the good
+  # 2d. L-12 (wave-4 todo continuation row): PASS on the good
   #     fixtures at --wave 4; FAIL when the continuation never reached the
   #     fake model, when it landed twice, or when the todos were never
   #     completed.
@@ -683,7 +683,7 @@ main() {
   l12_case continuation-twice 'cp "$dir/req-i/requests.jsonl" "$dir/req-i/requests.head" && cat "$dir/req-i/requests.head" >> "$dir/req-i/requests.jsonl"' "false"
   l12_case done-marker-missing 'jq ".data |= [.[] | select(.id != \"m6\")]" "$dir/context-i.json" > "$dir/context-i.tmp" && mv "$dir/context-i.tmp" "$dir/context-i.json"' "false"
 
-  # 2e. L-25 (wave-4 explicit compaction row, task 32): PASS on the good
+  # 2e. L-25 (wave-4 explicit compaction row): PASS on the good
   #     fixtures at --wave 4; FAIL when the compaction events are gone, when
   #     a hook marker fires twice, or when the session never continued.
   l25_case() {
@@ -706,7 +706,7 @@ main() {
   l25_case markers-missing 'sed -i "/hook experimental.session.compacting fired/d; /hook experimental.compaction.autocontinue/d" "$dir/serve.out"' "false"
   l25_case after-missing 'jq ".data |= [.[] | select(.id != \"m2\")]" "$dir/context-j.json" > "$dir/context-j.tmp" && mv "$dir/context-j.tmp" "$dir/context-j.json"' "false"
 
-  # 2f. L-14 (wave-4 process baseline row, task 35): PASS on the good
+  # 2f. L-14 (wave-4 process baseline row): PASS on the good
   #     fixtures at --wave 4; FAIL when the baseline capture is missing or
   #     vacuous, when the reload leaks children, or when it loses children.
   l14_case() {

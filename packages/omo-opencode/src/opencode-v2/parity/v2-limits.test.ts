@@ -147,7 +147,7 @@ describe("OpenCode 2 limits ledger", () => {
   it("confirms only seeded limit ids and the three reported gaps of waves 2 to 4", () => {
     // given
     const taskFiveSeeds = Array.from({ length: 20 }, (_, index) => `LIM-${index + 1}`).filter((id) => id !== "LIM-10")
-    // LIM-21, LIM-22 and LIM-23 were not seeded by task 5: waves 2 to 4 added
+    // LIM-21, LIM-22 and LIM-23 were not seeded in the initial ledger: waves 2 to 4 added
     // them as newly discovered gaps and reported them to the owner
     // (decisions.md, open product questions). They stay lawful so the set
     // matches the ledger; any other new id is BLOCKED.

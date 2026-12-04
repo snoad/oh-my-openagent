@@ -42,7 +42,7 @@ function fixtureEvent(): V2HookContextEvent {
 
 function makeRuntime(engine: Hooks): V2Runtime {
   return {
-    directory: "/tmp/task-17",
+    directory: "/tmp/v2-context-hook-probe",
     engine,
     tracker: { releasedDeps: new Set(), sharedHandles: [] },
     abort: new AbortController(),

@@ -233,7 +233,7 @@ describe("command step over the real pipeline", () => {
     mkdirSync(skillDir, { recursive: true })
     writeFileSync(
       join(skillDir, "SKILL.md"),
-      "---\nname: oqa-probe-skill\ndescription: probe skill for task 27\n---\n\nprobe body\n",
+      "---\nname: oqa-probe-skill\ndescription: neutral probe skill\n---\n\nprobe body\n",
     )
     const { ctx, source } = await planSourceWithCommands()
     const step = registerCommandTransform(ctx, source.getPlan, source.snapshot, { skillDirectory: seededDir })

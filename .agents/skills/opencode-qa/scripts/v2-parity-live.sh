@@ -705,7 +705,7 @@ oqa_pl_steady_window_quiet() {
   fi
 }
 
-# ---- task-30 abort probe digest ---------------------------------------------
+# ---- sync delegation abort digest -------------------------------------------
 # Reads the captured parent context, the session list and the scenario-g SSE
 # stream and writes the abort digest: the V1 aborted text in the parent
 # context, the child session outcome "interrupted" and the child interrupt
@@ -729,7 +729,7 @@ oqa_pl_abort_digest() {
   fi
   if [ "${aborted:-0}" -ge 1 ] && [ "$outcome" = "interrupted" ]; then verdict="PASS"; fi
   {
-    printf '# task-30 abort digest (sync delegation abort path)\n'
+    printf '# sync delegation abort digest\n'
     printf 'rule=the parent context carries the V1 aborted text AND the child session outcome is interrupted\n'
     printf 'parent_sid=%s\n' "${parent_sid:-none}"
     printf 'child_sid=%s\n' "${child_sid:-none}"
@@ -746,7 +746,7 @@ oqa_pl_abort_digest() {
   fi
 }
 
-# ---- task-35 MCP child-process baseline capture (L-14) -----------------------
+# ---- MCP child-process baseline capture (L-14) ------------------------------
 # Counts the direct children of the server pid whose command line carries the
 # lsp-tools-mcp stdio entry (the tier-1 lsp MCP and the tier-2 secret probe
 # both run it) and writes the count plus the child lines to the capture file.
@@ -971,7 +971,7 @@ JSON
   oqa_pl_start_fake "$WORK_DIR/scenario-f.json" "$WORK_DIR/req-f" || return 1
   oqa_pl_run_once f "v2 parity f" "Delegate a parity probe to the explore subagent and reply with its exact answer" "$PROJ_DIR" && sid_f="$OQA_PL_SID" || return 1
 
-  # ---- task-30 abort probe: a sync delegation whose child loops on the
+  # ---- abort probe: a sync delegation whose child loops on the
   # repeated read step never completes, so the only exit is the abort path.
   # The parent session is interrupted over the API; the digest proves the V1
   # aborted text in the parent context and the child outcome "interrupted".
@@ -1019,7 +1019,7 @@ JSON
   oqa_v2_api GET "/api/session/$sid_f/context" > "$EV_LIVE/context-f.json" 2>/dev/null || true
   oqa_pl_abort_digest "$EV_LIVE/context-g.json" "$EV_LIVE/sessions.json" "$sid_g" "$child_g_sid" "$WORK_DIR/g.events.sse" || true
 
-  # ---- task-30 continuation live step (review point 3): the completed f
+  # ---- continuation live step (review point 3): the completed f
   # child is continued through the task_id lane; the shim's settled rule must
   # wait for the SECOND execution and return its answer, never the first.
   local sid_f2="" child_f_sid=""
@@ -1060,7 +1060,7 @@ JSON
     oqa_pl_log "no h parent session; the L-26 capture will fail its check"
   fi
 
-  # ---- task 32, L-12 todo continuation: the turn writes one completed and
+  # ---- L-12 todo continuation: the turn writes one completed and
   # one pending todo; the boulder continuation fires once on the idle edge
   # (its directive reaching the fake model requests), the scripted
   # continuation turn completes every todo and the second execution.succeeded
@@ -1094,7 +1094,7 @@ JSON
     oqa_pl_log "no i session; the L-12 capture will fail its check"
   fi
 
-  # ---- task 32, L-25 explicit compaction: the turn closes, the driver
+  # ---- L-25 explicit compaction: the turn closes, the driver
   # POSTs the V2 session compact API, the compaction summary comes from the
   # fake model and the compaction ended event proves the restore half; the
   # follow-up prompt proves the session continues. Waits are event greps.
@@ -1165,7 +1165,7 @@ JSON
 
   # ---- L-03 agent captures: GET /api/agent before the host
   # config change, then a config rewrite (a probe agent in the agent section)
-  # whose config.updated/agent.updated events trigger the task-23 recompute
+  # whose config.updated/agent.updated events trigger the agent registry recompute
   # (500 ms debounce) and the agent replay; the observable settle condition is
   # polled with a deadline, never assumed.
   local hot_agent="oqa-hot-agent"
@@ -1208,7 +1208,7 @@ JSON
   oqa_v2_api GET /api/command > "$EV_LIVE/command-api.json" 2>/dev/null || printf '{"data":[]}' > "$EV_LIVE/command-api.json"
   local command_api_capture="$EV_LIVE/command-api.json"
 
-  # task 35: L-14 baseline capture BEFORE the live runner and the reload:
+  # L-14 baseline capture BEFORE the live runner and the reload:
   # the MCP servers are connected (the steady window proved it) and neither
   # the runner nor the reload has spawned or reaped a child yet, so the
   # count is the pre-reload baseline the check compares against.
@@ -1295,7 +1295,7 @@ JSON
   # fresh registration; scenario d drives the scripted grep tool call and
   # scenario e captures the visible tool set after the config change.
   oqa_pl_log "triggering the plugin reload so the previous runtimes emit their stats lines..."
-  # task 35: pre-reload MCP readiness observable for the L-14 settle wait:
+  # Pre-reload MCP readiness observable for the L-14 settle wait:
   # the host-log `mcp connected` count and the line offset the after-capture
   # follows from (the line the steady window trusts).
   local mcp_log_now mcp_connected_before mcp_log_offset
@@ -1316,7 +1316,7 @@ JSON
   done
   # The reload tail keeps the event loop busy with the MCP reconnects after the
   # plugin reports active; the scenario CLI resolves its server with a 5 s
-  # window and a connect inside that churn times out (task-27 live evidence:
+  # window and a connect inside that churn times out (observed live:
   # run d started 7 s after the reload and its CLI timed out while mcp
   # connected spans were still landing). Wait for /api/info to answer within
   # the same 5 s window before the post-phase scenarios; bounded, no sleeps
@@ -1342,7 +1342,7 @@ JSON
       > "$EV_LIVE/context-$ctx_key.json" 2>/dev/null || true
   done
 
-  # task 35: L-14 after-reload capture; the reload respawns the MCP children
+  # L-14 after-reload capture; the reload respawns the MCP children
   # asynchronously, so the settle gate waits on the host log's readiness
   # observable (as many NEW `mcp connected` lines after the pre-reload
   # offset as the pre-reload count) before the eager snapshot. A timed-out

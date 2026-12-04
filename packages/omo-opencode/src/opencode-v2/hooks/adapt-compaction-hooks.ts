@@ -106,7 +106,7 @@ export async function registerCompactionHookAdapters(input: {
   })
   const rawCtx = input.ctx as V2RuntimePluginContext & V2EventSubscriptionContext
   const runtime = input.runtime
-  // task 32: the V1 preserver restores todos through a V1-host module absent on OpenCode 2
+  // The V1 preserver restores todos through a V1-host module absent on OpenCode 2
   const todoSnapshot = createCompactionTodoSnapshot(input.ctx)
   subscribeV2RawEvents(
     rawCtx,

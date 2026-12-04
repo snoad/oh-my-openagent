@@ -136,7 +136,7 @@ export const checkToolRegistrationParity: LiveCheck = async (ctx) => {
   if (baselineMissing.length > 0) return fail(`plugin tools missing: ${baselineMissing.join(",")}`, evidence)
   if (schemaDrift.length > 0) return fail(`JSON Schema drift: ${schemaDrift.join(",")}`, evidence)
   return pass(
-    `every V1 plugin tool is registered with the baseline input schema; ${String(lspMissing.length)} lsp_* names pending task 26`,
+    `every V1 plugin tool is registered with the baseline input schema; ${String(lspMissing.length)} lsp_* names not yet registered (the lsp MCP owns them)`,
     evidence,
   )
 }

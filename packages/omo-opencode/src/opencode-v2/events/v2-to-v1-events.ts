@@ -24,7 +24,7 @@ import {
 // coalesced context() fetch through the snapshot store. Every translation
 // needs the sessionID the payload carries; everything the catalog does not
 // subscribe to is dropped with a debug log.
-// Task 33: the synthesized session.error carries the V1 error name the V1
+// The synthesized session.error carries the V1 error name the V1
 // fallback owners branch on (orchestration/error-taxonomy.ts), one execution
 // synthesizes exactly one error (the host repeats the step failure on the
 // execution event), and session.retry.scheduled becomes the V1 session.status

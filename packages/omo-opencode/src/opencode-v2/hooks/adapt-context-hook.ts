@@ -39,7 +39,7 @@ const GENERATION_OPTION_KEYS = new Set([
 export function registerContextHookAdapter(input: {
   readonly ctx: V2RuntimePluginContext
   readonly runtime: V2Runtime
-  // Task 27: the request-level tool filter (hidden V1 tools entries) runs
+  // The request-level tool filter (hidden V1 tools entries) runs
   // before the transforms so they see the filtered tool set.
   readonly filterTools?: (event: V2HookContextEvent) => void
 }): void {
