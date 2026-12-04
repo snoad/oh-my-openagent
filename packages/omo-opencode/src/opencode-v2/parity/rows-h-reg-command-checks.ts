@@ -14,7 +14,7 @@ import {
   type CommandInvocation,
 } from "../registration/command-codec"
 
-// The check bodies of the wave-3 H-REG command rows (plan task 27): the codec
+// The check bodies of the wave-3 H-REG command rows: the codec
 // mapping per V1 entry shape, the registered set parity against the real
 // pipeline and the committed fixture, the idempotent replay, and the
 // intercepted-command relay through the prompt hook. rows-h-reg-command.ts

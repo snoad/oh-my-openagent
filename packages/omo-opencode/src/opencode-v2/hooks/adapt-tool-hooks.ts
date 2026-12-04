@@ -6,14 +6,14 @@ import { isRecord } from "../events/v2-event-payload"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 import { toV1ToolNameForCall } from "./tool-name-aliases"
 
-// registerToolHookAdapters (plan task 15): bridges the two OpenCode 2 tool
+// registerToolHookAdapters: bridges the two OpenCode 2 tool
 // hooks to the V1 engine's tool execute handlers. execute.before calls
 // engine["tool.execute.before"] with the aliased V1 tool name
 // (toV1ToolNameForCall), the event's sessionID and call id and the mutable
 // input as the V1 args record; an in-place args mutation lands on event.input
 // directly, a replaced args object is written back, and a V1 throw propagates
 // unchanged (that is the veto). execute.after builds the V1 input plus the
-// output { title, output, metadata } through the task-11 codecs, writes title,
+// output { title, output, metadata } through the V1 codecs, writes title,
 // output (through fromV1ToolOutput) and metadata back when the handler changed
 // them, and mirrors failed calls as the V1 undefined-output call
 // (SRC/plugin/tool-execute-after.ts:49-50 returns before any hook runs).

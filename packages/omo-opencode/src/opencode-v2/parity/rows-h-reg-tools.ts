@@ -13,7 +13,7 @@ import type { OhMyOpenCodeConfig } from "../../config"
 import { validatePluginConfig } from "../../config/validate"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-3 H-REG tool family rows (plan task 25, part 1 of 2): the default-config
+// Wave-3 H-REG tool family rows: the default-config
 // registry families. Each row boots the real engine over the hermetic ctx (the
 // shared setup) and asserts the family is visible on the OpenCode 2 tool
 // editor with a JSON Schema input. The gated families live in

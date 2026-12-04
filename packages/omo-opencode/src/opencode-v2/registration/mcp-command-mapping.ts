@@ -1,12 +1,11 @@
-// V2 MCP server and command -> V1 shapes (task 22 of the opencode-v2-compat
-// plan). A recorded MCP server config (the [name, config] pair a transform saw
+// V2 MCP server and command -> V1 shapes. A recorded MCP server config (the [name, config] pair a transform saw
 // in the mcp editor) maps onto the V1 McpLocalConfig / McpRemoteConfig union.
 // The mcp domain list carries only {name, status} on 2.4.1, so a fallback
 // entry maps to a disabled placeholder that preserves the server's presence
 // for the config diff without inventing a usable config. A V2 command is code
 // (execute), not a prompt template, so the V1 command entry keeps the name and
-// description with an inert empty template until task 28 registers the real
-// command through the editor.
+// description with an inert empty template until the real
+// command is registered through the editor.
 
 import type { McpLocalConfig, McpRemoteConfig } from "@opencode-ai/sdk"
 

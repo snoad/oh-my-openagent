@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test"
 import { isGlobToolPattern, permissionRulesOfV1Agent, permissionStep, unmappedGlobPatternsOfPlan } from "./permissions"
 import { EMPTY_PLAN, type PlanAgentConfig, type RegistrationPlan } from "./registration-plan"
 
-// Unit tests for the V1 -> V2 permission projection (plan task 27): the
+// Unit tests for the V1 -> V2 permission projection: the
 // documented action correspondence per rule, the every-agent global tool
 // rules after the per-agent rules, the trailing wildcard allow, the glob
 // patterns reported as unmapped while the expressible rules still apply, and

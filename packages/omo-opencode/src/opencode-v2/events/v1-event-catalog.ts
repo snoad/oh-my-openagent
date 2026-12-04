@@ -1,4 +1,4 @@
-// V1 event catalog of the OpenCode 2 translation layer (plan task 14): one
+// V1 event catalog of the OpenCode 2 translation layer: one
 // entry per V1 event type the V1 engine handles, mapping it to the OpenCode 2
 // event types that produce it. The completeness test pins that every V1
 // event-type literal referenced under SRC/hooks, SRC/features, SRC/tools and
@@ -112,7 +112,7 @@ export const V1_EVENT_CATALOG: Readonly<Record<string, V1EventCatalogEntry>> = {
     v2Sources: [],
     mode: "ignored",
     reason:
-      "V2 session.retry.scheduled has no identical V1 name and is translated to the V1 session.status retry (task 33); the session.next.retried V1 event itself has no V2 source",
+      "V2 session.retry.scheduled has no identical V1 name and is translated to the V1 session.status retry; the session.next.retried V1 event itself has no V2 source",
   },
   "session.next.synthetic": {
     v2Sources: [],

@@ -1,4 +1,4 @@
-// Structural mirrors of the pinned 2.4.1 AgentEditor surface (task 24). The
+// Structural mirrors of the pinned 2.4.1 AgentEditor surface. The
 // SDK editor exposes effect-branded Agent.Info items (DeepMutable<Agent.Info>
 // over @opencode/schema) that cannot be constructed outside the host, so the
 // replay types stay plain: the real host ctx, the fake ctx editor

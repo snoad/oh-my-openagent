@@ -1,13 +1,13 @@
 import type { Todo } from "@opencode-ai/sdk"
 import type { JsonValue } from "@opencode/client"
 
-// Per-session todo store on OpenCode 2 (plan task 29): OpenCode 2.4 ships no
+// Per-session todo store on OpenCode 2: OpenCode 2.4 ships no
 // todo tool by default (the pinned @opencode/schema 2.4.1 flag registry marks
 // `todo` optInOnly and "Off by default in every build"), so the plugin keeps
 // the V1 todo contract in session metadata under the reserved key `omo.todos`
 // through ctx.session.update({ sessionID, metadata }). Reads go through
-// ctx.session.get. EVERY session-metadata writer in the V2 tree (tasks 30, 32
-// and 34 included) must go through updateSessionMetadata: a plain
+// ctx.session.get. EVERY session-metadata writer in the V2 tree (the delegation, compaction
+// and team writers included) must go through updateSessionMetadata: a plain
 // read-modify-write loses updates when parallel tool calls hit the same
 // session, so the writes serialize through one per-session mutex and the
 // patch still merges without touching other metadata keys.

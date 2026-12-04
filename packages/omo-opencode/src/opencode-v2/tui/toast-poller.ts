@@ -2,7 +2,7 @@ import { POLL_INTERVAL_MS } from "../../features/tui-sidebar/constants"
 import type { OmoStateOutput, OmoToastRecord } from "../rpc/contract"
 import type { TuiSetupContext } from "./tui-context-types"
 
-// The toast delivery half of the V2 TUI setup (plan task 37): one show-once
+// The toast delivery half of the V2 TUI setup: one show-once
 // memory fed by the omo.state poll and the rpc.omo.toast push, the poll kept
 // on the V1 sidebar interval as the fallback. The scheduler is injected (no
 // real timers in tests), the caller re-resolves the client at the moment of

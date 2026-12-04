@@ -9,7 +9,7 @@ import type { V2Runtime } from "../runtime/stop-v2-runtime"
 import { registerContextHookAdapter } from "./adapt-context-hook"
 import type { V2HookContextEvent } from "./context-message-codec"
 
-// Context hook adapter (plan task 17): the OpenCode 2 `context` payload keys
+// Context hook adapter: the OpenCode 2 `context` payload keys
 // messages by id (user/assistant) and by toolCallId (the idless tool message),
 // so the V1 messages-transform write-back must never rely on array positions.
 // The reorder regression guards the upstream bug class where an index-based

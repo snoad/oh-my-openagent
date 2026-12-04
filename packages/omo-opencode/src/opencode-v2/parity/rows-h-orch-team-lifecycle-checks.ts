@@ -7,7 +7,7 @@ import { unsafeCast } from "./rows-h-orch-background-checks"
 import { createParityTeam, stopTeam, teamBoot, teamToolOf, TEAM_MEMBER, type TeamBoot } from "./rows-h-orch-team-checks"
 
 // The shutdown and tasklist/query check bodies of the wave-4 H-ORCH team rows
-// (plan task 34): the lifecycle tools move the durable state exactly like V1
+// the lifecycle tools move the durable state exactly like V1
 // and the tasklist/query tools answer through the shim.
 
 const REJECT_REASON = "parity still needs the member"

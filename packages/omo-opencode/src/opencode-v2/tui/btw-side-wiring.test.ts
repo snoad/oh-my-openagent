@@ -13,7 +13,7 @@ import {
 import type { TuiPollScheduler } from "./toast-poller"
 import type { TuiSetupContext } from "./tui-context-types"
 
-// The V2 btw-side TUI wiring (plan task 39) driven over the fake host: start,
+// The V2 btw-side TUI wiring driven over the fake host: start,
 // pick, escape return, adoption guard refusal and removal. The state machine
 // itself is the reused V1 controller; these tests pin the V2 seam (keymap
 // layer commands, prompt.footer slot, ctx.data observation, omo-btw rpc).

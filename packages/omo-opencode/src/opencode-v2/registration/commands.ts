@@ -1,4 +1,4 @@
-// Command registration (task 27 of the opencode-v2-compat plan): one
+// Command registration: one
 // recompute step, domain "command", that replays the registration plan's
 // commands section (the V1 config.command the pipeline produced: plugin
 // commands, system commands and the skills exposed as commands) onto the
@@ -9,9 +9,9 @@
 // so the pristine command state is the domain list read BEFORE the transform
 // and the replay tracks its own names for idempotence). Commands V1
 // intercepts through command.execute.before keep their behavior through the
-// task-16 prompt-hook interception: their definition funnels the user's own
+// prompt-hook interception: their definition funnels the user's own
 // slash text back through session.prompt (command-codec.ts). The step never
-// calls ctx.command.reload(): the task-23 plan source reloads the domain once
+// calls ctx.command.reload(): the registration plan source reloads the domain once
 // when the step registers and afterwards only when the plan's commands
 // section changed.
 

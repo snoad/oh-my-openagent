@@ -4,7 +4,7 @@ import { createFakeV2Context } from "./fake-v2-context"
 import type { FakeV2Event } from "./fake-v2-registry"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-1 fake ctx contract rows, flipped by task 9 together with their
+// Wave-1 fake ctx contract rows, flipped together with their
 // substrate (fake-v2-context.ts and its split modules). Each check drives the
 // fake ctx the way a later hermetic V2 test would.
 

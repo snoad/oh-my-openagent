@@ -6,7 +6,7 @@ import { markHook } from "../runtime/hook-markers"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 
-// Prompt hook adapter (plan task 16 of opencode-v2-compat). OpenCode 2 runs
+// Prompt hook adapter. OpenCode 2 runs
 // the session "prompt" hook once at admission, before the prompt is durably
 // accepted; V1 had no equivalent (commands arrived through
 // command.execute.before and every message through chat.message). This

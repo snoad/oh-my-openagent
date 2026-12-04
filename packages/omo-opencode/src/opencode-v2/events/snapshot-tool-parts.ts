@@ -2,9 +2,9 @@ import type { JsonValue, SessionMessageInfo } from "@opencode/client"
 
 import { isRecord } from "./v2-event-payload"
 
-// Tool part merges (plan task 14): the OpenCode 2 tool lifecycle
+// Tool part merges: the OpenCode 2 tool lifecycle
 // (input.started -> input.ended -> called -> progress -> success/failed)
-// mapped onto the V2 tool part shape the task-11 codec consumes. Copy-on-
+// mapped onto the V2 tool part shape the event codec consumes. Copy-on-
 // write over the assistant entry's content; a merge whose tool part does not
 // exist returns undefined, which tells translate to schedule a refresh.
 

@@ -1,6 +1,6 @@
 import { fail, pass, readText, type LiveCheck, type LiveCheckContext, type LiveScenarioRun } from "./live-check-context"
 
-// Live check L-13 (plan task 30): the task tool creates a child session
+// Live check L-13: the task tool creates a child session
 // bound to the subagent agent and returns the V1 metadata block. Scenario f
 // drives a sync `task` tool call against the fake model (the child answers
 // from the same scripted steps); the parent context capture carries the tool

@@ -1,4 +1,4 @@
-// live-runner.ts (plan task 20): the live OpenCode 2 parity row runner. A bun
+// live-runner.ts: the live OpenCode 2 parity row runner. A bun
 // SCRIPT, not a test: fetch and node:fs only, no raw Bun.* APIs (the
 // opencode-adapter-bun-runtime-audit test enforces this). Imports PARITY_ROWS
 // from the parity matrix, selects the live rows of waves at most --wave
@@ -33,7 +33,7 @@ export type RowResult = { row: string; wave: number; pass: RowPass; owner?: stri
 // Rows re-evaluated in the post phase against the post-shutdown log copies.
 // L-10 and L-16 read the scenario d/e captures that exist only after the
 // plugin reload (the host config change), so they are post-phase-only.
-// L-14 (task 35) reads the after-reload MCP child capture with the same
+// L-14 reads the after-reload MCP child capture with the same
 // shape: the reload happens after the live-phase runner.
 const POST_PHASE_ROWS = new Set(["L-15", "L-11", "L-24", "L-10", "L-16", "L-14"])
 const POST_ONLY_ROWS = new Set(["L-10", "L-16", "L-14"])

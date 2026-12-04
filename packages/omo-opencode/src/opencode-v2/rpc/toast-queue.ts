@@ -1,6 +1,6 @@
 import type { OmoToastInput, OmoToastRecord } from "./contract"
 
-// The server-side toast queue behind omo.state (plan task 36). Every toast is
+// The server-side toast queue behind omo.state. Every toast is
 // kept for its requested duration plus a 60s grace window so a polling TUI
 // that shows each id once cannot miss one between polls; removal runs on the
 // injected scheduler, never on a real timer in tests.

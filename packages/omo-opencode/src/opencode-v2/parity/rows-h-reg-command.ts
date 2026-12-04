@@ -5,12 +5,12 @@ import {
 } from "./rows-h-reg-command-checks"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-3 H-REG command rows (plan task 27): every V1 command entry maps onto
+// Wave-3 H-REG command rows: every V1 command entry maps onto
 // the pinned OpenCode 2 definition with the right execute behavior, the
 // registered set equals the V1 pipeline output on the same base and the
 // committed fixture (the four intercepted names included), and replay is
 // idempotent with the pristine record taken before any edit. The intercepted
-// commands keep their V1 behavior through the task-16 prompt hook: the
+// commands keep their V1 behavior through the prompt hook: the
 // definition relays the slash name through the host admission, proven by the
 // fake ctx prompt hook in COMMAND-DEFINITIONS and live by L-06's submission
 // probe.

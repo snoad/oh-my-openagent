@@ -9,7 +9,7 @@ import { permissionStep, unmappedGlobPatternsOfPlan } from "../registration/perm
 import type { RegistrationPlan } from "../registration/registration-plan"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 
-// The check bodies of the wave-3 H-REG permission rows (plan task 27): the
+// The check bodies of the wave-3 H-REG permission rows: the
 // registered agent items carry the documented correspondence with the
 // trailing wildcard allow, the every-agent global rules land on each omo
 // agent, the unmappable glob patterns report once while the expressible rules

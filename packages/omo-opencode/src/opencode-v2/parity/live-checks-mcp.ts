@@ -4,7 +4,7 @@ import { spawn } from "node:child_process"
 import { apiJson } from "./live-check-api"
 import { fail, pass, readText, type LiveCheck, type LiveCheckContext } from "./live-check-context"
 
-// Live check L-05 (plan task 26): the four tier-1 MCP servers are proven
+// Live check L-05: the four tier-1 MCP servers are proven
 // registered through the GET /api/mcp listing, or through the host log's
 // "mcp connected <server>" line when the listing window misses a
 // reconnecting server, and lsp_status answers through tools/list: the check

@@ -13,7 +13,7 @@ import {
 } from "../runtime/v2-runtime-deps"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-1 H-RELOAD rows (plan task 13): the reload lifecycle of the OpenCode 2
+// Wave-1 H-RELOAD rows: the reload lifecycle of the OpenCode 2
 // runtime. Two locations run two engines over the single process-wide
 // dependencies, stopping one leaves the other live, N setup and cleanup cycles
 // end with zero live dependencies and zero pending timers, subscriptions and

@@ -7,7 +7,7 @@ import type { V2RuntimePluginContext } from "../../runtime/start-v2-runtime"
 import { omoBtwContract, type OmoBtwCreateInput } from "./contract-btw"
 import type { OmoRpcCallContext, OmoRpcRegisterContext } from "../server-side"
 
-// The omo-btw RPC channel server half (plan task 39): registers the contract
+// The omo-btw RPC channel server half: registers the contract
 // on the ctx rpc domain exactly the way rpc/server-side.ts does (structural
 // mirror of the pinned register slice, the pinned context.error factory,
 // cleanup through runtime.subscriptions) and runs next to the untouched

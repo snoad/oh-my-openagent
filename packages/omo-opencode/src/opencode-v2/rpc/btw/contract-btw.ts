@@ -1,7 +1,7 @@
 import type { Rpc } from "@opencode/plugin"
 
 // The omo-btw RPC contract between the OpenCode 2 server part and TUI part
-// (plan task 39, GAP-9 btw-side transport). The server half registers it with
+//. The server half registers it with
 // ctx.rpc.register next to the btw engine; the TUI part resolves it through
 // context.client.rpc(omoBtwContract) and acts through it (create the side
 // session with the btw metadata, prompt the queued question, abort, remove).

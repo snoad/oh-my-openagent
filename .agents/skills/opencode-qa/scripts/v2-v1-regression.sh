@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# v2-v1-regression.sh - live row L-18 (plan task 20): the V1 regression on
+# v2-v1-regression.sh - live row L-18: the V1 regression on
 # the system OpenCode 1.x.
 #
 # Boots the V1 sandbox under the SAME sandbox config the baseline capture
@@ -23,8 +23,8 @@
 #                     drift, and tui-smoke.out
 #
 # System dependencies: bash, the system V1 `opencode` binary (1.x), curl, jq,
-# sqlite3 and tmux (tui-smoke.sh). The CI job of plan task 21 installs only
-# tmux and jq on ubuntu-latest; curl/git/sqlite3 are preinstalled there and
+# sqlite3 and tmux (tui-smoke.sh). The ubuntu-latest CI job installs only
+# tmux and jq; curl/git/sqlite3 are preinstalled there and
 # the job runs with --skip-v1, so the V1 host is a local-QA dependency only.
 
 set -uo pipefail

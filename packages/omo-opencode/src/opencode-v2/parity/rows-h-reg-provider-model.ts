@@ -15,7 +15,7 @@ import { EMPTY_PLAN, type RegistrationPlan } from "../registration/registration-
 import { createFakeV2Context, type FakeV2Context } from "./fake-v2-context"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-3 H-REG provider and model rows (plan task 28): the plan.provider
+// Wave-3 H-REG provider and model rows: the plan.provider
 // contributions and the model restrictions land on the OpenCode 2 provider
 // and model domains, replay stays idempotent over the configured base.
 

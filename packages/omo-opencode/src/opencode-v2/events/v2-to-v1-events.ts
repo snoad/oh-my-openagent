@@ -17,7 +17,7 @@ import {
   type V1SessionError,
 } from "../orchestration/error-taxonomy"
 
-// translate (plan task 14): maps one OpenCode 2 event onto the V1 events the
+// translate: maps one OpenCode 2 event onto the V1 events the
 // engine consumes. Identity-first: session, message and part ids, tool
 // names, statuses and error objects come from the event payload whenever it
 // carries a field a V1 consumer reads; a payload that lacks them schedules a

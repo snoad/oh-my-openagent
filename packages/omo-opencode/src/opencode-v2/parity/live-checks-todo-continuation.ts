@@ -8,7 +8,7 @@ import {
   type LiveScenarioRun,
 } from "./live-check-context"
 
-// Live check L-12 (plan task 32): a session left with pending todos receives
+// Live check L-12: a session left with pending todos receives
 // exactly one idle continuation and then goes idle; no loop. Scenario i runs
 // a turn that writes one completed and one pending todo; the boulder
 // continuation fires once (its directive reaching the fake model requests

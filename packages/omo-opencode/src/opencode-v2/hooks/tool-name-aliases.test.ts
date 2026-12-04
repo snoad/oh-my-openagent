@@ -8,7 +8,7 @@ import {
   toV1ToolNameForCall,
 } from "./tool-name-aliases"
 
-// Tool name aliases (plan task 15): toV1ToolName routes the OpenCode 2 tool
+// Tool name aliases: toV1ToolName routes the OpenCode 2 tool
 // names of the host-2.4.1 fixture to the V1 names the engine's hooks key on
 // (shell -> bash so SRC/hooks/bash-file-read-guard.ts logic is reached,
 // patch -> edit, subagent -> task), strips the V1 mcp_ prefix convention, and

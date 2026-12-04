@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 
 import { countLiteral, fail, pass, readText, type LiveCheck, type LiveCheckContext } from "./live-check-context"
 
-// Live check L-23 (plan task 26): the invented per-run token, allowed through
+// Live check L-23: the invented per-run token, allowed through
 // the user-layer [opencode] mcp_env_allowlist and expanded by the V1
 // pipeline, lands in the registered server's environment as a literal (the
 // pinned 2.4.1 LocalConfig carries no by-name environment binding). The

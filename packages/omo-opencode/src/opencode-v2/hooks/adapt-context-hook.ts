@@ -9,12 +9,12 @@ import { storageEntriesOf, systemTextsOf, writeBackSystem, type V2HookContextEve
 import { writeBackMessages } from "./context-message-writeback"
 import { v1ModelStub, v1ProviderStub, v1UserMessageStub, type V1UserMessageWithVariant } from "./context-v1-inputs"
 
-// Context hook adapter (plan task 17): one ctx.session.hook("context", ...)
+// Context hook adapter: one ctx.session.hook("context", ...)
 // registration that routes the OpenCode 2 request payload through the three
 // V1 request transforms - experimental.chat.system.transform, then
 // experimental.chat.messages.transform, then chat.params - and writes every
 // result back in place. The context hook runs immediately before each
-// agent-loop model request, so this is the V2 seam for GAP-4 request
+// agent-loop model request, so this is the V2 seam for the request
 // transforms.
 
 type V2ContextHookRegistrationContext = V2RuntimePluginContext & {
@@ -72,7 +72,7 @@ async function applyMessagesTransform(engine: Hooks, event: V2HookContextEvent):
     messages: storageEntriesOf(event),
   })
   // The tolerant V1 message mirror crosses into the strict Hooks signature at
-  // this one boundary (the task-14 tolerant-boundary decision); the handler
+  // this one boundary (the tolerant-boundary decision); the handler
   // mutates the same array object, so the mirror stays the source of truth.
   const output: { messages: V1MessageWithParts[] } = { messages }
   await handler({}, output as unknown as Parameters<NonNullable<Hooks["experimental.chat.messages.transform"]>>[1])

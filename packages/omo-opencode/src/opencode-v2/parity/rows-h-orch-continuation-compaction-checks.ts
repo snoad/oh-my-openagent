@@ -13,7 +13,7 @@ import { seedSessionTodos } from "./rows-h-orch-continuation-boot"
 import { settleTurns, waitForObservation } from "./rows-h-orch-background-checks"
 
 // The compaction-preservation and reload-drain check bodies of the wave-4
-// H-ORCH rows (plan task 32): the todo snapshot capture/restore runs through
+// H-ORCH rows: the todo snapshot capture/restore runs through
 // the compaction adapters registered standalone over the fake ctx (the same
 // harness as the H-HOOK compaction rows); the row ledger lives in
 // rows-h-orch-continuation.ts.

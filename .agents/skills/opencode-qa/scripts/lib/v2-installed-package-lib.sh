@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # v2-installed-package-lib.sh - helpers for v2-installed-package-smoke.sh
-# (live row L-19, plan task 42): the installed-package smoke.
+# (live row L-19): the installed-package smoke.
 #
 # The smoke installs the repo's own npm tarball into a throwaway project and
 # points OpenCode 2 and V1 sandboxes at the installed package DIRECTORY, so

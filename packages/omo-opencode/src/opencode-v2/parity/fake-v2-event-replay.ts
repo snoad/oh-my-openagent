@@ -9,7 +9,7 @@ import { translate } from "../events/v2-to-v1-events"
 import type { V2IncomingEvent } from "../events/v2-event-payload"
 import type { V1OutEvent } from "../events/v1-out-event"
 
-// Event replay harness (plan task 14): drives the recorded host-2.4.1 event
+// Event replay harness: drives the recorded host-2.4.1 event
 // streams through translate with the fake session store advanced between
 // events. The manual scheduler makes the coalesced snapshot refreshes
 // deterministic: fire() runs the pending batches and one macrotask flush

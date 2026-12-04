@@ -25,8 +25,8 @@ import type { V2Runtime } from "../runtime/stop-v2-runtime"
 import { hOrchFallbackRows } from "./rows-h-orch-fallback"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-HOOK compaction rows and the H-ORCH single-edge row (plan task
-// 19): the raw session.compaction.started event drives the V1 capture half,
+// Wave-2 H-HOOK compaction rows and the H-ORCH single-edge row: the raw
+// session.compaction.started event drives the V1 capture half,
 // the compaction hook feeds the captured context into the request system
 // parts without ever setting result, the ended event drives the restore half
 // exactly once, and one idle edge produces exactly one continuation-owner

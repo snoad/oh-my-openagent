@@ -7,7 +7,7 @@ import { defineGroup, type ParityRow } from "./rows"
 import { createHostStateSnapshot } from "../registration/host-state-snapshot"
 import type { V1ConfigProjection } from "../registration/v1-config-projection"
 
-// Wave-3 H-REG config-diff row (plan task 23): the V1 pipeline output diffs
+// Wave-3 H-REG config-diff row: the V1 pipeline output diffs
 // into a structured-cloneable registration plan with exact per-section sets.
 
 function planBase(): V1ConfigProjection {

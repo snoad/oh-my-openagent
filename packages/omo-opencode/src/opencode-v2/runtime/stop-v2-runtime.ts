@@ -5,7 +5,7 @@ import type { FirstSessionModelGate } from "./first-session-model-gate"
 import { activeV2Runtimes, releaseV2ProcessDep, type V2RuntimeTracker } from "./v2-runtime-deps"
 import type { PlanSource } from "../registration/plan-source"
 
-// stopV2Runtime (plan task 13): the cleanup half of the OpenCode 2 runtime.
+// stopV2Runtime: the cleanup half of the OpenCode 2 runtime.
 // Aborts the runtime subscriptions, releases the process-wide dependencies
 // this runtime acquired, awaits the engine's own dispose (whose wrapped
 // shared handles close only at the final release), and clears the
@@ -22,7 +22,7 @@ export type V2Runtime = {
   // runtime stop, not only when a host invokes the plugin cleanup. Optional:
   // the parity row harnesses hand-build runtime records without it.
   readonly subscriptions?: Array<{ readonly stop: () => Promise<void> }>
-  // The task-23 registration plan source; tasks 24 to 28 read getPlan() and
+  // The registration plan source; the domain steps read getPlan() and
   // the snapshot through it. Assigned by the plan-source adapter after the
   // runtime record is built; optional for the hand-built row harnesses.
   planSource?: PlanSource

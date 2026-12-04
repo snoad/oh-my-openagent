@@ -13,8 +13,8 @@ import { createFakeV2Context, type FakeV2Context } from "./fake-v2-context"
 import { childCompletionOptions } from "./rows-h-orch-delegation-checks"
 import { BG_PARENT, admissionsOnto, settleTurns, unsafeCast, waitForObservation } from "./rows-h-orch-background-checks"
 
-// The manager-level check bodies of the wave-4 H-ORCH background rows (plan
-// task 31): the real BackgroundManager and inspector over the shim, without
+// The manager-level check bodies of the wave-4 H-ORCH background rows: the
+// real BackgroundManager and inspector over the shim, without
 // the 5s idle gate or the 3s poll interval (L-26 covers those edges live).
 
 function pluginContextOf(client: unknown, directory: string): PluginInput {

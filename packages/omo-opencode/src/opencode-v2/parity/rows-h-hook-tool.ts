@@ -4,11 +4,11 @@ import { registerToolHookAdapters, type V2ToolHookEngine } from "../hooks/adapt-
 import { createFakeV2Context } from "./fake-v2-context"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-HOOK rows owned by plan task 15: the tool execute hook adaptations.
+// Wave-2 H-HOOK rows: the tool execute hook adaptations.
 // Each row drives the fake ctx tool domain with a recording stub engine and
 // asserts the alias routing (the OpenCode 2 shell tool reaches the V1 bash
 // guards), the args write-back, the veto propagation and the result rewrite
-// through the task-11 codecs, including the failed-call mirror.
+// through the V1 codecs, including the failed-call mirror.
 
 const SESSION = "ses_h_hook_tool"
 

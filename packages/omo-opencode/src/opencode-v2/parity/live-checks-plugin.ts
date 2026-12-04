@@ -1,7 +1,7 @@
 import { apiJson } from "./live-check-api"
 import { fail, pass, readText, textLines, type LiveCheck, type LiveCheckContext } from "./live-check-context"
 
-// Live checks for the plugin lifecycle rows (plan task 20): L-01 the plugin
+// Live checks for the plugin lifecycle rows: L-01 the plugin
 // id is active in GET /api/plugin, L-02 the sandboxed host log carries no
 // plugin error line, L-20 the plugin reached the active state within 60 s of
 // server start. Every check runs after the runner's shared awaitPluginActive

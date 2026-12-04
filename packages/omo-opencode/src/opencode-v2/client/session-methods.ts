@@ -7,15 +7,14 @@ import type { V2ShimContext } from "./shim-context"
 import { readSessionTodos } from "../registration/todo-store"
 import { delegationSessionCreateInput } from "../orchestration/delegation-linkage"
 
-// Non-prompt session methods of the V2 client shim (plan task 12): each routes
+// Non-prompt session methods of the V2 client shim: each routes
 // to the pinned 2.4.1 SessionDomain and answers in the V1 result envelope.
 // session.status is the parameterless V1 form the prompt-async gate calls: a
 // session-id keyed map, seeded through ctx.session.get (the 2.4.1 host emits
-// no session.status events; plan task 14 will feed the same map from its
-// subscription). session.children filters ctx.session.list() on the
+// no session.status events; the event subscription feeds the same map). session.children filters ctx.session.list() on the
 // parent-linkage (SessionInfo.parentID) because 2.4.1 has no children method.
 // session.todo serves the
-// plugin todo store (task 29): the host ships no todo tool by default, so the
+// plugin todo store: the host ships no todo tool by default, so the
 // todos live in the session metadata under the reserved omo.todos key.
 
 const SESSION_ROUTE = "/session"
@@ -45,8 +44,8 @@ function toV1Session(info: SessionInfo): V1Session {
   }
 }
 
-// Session liveness on the pinned 2.4.1 host (live probe 20261129, task 30
-// continuation series): the host leaves time.busy set after an execution
+// Session liveness on the pinned 2.4.1 host: the host leaves time.busy set
+// after an execution
 // ends, keeps outcome set across a new prompt (mid-second-execution the row
 // read outcome "succeeded" with a fresh busy stamp newer than the old idle),
 // and stamps idle only when the execution settles. A session is therefore

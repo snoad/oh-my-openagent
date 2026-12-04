@@ -1,11 +1,11 @@
 import toolsBaseline from "./fixtures/v1-baseline/tools.json"
 import { fail, pass, readText, textLines, type LiveCheck, type LiveCheckContext } from "./live-check-context"
 
-// Live checks L-04, L-10 and L-16 (plan task 25). L-04 compares the plugin
+// Live checks L-04, L-10 and L-16. L-04 compares the plugin
 // tool ids and JSON Schema inputs of a session's model request against the V1
 // baseline fixtures (key-order-normalized deep equal); the 8 lsp_* names
-// arrive with plan task 26, so they are reported by name and never fail the
-// row (the evidence states the rule). L-10 follows the scripted grep tool
+// have no V1 baseline counterpart, so they are reported by name and never
+// fail the row. L-10 follows the scripted grep tool
 // call of scenario d and asserts the model received a string result in the
 // V1 shape. L-16 asserts the sandbox omo.json disabled_tools entry removes
 // look_at while the control grep stays visible, re-asserted after the host
@@ -126,7 +126,7 @@ export const checkToolRegistrationParity: LiveCheck = async (ctx) => {
     `request tool entries: ${String(requestTools.size)}; schema key: ${schemaKeySeen}`,
     `V1 baseline plugin tools missing from the request: ${baselineMissing.length === 0 ? "none" : baselineMissing.join(",")}`,
     `removed by the sandbox omo.json disabled_tools (reported, not failing): ${configDisabled.length === 0 ? "none" : configDisabled.join(",")}`,
-    `lsp_* names not yet registered (task 26 owns them via the lsp MCP; reported, not failing): ${lspMissing.length === 0 ? "none" : lspMissing.join(",")}`,
+    `lsp_* names not yet registered (the lsp MCP owns them; reported, not failing): ${lspMissing.length === 0 ? "none" : lspMissing.join(",")}`,
     `JSON Schema drift: ${schemaDrift.length === 0 ? "none" : schemaDrift.join(",")}`,
     `edit not listed in the request: covered by LIM-22 (the host reserves the tool name edit; live-only, the hermetic edit-family rows keep proving the codec): ${limitCovered.join(",") || "none"}`,
     `request tools outside the baseline (V2 host builtins): ${extraPluginNames.join(",") || "none"}`,

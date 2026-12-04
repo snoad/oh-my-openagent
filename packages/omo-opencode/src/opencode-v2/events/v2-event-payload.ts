@@ -1,6 +1,6 @@
 import type { JsonValue } from "@opencode/client"
 
-// Payload parsing for the OpenCode 2 event translation (plan task 14). The
+// Payload parsing for the OpenCode 2 event translation. The
 // incoming event shape is structural: the pinned 2.4.1 stream yields
 // { type, data, created, ... } and the hermetic fake ctx yields the same
 // shape, so every field is read through a runtime-checked helper instead of

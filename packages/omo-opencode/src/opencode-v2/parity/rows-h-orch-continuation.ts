@@ -16,7 +16,7 @@ import {
   checkIdleBridgeWindowExpires,
 } from "./rows-h-orch-idle-bridge-checks"
 
-// Wave-4 H-ORCH continuation rows (plan task 32): the boulder todo
+// Wave-4 H-ORCH continuation rows: the boulder todo
 // continuation, the compaction todo preservation, the host idle-edge bridge,
 // the /goal command state machine with its tools and idle continuation, and
 // the ulw-loop lane run over the OpenCode 2 client shim through the prompt
@@ -91,7 +91,7 @@ export const hOrchContinuationRows: ParityRow[] = defineGroup("H-ORCH", [
   ),
   row(
     "GOAL",
-    "the /goal prompt admission runs the V1 goal state machine through the task-16 interception, the goal tools round-trip through the goal.enabled gate and an active goal admits one internal-tagged continuation through the gate whose repeat edge coalesces instead of prompting twice",
+    "the /goal prompt admission runs the V1 goal state machine through the command interception, the goal tools round-trip through the goal.enabled gate and an active goal admits one internal-tagged continuation through the gate whose repeat edge coalesces instead of prompting twice",
     checkGoalSubsystem,
   ),
   row(

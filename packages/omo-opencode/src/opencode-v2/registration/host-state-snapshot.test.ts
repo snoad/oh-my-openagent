@@ -4,8 +4,7 @@ import { createFakeV2Context, type FakeV2Context } from "../parity/fake-v2-conte
 import { createHostStateSnapshot } from "./host-state-snapshot"
 import type { V1ConfigProjection } from "./v1-config-projection"
 
-// Contract tests for the host state snapshot (task 22 of the
-// opencode-v2-compat plan): pristine recorded domains, ctx fallback reads for
+// Contract tests for the host state snapshot: pristine recorded domains, ctx fallback reads for
 // never-recorded domains, caching and refresh.
 
 function callOps(ctx: FakeV2Context, op: string): number {

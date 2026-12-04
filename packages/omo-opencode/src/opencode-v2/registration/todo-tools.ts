@@ -5,13 +5,13 @@ import { guardReplayEditor } from "./replay-guard"
 import type { SdkToolOptions, V2ToolDefinition } from "./tool-codec"
 import { readSessionTodos, writeSessionTodos, type TodoStoreContext } from "./todo-store"
 
-// Plugin todo tools on OpenCode 2 (plan task 29): the host provides `todowrite`
+// Plugin todo tools on OpenCode 2: the host provides `todowrite`
 // only when the opt-in experimental.todo flag is on (the pinned schema flag
 // registry lists `todo` in optInOnly, "Off by default in every build") and no
 // host build provides a read tool, so when ctx.tool.list() has no `todowrite`
 // the plugin registers `todowrite` and `todoread` with the V1 built-in
 // contract. When the host lists `todowrite` the plugin registers NOTHING so
-// the names never collide. The entries follow the task-25 registration facts:
+// the names never collide. The entries follow the registration facts:
 // a complete direct-tool entry (options { codemode: false }) whose execute
 // returns { content: <string> }, validated before the editor handover.
 
@@ -78,7 +78,7 @@ async function executeTodoread(ctx: TodoStoreContext, context: { readonly sessio
   return { content: JSON.stringify(todos, null, 2), metadata: { todos } }
 }
 
-// The registration entry the task-25 tool registration hands to the host
+// The registration entry the tool registration hands to the host
 // editor: the codec definition plus the id and the parameters mirror of the
 // input schema (the recorded host fixtures carry the JSON Schema form under
 // parameters; the real host reads input).
@@ -111,7 +111,7 @@ function todoToolDefinitions(ctx: TodoStoreContext): readonly TodoToolRegistrati
   return [writeEntry, readEntry]
 }
 
-// The runtime handover guard (the task-28 lesson): the entry fields whose
+// The runtime handover guard: the entry fields whose
 // values the types cannot prove are checked before the editor sees them.
 function isCompleteTodoToolEntry(entry: TodoToolRegistrationEntry): boolean {
   return (
@@ -164,7 +164,7 @@ async function applyTodoTools(ctx: TodoToolExecuteContext): Promise<void> {
 }
 
 export function registerTodoTools(ctx: TodoToolExecuteContext, planSource: TodoToolPlanSource): void {
-  // The step joins BEFORE the task-25 tool step's initial recompute so every
+  // The step joins BEFORE the tool step's initial recompute so every
   // recompute applies both registrations in one complete pass. The gate
   // decision is evaluated once against ctx.tool.list() (the host list at
   // registration time); after the plugin registered its own todowrite the

@@ -11,7 +11,7 @@ import {
 } from "./snapshot-tool-parts"
 import { isRecord, stringField, type V2EventPayload } from "./v2-event-payload"
 
-// Tool-call routing of the snapshot-diff V2 sources (plan task 14): the
+// Tool-call routing of the snapshot-diff V2 sources: the
 // session.tool.* lifecycle mapped onto the tool part merges. The returned
 // patch result is undefined when the payload lacks the identity a V1
 // consumer reads, which tells the caller to schedule a context() refresh.

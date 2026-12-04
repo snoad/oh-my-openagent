@@ -10,7 +10,7 @@ import {
 } from "./rows-h-reg-agents-checks"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-3 H-REG agent rows (plan task 24): the omo agents registered on the
+// Wave-3 H-REG agent rows: the omo agents registered on the
 // OpenCode 2 agent editor through the plan source's agent step. The check
 // bodies live in rows-h-reg-agents-checks.ts (each boots the real engine
 // over the fixture-backed fake ctx); this file carries the row ledger.

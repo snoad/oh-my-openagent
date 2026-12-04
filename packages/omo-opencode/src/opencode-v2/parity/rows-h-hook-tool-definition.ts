@@ -9,7 +9,7 @@ import type { PlanSourceEngine } from "../registration/plan-source-context"
 import type { PlanStep } from "../registration/plan-steps"
 import type { V1ConfigProjection } from "../registration/v1-config-projection"
 
-// Wave-3 H-HOOK row (plan task 25): the snippet refresh drives the V1
+// Wave-3 H-HOOK row: the snippet refresh drives the V1
 // tool.definition handler the way SRC/plugin-interface.ts does - one call per
 // visible tool with the JSON Schema parameters, skipping the host-only name
 // "invalid" - so toolSnippets and the todoDescriptionOverride hook match V1.
@@ -25,7 +25,7 @@ async function checkToolDefinitionRefresh(): Promise<void> {
   const snapshot = createHostStateSnapshot(ctx)
   const calls: Array<{ toolID: string; parameters: unknown }> = []
   // The stub tool mirrors the V1 definition, not the SDK zod-args record; the
-  // tolerant mirror crosses at this one boundary (the task-12/14 precedent).
+  // tolerant mirror crosses at this one boundary (the tolerant-mirror precedent).
   const engine: ToolRegistrationEngine & PlanSourceEngine = {
     tool: { grep: stubTool, invalid: stubTool } as unknown as ToolRegistrationEngine["tool"],
     "tool.definition": async (input, output) => {

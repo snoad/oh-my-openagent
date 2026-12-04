@@ -135,7 +135,7 @@ describe("createPlanSource", () => {
     const source = await createPlanSource(ctx, sentinelEngine(), { scheduler })
     expect(callOps(ctx, "agent.list")).toBe(1)
 
-    // when: the simulated task-24 registration records editor.list() before its own edit
+    // when: the simulated agent registration records editor.list() before its own edit
     await ctx.agent.transform((editor) => {
       source.snapshot.record({ domain: "agent", value: { agents: editor.list() } })
       editor.add({ id: "omo-sentinel", name: "OmoSentinel", mode: "primary", hidden: false })
@@ -182,7 +182,7 @@ describe("createPlanSource", () => {
     const source = await createPlanSource(ctx, sentinelEngine(), { scheduler })
     expect(callOps(ctx, "tool.reload")).toBe(0)
 
-    // when: a tool-domain step registers after the initial apply (the task-25
+    // when: a tool-domain step registers after the initial apply (the
     // adapter order: its editor transform only reaches the host on the reload)
     source.registerStep({
       id: "reload-tool",

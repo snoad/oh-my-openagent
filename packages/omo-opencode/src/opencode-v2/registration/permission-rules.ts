@@ -1,5 +1,4 @@
-// V2 permission rules -> V1 tools/permission maps (task 22 of the
-// opencode-v2-compat plan). V2 addresses permissions as an ordered ruleset of
+// V2 permission rules -> V1 tools/permission maps. V2 addresses permissions as an ordered ruleset of
 // {action, resource, effect}; V1 expresses them as a tools map (name: boolean)
 // plus a permission map (pattern -> action or scope -> action). The
 // correspondence: V2 shell covers V1 bash, V2 subagent covers V1 task, V2 edit

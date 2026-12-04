@@ -8,7 +8,7 @@ import type { IsRow } from "./rows"
 import { mapV2SessionErrorToV1, type V2SessionError } from "../orchestration/error-taxonomy"
 import type { V2Limit } from "./v2-limits"
 
-// LIM-9 evidence check (task 33): the recorded host-2.4.1 failure classes
+// LIM-9 evidence check: the recorded host-2.4.1 failure classes
 // mapped through the real taxonomy, with what the V1 handler expects versus
 // what the host reports for every class without a clean V1 counterpart.
 // Lives outside v2-limits-checks.ts because that ledger module sits at the

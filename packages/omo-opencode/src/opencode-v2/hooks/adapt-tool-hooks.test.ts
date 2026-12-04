@@ -9,7 +9,7 @@ import {
   type V2ToolHookResult,
 } from "./adapt-tool-hooks"
 
-// Tool execute hook adapters (plan task 15): execute.before routes the aliased
+// Tool execute hook adapters: execute.before routes the aliased
 // V1 tool name into the engine, writes replaced args back and lets a V1 throw
 // veto the call; execute.after maps title/output/metadata both ways and
 // mirrors failed calls as the V1 undefined-output call.

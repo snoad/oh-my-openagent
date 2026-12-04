@@ -11,7 +11,7 @@ import {
 } from "./v1-out-event-asserts.test-support"
 import { translate } from "./v2-to-v1-events"
 
-// Fixture replays of plan task 14: events-a.jsonl and events-b.jsonl replayed
+// Fixture replays events-a.jsonl and events-b.jsonl replayed
 // through translate with the fake session store advanced between events,
 // asserting the emitted V1 sequence including the tool-call lifecycle
 // (pending, running, completed) and the final session.idle. The failure-class

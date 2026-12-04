@@ -2,8 +2,7 @@ import { OhMyOpenCodeConfigSchema } from "../../config"
 import type { PluginConfigValidation } from "../../config/validate"
 import type { V2EngineSideEffects } from "../runtime/v2-runtime-deps"
 
-// Injectable engine side effects for the OpenCode 2 runtime tests (plan task
-// 13). Every hermetic runtime start swaps the process-wide dependency inners
+// Injectable engine side effects for the OpenCode 2 runtime tests . Every hermetic runtime start swaps the process-wide dependency inners
 // through this bag: the refcount wrappers in v2-runtime-deps still run, only
 // the observable effects become counters. The chain loader answers with a
 // schema-parsed default config so selectRuntimeSecuritySkills picks the two

@@ -1,6 +1,6 @@
 import { type LiveCheckContext, type LivePluginState } from "./live-check-context"
 
-// Sandbox API helpers for the live parity runner (plan task 20): the
+// Sandbox API helpers for the live parity runner: the
 // authenticated GET wrapper and the bounded wait for the plugin's active
 // state. The observed GET /api/plugin shape on 2.4.1 is
 // { location, data: [{id, source, features, state: { status } }] }.

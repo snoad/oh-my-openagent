@@ -22,8 +22,8 @@ import { createFirstSessionModelGate } from "./first-session-model-gate"
 import { wireFirstSessionRegistryObserver } from "./first-session-registry-observer"
 import type { V2ListedPlugin } from "./v2-plugin-identity"
 
-// startV2Runtime (plan task 13): boots the real V1 engine inside an OpenCode
-// 2 host. Builds the task-12 client shim over the OpenCode 2 ctx, resolves
+// startV2Runtime: boots the real V1 engine inside an OpenCode
+// 2 host. Builds the client shim over the OpenCode 2 ctx, resolves
 // the plugin list for duplicate detection, merges the D-9 dependency
 // overrides under any caller-provided engine deps, starts the engine with
 // the location directory and the shim, applies the adapter registrations and

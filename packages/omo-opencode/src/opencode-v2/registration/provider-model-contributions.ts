@@ -1,5 +1,5 @@
-// V1 plan entry -> OpenCode 2 provider and model items (task 28 of the
-// opencode-v2-compat plan). Tolerant readers over the plain JSON plan.provider
+// V1 plan entry -> OpenCode 2 provider and model items. Tolerant readers over
+// the plain JSON plan.provider
 // section (the final V1 provider map the config pipeline produced) and the
 // builders for the host items. Every builder starts from the pinned
 // @opencode/schema 2.4.1 default object (Model.Info.default /

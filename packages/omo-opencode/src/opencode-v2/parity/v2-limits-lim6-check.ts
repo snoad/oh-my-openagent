@@ -1,7 +1,7 @@
 import { guardRunAgainstOpencode2, type Opencode2HostGuardDeps } from "../../cli/run/opencode2-host-guard"
 import { expect } from "./bun-test-shim"
 
-// LIM-6 graceful check (task 42): the guard refuses an OpenCode 2.x host
+// LIM-6 graceful check: the guard refuses an OpenCode 2.x host
 // with the one-line guidance and allows a 1.x host, over injected deps so
 // the check stays hermetic. Lives outside v2-limits.ts for the same
 // 200-line-budget reason as the other lim check modules.

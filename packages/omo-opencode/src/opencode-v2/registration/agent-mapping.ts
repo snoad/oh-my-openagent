@@ -1,4 +1,4 @@
-// V2 agent -> V1 AgentConfig mapping (task 22 of the opencode-v2-compat plan).
+// V2 agent -> V1 AgentConfig mapping.
 // The V2 agent carries its instructions in `system` (V1 names it `prompt`),
 // the model as {providerID, id} (V1 joins them to "providerID/id"), and its
 // permission ruleset, which maps onto the per-agent tools and permission maps

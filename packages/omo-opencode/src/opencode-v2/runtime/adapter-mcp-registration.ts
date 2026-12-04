@@ -2,7 +2,7 @@ import { registerMcpTransform, type McpRegistrationContext } from "../registrati
 import type { V2AdapterRegistration } from "./adapters"
 import type { V2RuntimePluginContext } from "./start-v2-runtime"
 
-// Plan task 26: the three MCP tiers register on the task-23 plan source as
+// The three MCP tiers register on the registration plan source as
 // one recompute step with domain "mcp". The plan source is created by the
 // earlier v2-plan-source adapter, so its initial recompute already ran; the
 // adapter registers the step (which arms the once-per-registration mcp

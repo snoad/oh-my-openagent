@@ -1,6 +1,5 @@
-// V1 permission projection onto Agent.Info.permissions (task 27 of the
-// opencode-v2-compat plan). This module is the ONE owner of the
-// V1-agent-to-V2-rule mapping: task 24's agent item builder imports it from
+// V1 permission projection onto Agent.Info.permissions. This module is the ONE owner of the
+// V1-agent-to-V2-rule mapping: the agent item builder imports it from
 // here. Rules carry {action, resource, effect}; the action correspondence is
 // the documented one (V2 shell for V1 bash, subagent for task, edit for
 // write and patch; webfetch and external_directory share the name; the dotted
@@ -13,7 +12,7 @@
 // by a glob pattern ("task_*") has no OpenCode 2 counterpart: the V2 action
 // is a literal string with no documented pattern semantics, so the pattern is
 // reported as unmapped (LIM-15), never written as a rule that could never
-// match, and the request-level hiding happens in the task-17 context hook
+// match, and the request-level hiding happens in the context hook
 // (hidden-tools.ts). The permission step runs after the agent step, whose
 // items are already complete, and only reports.
 

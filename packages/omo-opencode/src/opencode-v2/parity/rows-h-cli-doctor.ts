@@ -3,10 +3,10 @@ import { expect } from "./bun-test-shim"
 import { checkOpencode2Host, gatherOpencode2HostReport, type Opencode2CheckDeps } from "../cli/doctor-opencode2"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-6 H-CLI doctor rows (plan task 41): the doctor check reports the host
+// Wave-6 H-CLI doctor rows: the doctor check reports the host
 // generation, version, floor support and plugin state over an injected
 // command runner, so the row stays hermetic. RUN-GUARD and CLEANUP remain in
-// rows-h-cli.ts for task 42.
+// rows-h-cli.ts.
 
 function fakeDeps(versionStdout: string, pluginStdout: string): Opencode2CheckDeps {
   return {

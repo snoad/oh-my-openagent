@@ -7,7 +7,7 @@ import { createToastDelivery, realTuiPollScheduler, type TuiPollScheduler } from
 import { createToastPushBinder, readOmoRpcClient } from "./toast-push"
 import type { TuiSetupContext } from "./tui-context-types"
 
-// The lazy V2 TUI setup (plan task 37). This module evaluates only when an
+// The lazy V2 TUI setup. This module evaluates only when an
 // OpenCode 2 TUI host calls the entry's setup; a V1 TUI host that loads
 // dist/tui.js never reaches it because the entry holds the only reference
 // behind a dynamic import. The flip below is that module-level side effect.

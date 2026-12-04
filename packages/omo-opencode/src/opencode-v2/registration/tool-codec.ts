@@ -3,7 +3,7 @@ import type { Plugin } from "@opencode/plugin"
 
 import { isRecord } from "../events/v2-event-payload"
 
-// toV2ToolDefinition (plan task 25): the V1 registry tool (SRC/plugin/tool.ts
+// toV2ToolDefinition: the V1 registry tool (SRC/plugin/tool.ts
 // shape) as an OpenCode 2 Tool.Info registration entry. The JSON Schema input
 // is built at SETUP time from the per-arg schemas the V1 registry already
 // attached through normalizeToolArgSchemas (SRC/plugin/normalize-tool-arg-

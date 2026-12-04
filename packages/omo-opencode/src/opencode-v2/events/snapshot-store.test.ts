@@ -5,7 +5,7 @@ import { createEventReplay, createManualEventScheduler } from "../parity/fake-v2
 import { createSnapshotStore } from "./snapshot-store"
 import type { V1OutEvent } from "./v1-out-event"
 
-// Snapshot diff engine of plan task 14: per-session snapshot of
+// Snapshot diff engine per-session snapshot of
 // toV1Messages(ctx.session.context({ sessionID })) keyed by message id and
 // part id, coalesced refreshes through an injectable scheduler, a 64-session
 // LRU and dropped sessions. The diff emits message.updated,

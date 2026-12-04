@@ -4,7 +4,7 @@ import type { BtwSideState } from "../../features/btw-side/tui-controller-types"
 import { btwFooterLabel, createBtwSideFooter, parentBtwStatusLabel } from "./btw-side-footer"
 import type { BtwDataSessionCache, BtwUiView } from "./btw-side-types"
 
-// The prompt.footer contribution (plan task 39): the claim targets the
+// The prompt.footer contribution: the claim targets the
 // prompt.footer slot with the append placement, the label derives from the
 // controller state exactly like the V1 session_prompt_right label, and the
 // cleanup unregisters the claim.

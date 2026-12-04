@@ -1,4 +1,4 @@
-// Plan source (task 23): the registration recompute engine. Recomputes the
+// Plan source: the registration recompute engine. Recomputes the
 // registration plan at start and on a host config change or provider catalog
 // landing, plus a bounded continuation armed by a projected-base movement or
 // lost own output.

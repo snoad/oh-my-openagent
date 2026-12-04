@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test"
 import { globToolPatternMatches, requestToolFilterOf, type RequestToolFilterEvent } from "./hidden-tools"
 import { EMPTY_PLAN, type RegistrationPlan } from "../registration/registration-plan"
 
-// Unit tests for the request-level tool hiding (plan task 27): the V1 glob
+// Unit tests for the request-level tool hiding: the V1 glob
 // matching over tool names, the global false entries deleted for every
 // agent, the agent's own false entries deleted only for that agent, and an
 // absent plan leaving the request untouched.

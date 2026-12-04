@@ -5,7 +5,7 @@ import { translate } from "../events/v2-to-v1-events"
 import { createSyncEventReplay } from "./fake-v2-event-replay"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-EVT rows (plan task 14): one row per V1 event catalog entry the
+// Wave-2 H-EVT rows: one row per V1 event catalog entry the
 // translation synthesizes or passes through, each driving translate over
 // the hermetic replay harness and asserting the emitted V1 sequence. The
 // ignored catalog entries and the coalescing performance row live in

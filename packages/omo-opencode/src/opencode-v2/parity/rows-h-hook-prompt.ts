@@ -9,7 +9,7 @@ import { registerPromptHookAdapter } from "../hooks/adapt-prompt-hook"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-HOOK rows (plan task 16): the OpenCode 2 prompt hook carries the
+// Wave-2 H-HOOK rows: the OpenCode 2 prompt hook carries the
 // V1 chat.message handler and the command interception. Both checks drive
 // the registered adapter callbacks over the fake ctx (through __fire, the
 // same callback the host invokes at admission) with a stub engine that

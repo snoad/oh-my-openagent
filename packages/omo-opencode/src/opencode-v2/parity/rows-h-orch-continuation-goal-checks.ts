@@ -12,10 +12,9 @@ import {
 } from "./rows-h-orch-continuation-boot"
 import { admissionsOnto, settleTurns, unsafeCast, waitForObservation } from "./rows-h-orch-background-checks"
 
-// The goal and ulw-loop check bodies of the wave-4 H-ORCH rows (plan task
-// 32): the /goal command state machine, the three goal tools, the goal idle
+// The goal and ulw-loop check bodies of the wave-4 H-ORCH rows: the /goal command state machine, the three goal tools, the goal idle
 // continuation (the ulw-loop engine) and the /ulw-execute template lane run
-// over the REAL engine through the prompt interception of task 16 and the
+// over the REAL engine through the prompt interception and the
 // prompt-async gate. Each row boots the engine once and shares it across its
 // check bodies.
 
@@ -55,7 +54,7 @@ function toolContext(ctx: ContinuationBoot["ctx"], sessionID: string): Parameter
 }
 
 // H-ORCH-GOAL: the /goal prompt admission runs the V1 goal state machine
-// through the task-16 interception, the three goal tools round-trip through
+// through the command interception, the three goal tools round-trip through
 // the goal.enabled config gate, and an active goal admits exactly one
 // internal-tagged continuation per idle edge through the gate.
 export async function checkGoalSubsystem(): Promise<void> {

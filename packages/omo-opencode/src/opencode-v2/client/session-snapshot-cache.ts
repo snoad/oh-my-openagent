@@ -3,15 +3,15 @@ import { toV1Messages } from "./to-v1-messages"
 import type { V2ShimContext } from "./shim-context"
 
 // Per-session message snapshot cache backing session.messages/message of the
-// V2 client shim (plan task 12). The engine reads messages at ~64 call sites,
+// V2 client shim. The engine reads messages at ~64 call sites,
 // so a read must not refetch while the cache is fresh; an admission (prompt or
 // promptAsync) invalidates the touched session. The cached snapshot carries
 // the session row stamps it was taken at: the V1 task tool's sync poller
 // fetches messages on its first poll, which lands BEFORE the admitted
-// execution finishes whenever the child runs slower than one poll interval
-// (live-run attempt 2 run 1: the first fetch cached the pre-execution
-// messages and the poller never saw the completed assistant, so the parent
-// hung until the run bound killed it). A row whose stamps differ from the
+// execution finishes whenever the child runs slower than one poll interval;
+// a first fetch then caches the pre-execution messages and the poller never
+// sees the completed assistant, so the parent hangs. A row whose stamps
+// differ from the
 // snapshot's is therefore treated as stale and refetched; identical stamps
 // keep serving the cached pairs without touching the context endpoint.
 

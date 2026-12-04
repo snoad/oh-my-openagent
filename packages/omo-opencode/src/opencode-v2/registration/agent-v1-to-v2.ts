@@ -1,13 +1,13 @@
-// V1 AgentConfig -> V2 agent item mapping (task 24). The V1 pipeline emits
+// V1 AgentConfig -> V2 agent item mapping. The V1 pipeline emits
 // agent entries keyed by display names plus hidden config-key aliases; each
 // entry becomes one V2 Agent.Info item under the canonical id (the display
-// name cut at " - " and lowercased, the same normalization the task-23 plan
+// name cut at " - " and lowercased, the same normalization the registration plan
 // tests pin). prompt becomes system, the model string splits into the
 // {providerID, id} ref, the permission map and the tools map render as the
 // V2 permission ruleset, and the built-in demotion (mode plus hidden exactly
 // as the pipeline wrote them) passes through. Generation settings the V2
 // agent schema lacks (temperature, top_p, maxTokens, thinking) are not
-// carried: they flow through the chat.params path of task 17.
+// carried: they flow through the chat.params path.
 
 import type { PlanAgentConfig } from "./registration-plan"
 import type { AgentReplayItem } from "./agent-replay-types"
@@ -37,7 +37,7 @@ function modelRefOfV1(model: unknown): { readonly id: string; readonly providerI
 // Mutates the editor item in place, exactly the fields the V1 pipeline
 // produced and the V2 schema carries; the host-owned request settings are
 // left untouched. The ruleset is complete at write time: the per-agent rules
-// plus the plan's global every-agent tool rules (task 27) render through the
+// plus the plan's global every-agent tool rules render through the
 // one owner in permissions.ts, so the later permission step has no editor
 // work left. A name_only entry (the plan-diff promotion of an unchanged
 // host agent whose V2 display name differs from the V1 key name) rewrites

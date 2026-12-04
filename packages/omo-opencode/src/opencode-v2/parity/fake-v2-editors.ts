@@ -1,6 +1,6 @@
 // Fixture-backed editor domains (agent, tool) plus the shared editor
-// substrate for the fake OpenCode 2 plugin context, task 9 of the
-// opencode-v2-compat plan. Editor surfaces mirror the pinned
+// substrate for the fake OpenCode 2 plugin context. Editor surfaces mirror
+// the pinned
 // node_modules/@opencode/plugin 2.4.1 declarations with local structural types
 // (the SDK editors expose effect-branded schema types that cannot be
 // constructed without the schema runtime). ctx.tool.list serves the recorded
@@ -124,8 +124,7 @@ export function createAgentDomain(input: {
     return {
       ...keyed,
       // The pinned 2.4.1 host inserts a missing id on update (the AgentEditor
-      // has no add; wave-0 interim L-03 evidence: "agent upsert on missing id
-      // creates oqa-probe-agent"). The fake mirrors that upsert.
+      // has no add). The fake mirrors that upsert.
       update: (id: string, update: (agent: FakeAgentInfo) => void) => {
         const existing = keyed.get(id)
         if (existing !== undefined) {

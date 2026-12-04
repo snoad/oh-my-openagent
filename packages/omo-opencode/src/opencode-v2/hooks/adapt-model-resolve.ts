@@ -6,7 +6,7 @@ import type { FirstSessionModelGate } from "../runtime/first-session-model-gate"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 
-// Model resolve adapter (plan task 16 of opencode-v2-compat). OpenCode 2
+// Model resolve adapter. OpenCode 2
 // runs the session "experimental.model.resolve" hook whenever the host
 // resolves the model for a request; `model` is mutable but restricted to the
 // same provider (the SDK keeps it a Model.Ref within one provider). The

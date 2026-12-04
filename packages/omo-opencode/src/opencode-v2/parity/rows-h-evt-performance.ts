@@ -3,7 +3,7 @@ import { expect } from "./bun-test-shim"
 import { createEventReplay, loadFixtureEvents } from "./fake-v2-event-replay"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-EVT performance row (plan task 14): replaying the recorded event
+// Wave-2 H-EVT performance row: replaying the recorded event
 // streams over a synthetic 200-message session coalesces every snapshot
 // refresh into one context() fetch per batch; the count is asserted on the
 // fake ctx call log, never on wall-clock time.

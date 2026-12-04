@@ -19,7 +19,7 @@ import {
 } from "./rows-h-orch-delegation-checks"
 
 // The create-mapping and category-routing check bodies of the wave-4 H-ORCH
-// delegation rows (plan task 30), driven through the shared harness of
+// delegation rows, driven through the shared harness of
 // rows-h-orch-delegation-checks.ts.
 
 // The pinned 2.4.1 client-generated create input carries the whole V1
@@ -97,7 +97,7 @@ async function checkCategoryRouting(): Promise<void> {
     maxTokens: 1024,
   })
   try {
-    // when: the task-17 context hook drives the request payload
+    // when: the context hook drives the request payload
     const event: V2HookContextEvent = {
       sessionID: childID,
       agent: "sisyphus-junior",

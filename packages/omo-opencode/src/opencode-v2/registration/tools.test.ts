@@ -13,8 +13,8 @@ import { createHookInvocationRecorder, spyCreatedHooks } from "../hooks/hook-cov
 import { isInteractiveBashEnabled } from "../../interactive-bash-availability"
 import type { FakeToolInfo } from "../parity/fake-v2-editors"
 
-// Shared-setup registration tests (plan task 25): the real engine boots over
-// the hermetic ctx, the tool registration step runs inside the task-23
+// Shared-setup registration tests: the real engine boots over
+// the hermetic ctx, the tool registration step runs inside the
 // recompute, and the fake tool editor shows the visible registry families as
 // OpenCode 2 tool entries with JSON Schema inputs.
 

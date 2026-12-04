@@ -133,7 +133,7 @@ export function lim21UnsupportedEntryCheck(): void {
   if (!isValidModelInfo(sibling)) throw new Error("LIM-21: the registered sibling is not a complete Model.Info")
 }
 
-// LIM-11 (task 29) reads the pinned declaration file the same way the lim9
+// LIM-11 reads the pinned declaration file the same way the lim9
 // evidence check does: the plugin dist for the session domain surface.
 
 export function lim11TodoSubstrateCheck(): void {

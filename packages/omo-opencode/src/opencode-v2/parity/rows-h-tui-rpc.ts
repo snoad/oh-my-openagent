@@ -8,12 +8,12 @@ import type { OmoStateSections } from "../rpc/contract"
 import { createOmoRpcChannel } from "../rpc/server-side"
 import type { ToastScheduler } from "../rpc/toast-queue"
 
-// Wave-5 H-TUI rpc rows (plan task 36): the omo RPC contract between the
+// Wave-5 H-TUI rpc rows: the omo RPC contract between the
 // OpenCode 2 server part and TUI part, driven end to end over the fake ctx
 // rpc domain: the real server-side module registers the contract, the shim
 // enqueues a toast, a state caller sees it, the queue change pushes one
 // rpc.omo.toast event, and the toast expires on the injected scheduler.
-// GAP-9 transport; maps IS-9 (the H-TUI group).
+// The TUI half reaches the contract over its HTTP client; maps IS-9 (the H-TUI group).
 
 const cannedSections: OmoStateSections = {
   agents: { kind: "list", agents: [{ name: "build", status: "busy" }] },
@@ -121,7 +121,7 @@ export const hTuiRpcRows: ParityRow[] = defineGroup("H-TUI-RPC", [
   {
     suffix: "CHANNEL",
     title:
-      "the omo rpc contract serves the roster state, the floor notice and queued toasts over the fake ctx rpc domain (plan task 36)",
+      "the omo rpc contract serves the roster state, the floor notice and queued toasts over the fake ctx rpc domain",
     kind: "hermetic",
     is: ["IS-9"],
     wave: 5,

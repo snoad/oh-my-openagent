@@ -1,6 +1,6 @@
 import { fail, pass, readText, textLines, type LiveCheck, type LiveCheckContext } from "./live-check-context"
 
-// Live check L-10 (plan task 25): the scripted grep tool call of scenario d
+// Live check L-10: the scripted grep tool call of scenario d
 // (post phase, the capture exists only after the plugin reload) must return a
 // string result in the V1 shape to the fake model.
 

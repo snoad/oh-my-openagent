@@ -1,6 +1,6 @@
 import type { OmoToastInput } from "./contract"
 
-// The per-directory toast sink registry (plan task 36). The engine-side
+// The per-directory toast sink registry. The engine-side
 // client shim resolves its sink by the ctx location directory, the same key
 // the runtime uses for activeV2Runtimes; one runtime per directory owns one
 // sink. The registry is a leaf module so the client side can import it

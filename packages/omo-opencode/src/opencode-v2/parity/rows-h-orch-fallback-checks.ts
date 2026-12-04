@@ -8,7 +8,7 @@ import {
 } from "./rows-h-orch-fallback-drive"
 
 // The model-fallback and context-recovery check bodies of the wave-4 H-ORCH
-// fallback rows (plan task 33): each recorded host-2.4.1 failure fixture
+// fallback rows: each recorded host-2.4.1 failure fixture
 // drives the real V1 owner chain and the mapped V1 error name triggers its
 // V1 path exactly once per execution. rows-h-orch-fallback.ts holds the
 // ledger; the runtime-fallback class checks live in

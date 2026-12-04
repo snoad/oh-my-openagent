@@ -14,9 +14,9 @@ import type { ParityRow } from "./rows"
 
 // Group index for the wave-3 registration rows: rows.ts carries exactly ONE
 // import and ONE spread for the whole group budget, so this file spreads the
-// task-22 base-snapshot rows, the task-23 plan rows, the task-24 agent rows,
-// the config H-HOOK row, the task-25 tool family rows, the task-28 provider
-// and model rows, the task-26 mcp rows and the task-27 command, skill and
+// base-snapshot rows, the config-diff rows, the agent rows,
+// the config H-HOOK row, the tool family rows, the provider
+// and model rows, the mcp rows and the command, skill and
 // permission rows into a single array.
 export const hRegWaveRows: ParityRow[] = [
   ...hRegSnapshotRows,

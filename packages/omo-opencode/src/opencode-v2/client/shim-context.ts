@@ -14,8 +14,8 @@ import type {
   SessionsResponse,
 } from "@opencode/client"
 
-// The OpenCode 2 ctx slices the V1 client shim consumes (task 12 of the
-// opencode-v2-compat plan). Structural mirrors, not SDK type imports, for the
+// The OpenCode 2 ctx slices the V1 client shim consumes. Structural mirrors,
+// not SDK type imports, for the
 // agent/tool/provider entries: the pinned 2.4.1 SDK shapes are client-generated
 // and unbranded, but the hermetic fake ctx (parity/fake-v2-context.ts) returns
 // its own local mirrors for the editor-backed domains, so both the real ctx and
@@ -102,7 +102,7 @@ export type V2ShimModelTransformRegistration = {
 
 export type V2ShimContext = {
   // The pinned 2.4.1 Context carries location; the rpc toast sink registry
-  // (plan task 36) keys on its directory. Optional: the session shim never reads it.
+  // keys on its directory. Optional: the session shim never reads it.
   readonly location?: { readonly directory: string }
   readonly session: V2ShimSessionDomain
   readonly agent: {

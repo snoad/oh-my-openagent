@@ -1,5 +1,4 @@
-// V1-shaped base config the V1 config pipeline expects (task 22 of the
-// opencode-v2-compat plan). Every field shape is anchored through import type
+// V1-shaped base config the V1 config pipeline expects. Every field shape is anchored through import type
 // to the V1 SDKs: Config from @opencode-ai/plugin (the object the V1 config
 // hook mutates) and AgentConfig from @opencode-ai/sdk. The permission fields
 // are widened with an open pattern index because the V1 runtime config carries

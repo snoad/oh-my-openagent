@@ -2,7 +2,7 @@ import { hOrchFallbackOwnerChecks } from "./rows-h-orch-fallback-checks"
 import { hOrchFallbackRuntimeChecks } from "./rows-h-orch-fallback-runtime-checks"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-4 H-ORCH fallback rows (plan task 33, GAP-8): every recorded host-2.4.1
+// Wave-4 H-ORCH fallback rows: every recorded host-2.4.1
 // failure class replays through the real translator and drives the real V1
 // fallback owners exactly once per execution; the watchdog row proves the
 // first-prompt timer runs on the injectable test clock. The check bodies live

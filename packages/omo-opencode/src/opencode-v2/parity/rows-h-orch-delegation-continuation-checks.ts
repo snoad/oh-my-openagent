@@ -12,8 +12,8 @@ import { createFakeV2Context, type FakeV2Context, type FakeV2ContextOptions } fr
 import type { FakeSessionRecord } from "./fake-v2-session-store"
 
 // The continuation-liveness check body of the wave-4 H-ORCH delegation rows
-// (plan task 30 review): the pinned host keeps outcome set across a new
-// prompt (live probe 20261129: mid-second-execution the row read outcome
+// The pinned host keeps outcome set across a new
+// prompt (mid-second-execution the row read outcome
 // "succeeded" with a busy stamp newer than the old idle), so the shim's
 // settled rule must key on the busy/idle stamps, never on outcome. The fake
 // session store stamps the same wall-clock busy values the host does, which

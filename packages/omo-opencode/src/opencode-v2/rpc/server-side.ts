@@ -14,7 +14,7 @@ import {
 import { readOmoStateSections } from "./state-sections"
 import { createToastQueue, type ToastQueue, type ToastScheduler } from "./toast-queue"
 
-// The omo RPC channel server half (plan task 36): registers the contract on
+// The omo RPC channel server half: registers the contract on
 // the ctx rpc domain, serves omo.state from the roster sections plus the
 // toast queue and omo.notice from the version-floor decision, pushes the
 // toast event on every queue change, and exposes the queue as the

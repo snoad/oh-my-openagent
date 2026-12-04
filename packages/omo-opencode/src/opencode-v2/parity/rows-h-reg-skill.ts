@@ -13,11 +13,11 @@ import { registerCommandTransform } from "../registration/commands"
 import { expectSameRealPath } from "../skill-path-assert.test-support"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-3 H-REG skill rows (plan task 27): the plugin-discovered skills the
+// Wave-3 H-REG skill rows: the plugin-discovered skills the
 // host does not scan contribute through ctx.skill.transform with the pinned
 // typed Skill.Info shape and runtime validation, a skill the host already
 // lists is not duplicated and replay stays idempotent, and the `skill` tool
-// of task 25 stays the loader front-end (the command step registers no tool).
+// stays the loader front-end (the command step registers no tool).
 
 const SKILL_BODY = "---\nname: oqa-probe-skill\ndescription: probe skill for task 27\n---\n\nprobe body\n"
 
@@ -115,7 +115,7 @@ export const hRegSkillRows: ParityRow[] = defineGroup("H-REG", [
   },
   {
     suffix: "SKILL-TOOL-FRONTEND",
-    title: "the skill tool of task 25 stays the loader front-end while the command step registers no tools",
+    title: "the skill tool stays the loader front-end while the command step registers no tools",
     kind: "hermetic",
     is: ["IS-7"],
     wave: 3,

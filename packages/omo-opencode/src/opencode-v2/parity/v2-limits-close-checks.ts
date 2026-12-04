@@ -7,8 +7,7 @@ import { createRuntimeDeps } from "../runtime/v2-runtime-deps"
 import type { V2ListedPlugin } from "../runtime/v2-plugin-identity"
 import { toV1ToolNameForCall, V2_CODEMODE_TOOL_NAME_ALIASES } from "../hooks/tool-name-aliases"
 
-// The graceful checks of the wave-6 ledger close (opencode-v2-compat plan,
-// task 43): one check per confirmed entry whose evidence anchors on the pinned
+// The graceful checks of the ledger close: one check per confirmed entry whose evidence anchors on the pinned
 // declarations, the real runtime deps or the parity CI workflow. LIM-3,
 // LIM-6, LIM-9 and the wave-3 checks live in their own sibling modules;
 // v2-limits.ts holds the ledger entries and cites this module's checks.
@@ -30,7 +29,7 @@ function clientDeclarationPath(name: string): string {
 
 const REPO_ROOT = `${import.meta.dir}/../../../../..`
 
-// LIM-5 (task 12 shim, session-methods.ts): the session domain exposes
+// LIM-5 (client shim, session-methods.ts): the session domain exposes
 // compact, never summarize, and the client compact input cannot name a model,
 // so the V1 summarize-model selection is not expressible on 2.4.1.
 export function lim5SummarizeModelCheck(): void {
@@ -48,7 +47,7 @@ export function lim5SummarizeModelCheck(): void {
   }
 }
 
-// LIM-7 (plan task 13, D-9): the host creates one plugin instance per
+// LIM-7 (D-9): the host creates one plugin instance per
 // location, so the plugin config resolves per instance location; the pinned
 // Context carries the instance location next to the per-instance setup.
 export function lim7PerInstanceLocationCheck(): void {
@@ -82,7 +81,7 @@ export function lim8QuestionAskCheck(): void {
   if (/\bask\??\s*:/.test(schemaBlock)) throw new Error("LIM-8: the schema Tool.Context grew an ask member")
 }
 
-// LIM-12 (live row L-25, task 32): on the live host the compaction hook fires
+// LIM-12 (live row L-25): on the live host the compaction hook fires
 // before the plugin's compaction.started capture (serve.out order), so the
 // captured context cannot ride event.system; the pinned compaction hook still
 // carries the mutable system seam with the never-set result.
@@ -104,7 +103,7 @@ const ONE_OMO_SOURCE: readonly V2ListedPlugin[] = [
   { id: "opencode.websearch", source: { type: "builtin" } },
 ]
 
-// LIM-18 (plan task 13, D-9; hooks/hook-coverage.ts): the runtime wraps the
+// LIM-18 (D-9; hooks/hook-coverage.ts): the runtime wraps the
 // config chain so auto-update-checker is always disabled on OpenCode 2, where
 // the host updates version-following plugins itself and offers the plugin no
 // update surface (list only).
@@ -130,7 +129,7 @@ export function lim18AutoUpdateInertCheck(): void {
   }
 }
 
-// LIM-19 (plan task 15; hooks/tool-name-aliases.ts): a Code Mode call arrives
+// LIM-19 (hooks/tool-name-aliases.ts): a Code Mode call arrives
 // with codemode true and passes through under the OpenCode 2 name, so the
 // name-keyed V1 guards do nothing for it; the pinned hook events carry the
 // codemode flag on both sides.

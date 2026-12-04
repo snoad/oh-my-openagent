@@ -1,4 +1,4 @@
-// Structural ctx and engine slices the plan source consumes (task 23). The
+// Structural ctx and engine slices the plan source consumes. The
 // fake ctx (parity/fake-v2-context.ts), the real OpenCode 2 host ctx and the
 // client shim ctx all satisfy them; the domain reload members come from the
 // pinned 2.4.1 plugin surfaces (every domain carries reload(): Promise<void>).

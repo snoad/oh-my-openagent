@@ -13,7 +13,7 @@ import type {
   BtwSessionView,
 } from "./btw-side-types"
 
-// The V2 controller dependency bridge of the btw-side port (plan task 39),
+// The V2 controller dependency bridge of the btw-side port,
 // replacing the V1 features/btw-side/tui-session-bridge.ts: the current
 // session comes from ui.router.current (context.d.ts L421-431), the session
 // and message reads come from the ctx.data cache, and every control action

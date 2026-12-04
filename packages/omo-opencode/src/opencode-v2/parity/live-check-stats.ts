@@ -1,6 +1,6 @@
 import { textLines } from "./live-check-context"
 
-// The pinned translator stats contract (plan task 20): one line per event
+// The pinned translator stats contract: one line per event
 // subscription at cleanup, `[opencode-v2] event stats ` + JSON on the same
 // line, with the fields directory, eventsSeen, translated, fetchWorthy,
 // coalesceBatches, contextFetches and contextFetchFailures. The line is

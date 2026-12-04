@@ -1,10 +1,10 @@
-// V1 command entry -> OpenCode 2 command definition codec (task 27 of the
-// opencode-v2-compat plan). The pinned 2.4.1 CommandEditor is add-only and
+// V1 command entry -> OpenCode 2 command definition codec. The pinned 2.4.1
+// CommandEditor is add-only and
 // its CommandDefinition carries {name, description?, execute(invocation)};
 // the definition type derives from the pinned plugin surface through
 // import type, and the built item is validated before it reaches the host.
 // Execute behavior mirrors V1: a command V1 intercepts in
-// plugin/command-execute-before.ts (the names the task-16 prompt-hook
+// plugin/command-execute-before.ts (the names the prompt-hook
 // interception lists) funnels the user's own "/name arguments" text back
 // through the host admission (admitUserPrompt) so the prompt hook sees the
 // slash name; every other plan command is a template command and execute

@@ -18,7 +18,7 @@ import type { V1Part } from "./shape-codec-types"
 import type { V1SessionShimSurface } from "./v1-client-surface"
 import { v1NotFound, v1Success } from "./v1-client-surface"
 
-// The admission methods of the V1 client shim (plan task 12). Both route the
+// The admission methods of the V1 client shim. Both route the
 // V1 prompt body through the toV2PromptInput codec and the single raw
 // admission call site (prompt-raw.ts). promptAsync returns the V1 204
 // envelope once the admission is accepted and lets the detached

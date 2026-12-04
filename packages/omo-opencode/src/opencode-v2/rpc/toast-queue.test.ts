@@ -7,8 +7,7 @@ import {
   type ToastScheduler,
 } from "./toast-queue"
 
-// The toast queue behind omo.state (plan task 36 of the opencode-v2-compat
-// plan). A manual scheduler drives time so expiry is proven at the exact
+// The toast queue behind omo.state. A manual scheduler drives time so expiry is proven at the exact
 // duration-plus-grace boundary without any real timer.
 
 type ManualTimer = { readonly at: number; callback: () => void; cancelled: boolean }

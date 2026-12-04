@@ -51,7 +51,7 @@ import type { V1MessageWithParts } from "./shape-codec-types"
 // task 12: the conditional return type rejects the fields union). This surface
 // is the ThrowOnError=false projection of the same operations, which keeps the
 // seam checked: a shape drift in the pinned SDK breaks this module's build.
-// The three message-shaped returns use the task-11 V1 message mirror
+// The three message-shaped returns use the V1 message mirror
 // (V1MessageWithParts): the strict V1 Message type requires fields (user
 // agent/model, assistant parentID/mode/path) the OpenCode 2 session context
 // cannot always populate, and the engine readers read them tolerantly.

@@ -1,4 +1,4 @@
-// Config diff (task 23): deep-equal comparison of the pristine task-22 base
+// Config diff: deep-equal comparison of the pristine base snapshot
 // against the V1 pipeline output, per plan section. The result carries only
 // plain JSON values so it stays structured-cloneable.
 

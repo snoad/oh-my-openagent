@@ -8,7 +8,7 @@ import type { SourceFile } from "typescript/unstable/ast"
 import { TypeScriptSourceParser } from "../../shared/typescript-native-source-parser"
 import { V1_EVENT_CATALOG, V1_EVENTS_NOT_PRODUCED_ON_V2, v2SubscriptionTypes } from "./v1-event-catalog"
 
-// Completeness test of the V1 event catalog (plan task 14): with the native
+// Completeness test of the V1 event catalog: with the native
 // TypeScript parser, scan every non-test .ts under SRC/hooks, SRC/features,
 // SRC/tools plus plugin/event.ts and plugin/event-*.ts for V1 event-type
 // string literals compared against an event `type` (===, case, `type:`

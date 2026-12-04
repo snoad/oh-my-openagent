@@ -1,5 +1,5 @@
-// V2 provider and model state -> V1 provider map and default model (task 22
-// of the opencode-v2-compat plan). The provider domain answers provider rows
+// V2 provider and model state -> V1 provider map and default model. The
+// provider domain answers provider rows
 // without their models on 2.4.1, so the provider map is built from the
 // provider source (recorded editor records carry their models, the fallback
 // domain list does not) and the model source is then merged in: every model

@@ -18,7 +18,7 @@ import type { ClaudeHooksConfig } from "../../hooks/claude-code-hooks/types"
 import { hookMarkerCommand, markerPath, type MarkerName } from "./rows-h-orch-claude-code-hooks-diagnostics"
 import type { ToolFamilyBoot } from "./rows-h-reg-tools"
 
-// Handler-chain probe for the CC-HOOKS-MAPPED marker timeout (plan task 35):
+// Handler-chain probe for the CC-HOOKS-MAPPED marker timeout:
 // the failure message replays the composed tool.execute.before chain at the
 // failure site (handler inputs, config as the handler sees it, function
 // identity, direct PreToolUse step, composed handler, ctx refire) so the CI

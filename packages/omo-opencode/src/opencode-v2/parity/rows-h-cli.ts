@@ -12,7 +12,7 @@ import { expect } from "./bun-test-shim"
 
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-6 CLI rows for IS-10 (plan task 42): the checks drive the run guard
+// Wave-6 CLI rows for IS-10: the checks drive the run guard
 // and the cleanup with injected inputs, so both rows stay hermetic. The
 // H-CLI-DOCTOR row lives in rows-h-cli-doctor.ts.
 

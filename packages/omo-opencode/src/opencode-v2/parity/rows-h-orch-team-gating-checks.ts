@@ -8,7 +8,7 @@ import { unsafeCast } from "./rows-h-orch-background-checks"
 import { createParityTeam, stopTeam, teamBoot, teamToolOf, TEAM_MEMBER, type TeamBoot } from "./rows-h-orch-team-checks"
 
 // The tool-gating and tmux-layout check bodies of the wave-4 H-ORCH team rows
-// (plan task 34): the gating veto runs through the real composed engine
+// the gating veto runs through the real composed engine
 // handler; the tmux layout skips cleanly at every hermetic gate and runs its
 // full command sequence over injected team-core deps.
 

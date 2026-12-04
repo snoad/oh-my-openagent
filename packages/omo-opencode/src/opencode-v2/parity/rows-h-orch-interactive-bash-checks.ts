@@ -15,7 +15,7 @@ import type { FakeV2Context } from "./fake-v2-context"
 import { childEnvWithoutPathEntries } from "./rows-h-orch-interactive-bash-probe"
 
 // The real-engine check bodies of the wave-4 H-ORCH interactive bash rows
-// (plan task 35). The availability gate follows the tmux binary, so the
+//. The availability gate follows the tmux binary, so the
 // lifecycle row asserts the side of the contract its environment carries.
 // rows-h-orch-interactive-bash.ts holds the row ledger.
 

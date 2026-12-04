@@ -5,7 +5,7 @@ import {
   checkPollingReadsSessionThroughShim,
 } from "./rows-h-orch-interactive-bash-checks"
 
-// Wave-4 H-ORCH interactive bash rows (plan task 35): the availability gate
+// Wave-4 H-ORCH interactive bash rows: the availability gate
 // follows the tmux binary on PATH, so IBASH-LIFECYCLE asserts the two-sided
 // contract of its own environment (with tmux: registered tool driving a real
 // session lifecycle; without tmux: unregistered tool on a working registry),

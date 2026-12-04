@@ -5,11 +5,11 @@ import { createSyncEventReplay } from "./fake-v2-event-replay"
 import { checkIgnoredEntry } from "./rows-h-evt-ignored"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-EVT ignored tool-lifecycle rows (plan task 14): the catalog
-// entries whose V1 names the OpenCode 2 tool events never produce —
+// Wave-2 H-EVT ignored tool-lifecycle rows: the catalog
+// entries whose V1 names the OpenCode 2 tool events never produce:
 // session.next.tool.called (tool.called flows through the snapshot diff as
 // message.part.updated) and the tool.execute.* hook names (adapted through
-// ctx.tool.hook by task 15, never events).
+// ctx.tool.hook adapter, never events).
 
 const SESSION = "ses_h_evt_ignored_tool"
 

@@ -9,7 +9,7 @@ import { recordPluginTelemetry } from "../../shared/posthog"
 import { sweepOmoFamiliesBestEffort } from "../../shared/omo-process-sweep"
 import { createV2PluginDetectors, type V2ListedPlugin } from "./v2-plugin-identity"
 
-// The D-9 DI override object and the process-wide state of the OpenCode 2 runtime (plan task 13). The override
+// The D-9 DI override object and the process-wide state of the OpenCode 2 runtime. The override
 // neutralizes the V1 host-owned side effects, re-implements the plugin detectors over the listed OpenCode 2
 // plugins, always disables the auto-update-checker hook (the host updates version-following plugins itself,
 // LIM-18) and wraps the process-wide side effects in ONE refcounted record per process: one sweep, one openclaw

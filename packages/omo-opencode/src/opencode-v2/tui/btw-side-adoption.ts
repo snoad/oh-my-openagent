@@ -5,7 +5,7 @@ import { createBtwAdoptionGuard } from "../../features/btw-side/tui-adoption-gua
 import { createBtwParentValidator } from "../../features/btw-side/tui-parent-validator"
 import type { BtwDataView } from "./btw-side-types"
 
-// The adoption machinery of the V2 port (plan task 39), mirroring the V1
+// The adoption machinery of the V2 port, mirroring the V1
 // tui-wiring.ts adoption flow: the metadata cache, the current-session guard
 // and the parent validator are the reused pure V1 modules; the session read
 // comes from the ctx.data cache. A refusal (the parent does not meet the V1

@@ -1,6 +1,6 @@
 import { countLiteral, fail, pass, readText, stop, type LiveCheck } from "./live-check-context"
 
-// Live checks for the host rows (plan task 20): L-21 the supported-host
+// Live checks for the host rows: L-21 the supported-host
 // notice state and L-22 one engine per location with the process-wide
 // stream verdict. L-11 and L-24 moved to live-checks-events.ts (strict,
 // cleanup-stats-aware versions).

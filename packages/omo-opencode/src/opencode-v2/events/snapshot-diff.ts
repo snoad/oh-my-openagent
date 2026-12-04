@@ -1,7 +1,7 @@
 import type { V1MessageWithParts } from "../client/shape-codec-types"
 import type { V1OutEvent } from "./v1-out-event"
 
-// Snapshot diff of two V1 message mirrors (plan task 14). message.updated is
+// Snapshot diff of two V1 message mirrors. message.updated is
 // emitted for new messages and changed infos, message.part.updated for new
 // and changed parts, message.removed for messages that disappeared. A part
 // that disappears from a surviving message emits nothing: the engine's V1

@@ -20,7 +20,7 @@ import { checkExplicitCompactionLive } from "./live-checks-compaction"
 import { checkHostNotice, checkLocationEngines } from "./live-checks-host"
 import { checkIsolation } from "./live-checks-isolation"
 
-// The live check registry (plan task 20): one entry per live row id L-01..
+// The live check registry: one entry per live row id L-01..
 // L-26, so no live row is ever without an owner. Rows whose owning task has
 // not landed yet resolve to a pending stub with the owner as the reason;
 // L-17, L-18 and L-19 are owned by other scripts and never execute here.

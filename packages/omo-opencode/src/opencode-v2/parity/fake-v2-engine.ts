@@ -13,9 +13,9 @@ import { createFakeV2Context } from "./fake-v2-context"
 import type { FakeScheduler } from "./fake-v2-registry"
 import type { FakeV2SideEffects } from "./fake-v2-side-effects"
 
-// Stub engine factory for the OpenCode 2 runtime tests (plan task 13). The
+// Stub engine factory for the OpenCode 2 runtime tests. The
 // server body replays the create-plugin-module call order for exactly the
-// deps task 13 overrides, plus one simulated manager-level event
+// deps the D-9 override covers, plus one simulated manager-level event
 // subscription, session hook registration and scheduler timer so
 // stopV2Runtime has real cleanup to release. The state records what happened
 // for the row assertions; counting scheduler and reload-cycle runner included.

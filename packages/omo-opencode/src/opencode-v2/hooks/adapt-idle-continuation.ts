@@ -9,7 +9,7 @@ import { markHook } from "../runtime/hook-markers"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 
-// Idle continuation adapter (plan task 19). The ONLY continuation trigger is
+// Idle continuation adapter. The ONLY continuation trigger is
 // the translated V1 session.idle event delivered through engine.event: the
 // V1 idle consumers (todo continuation, background parent wake, compaction
 // autocontinue) run exactly as on V1 and admit through the prompt gate, so

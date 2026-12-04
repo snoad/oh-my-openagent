@@ -6,7 +6,7 @@ import type { V2Runtime } from "../runtime/stop-v2-runtime"
 import { createFakeV2Context } from "./fake-v2-context"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-2 H-HOOK rows owned by plan task 18: the chat.headers adaptation to
+// Wave-2 H-HOOK rows: the chat.headers adaptation to
 // the OpenCode 2 model.request hook. The row drives the real client-shim
 // path over the fake ctx with a recording stub engine and asserts the V1
 // input shape plus the header merge into the mutable event headers.

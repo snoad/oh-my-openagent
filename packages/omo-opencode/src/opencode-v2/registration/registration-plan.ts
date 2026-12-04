@@ -1,8 +1,8 @@
-// The registration plan (task 23 of the opencode-v2-compat plan): the plain
-// JSON projection the V1 config pipeline produces over the task-22 base.
+// The registration plan: the plain
+// JSON projection the V1 config pipeline produces over the base snapshot.
 // Every value is structured-cloneable (no functions, no class instances) so
 // the plan can cross the host boundary and be replayed as data by the
-// synchronous transforms of tasks 24 to 28.
+// synchronous transforms of the domain steps.
 
 export type PlanAgentConfig = {
   readonly prompt?: string

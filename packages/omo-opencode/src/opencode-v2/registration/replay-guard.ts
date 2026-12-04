@@ -1,5 +1,5 @@
-// Replay guard (task 23): wraps replay transform callback bodies in try/catch
-// for tasks 24 to 28. On the OpenCode 2 host a single throwing transform
+// Replay guard: wraps replay transform callback bodies in try/catch
+// for the domain steps. On the OpenCode 2 host a single throwing transform
 // disables the whole plugin, so a guarded callback logs one line and lets the
 // replay continue with the unmodified value.
 

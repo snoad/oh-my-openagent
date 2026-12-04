@@ -8,7 +8,7 @@ import { registerModelResolveAdapter, type V2ModelResolveEvent } from "../hooks/
 import type { IsRow } from "./rows"
 import type { V2Limit } from "./v2-limits"
 
-// LIM-3 evidence check (task 43 close): the pinned SessionModelResolve
+// LIM-3 evidence check: the pinned SessionModelResolve
 // declaration restricts the mutable model to one provider, and the real
 // adapter drops a cross-provider override with exactly one LIM-3 line while a
 // same-provider override still switches the model id. Lives outside
@@ -82,7 +82,7 @@ export const lim3Limit: V2Limit = {
   status: "confirmed",
   is: LIM3_IS,
   reason:
-    "cross-provider model switch requested by a chat.message variant: experimental.model.resolve stays within the provider, so the adapter drops the cross-provider override with one log line (task 16; task 43 close)",
+    "cross-provider model switch requested by a chat.message variant: experimental.model.resolve stays within the provider, so the adapter drops the cross-provider override with one log line",
   apiEvidence: "promise/session.d.ts#SessionModelResolve",
   gracefulCheck: async () => {
     lim3DeclarationCheck()

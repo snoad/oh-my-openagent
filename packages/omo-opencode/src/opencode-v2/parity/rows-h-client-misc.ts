@@ -7,7 +7,7 @@ import { defineGroup, type ParityRow } from "./rows"
 import { createOmoRpcChannel } from "../rpc/server-side"
 import type { OmoStateSections } from "../rpc/contract"
 
-// Wave-1 H-CLIENT misc-domain rows (plan task 12): the tui/app/provider/config
+// Wave-1 H-CLIENT misc-domain rows: the tui/app/provider/config
 // shim methods. Shares the H-CLIENT id space with rows-h-client.ts (distinct
 // suffixes, one group prefix).
 
@@ -19,7 +19,7 @@ const idleSections: OmoStateSections = {
 }
 
 async function checkToast(): Promise<void> {
-  // Task 36: showToast enqueues into the omo RPC channel and keeps the log.
+  // showToast enqueues into the omo RPC channel and keeps the log.
   const ctx = createFakeV2Context()
   const logs: Array<[string, unknown]> = []
   const channel = await createOmoRpcChannel({
@@ -70,7 +70,7 @@ async function checkConfigGet(): Promise<void> {
   expect(callOps(ctx, "tool.list")).toBe(1)
   expect(second.data).toEqual(first.data)
   expect(Object.keys(first.data?.agent ?? {}).length).toBeGreaterThan(0)
-  // Task 22 moved config.get onto the host-state snapshot: the fixture's
+  // config.get is served by the host-state snapshot: the fixture's
   // subagent deny disables V1 task while the shell allow keeps bash enabled.
   const tools = first.data?.tools ?? {}
   const permission = first.data?.permission ?? {}
@@ -81,12 +81,8 @@ async function checkConfigGet(): Promise<void> {
 }
 
 export const hClientMiscRows: ParityRow[] = defineGroup("H-CLIENT", [
-  row("TOAST", "tui.showToast enqueues into the omo rpc channel and keeps the log marker (plan task 36)", checkToast),
+  row("TOAST", "tui.showToast enqueues into the omo rpc channel and keeps the log marker", checkToast),
   row("AGENTS", "app.agents maps ctx.agent.list onto the V1 agent list", checkAgents),
   row("PROVIDER-LIST", "provider.list maps ctx.provider.list onto the V1 provider envelope", checkProviderList),
-  row(
-    "CONFIG-GET",
-    "config.get caches the V1-shaped projection served by the host-state snapshot (plan task 22)",
-    checkConfigGet,
-  ),
+  row("CONFIG-GET", "config.get caches the V1-shaped projection served by the host-state snapshot", checkConfigGet),
 ])

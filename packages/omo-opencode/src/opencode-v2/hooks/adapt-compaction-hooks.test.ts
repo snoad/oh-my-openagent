@@ -9,7 +9,7 @@ import {
   type V2CompactionHookEvent,
 } from "./adapt-compaction-hooks"
 
-// Compaction hook adapter (plan task 19): the raw session.compaction.started
+// Compaction hook adapter: the raw session.compaction.started
 // event drives the V1 capture/inject half, the session compaction hook feeds
 // the captured context into the compaction request system parts and the raw
 // ended event drives the restore half exactly once through

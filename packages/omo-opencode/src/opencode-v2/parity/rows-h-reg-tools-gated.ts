@@ -9,7 +9,7 @@ import { TeamModeConfigSchema } from "../../config/schema/team-mode"
 import { bootToolFamilyEngine, checkToolFamily, stopToolFamilyBoot } from "./rows-h-reg-tools"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-3 H-REG tool family rows (plan task 25, part 2 of 2): the config-gated
+// Wave-3 H-REG tool family rows: the config-gated
 // families. Each row boots the real engine over the hermetic ctx with the
 // family's config gate enabled and asserts the gated tools are visible with a
 // JSON Schema input.

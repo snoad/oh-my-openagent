@@ -1,4 +1,4 @@
-// Shape types of the fake OpenCode 2 plugin context (tasks 9 and 12-35 of the opencode-v2-compat plan),
+// Shape types of the fake OpenCode 2 plugin context,
 // split out of fake-v2-context.ts and re-exported from there. Domains mirror the pinned
 // node_modules/@opencode/plugin 2.4.1 surface; app and the session methods are typed through the sanctioned
 // root type import (they are plain in the 2.4.1 client types), the editor and hook payload surfaces are

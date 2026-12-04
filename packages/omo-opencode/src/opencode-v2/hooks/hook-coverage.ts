@@ -1,7 +1,7 @@
 import type { CreatedHooks } from "../../create-hooks"
 import { V2_LIMITS } from "../parity/v2-limits"
 
-// Hook reachability ledger (plan task 19). The wave suites drive the real
+// Hook reachability ledger. The wave suites drive the real
 // engine over the hermetic ctx with every composed hook record wrapped in an
 // invocation spy; the ledger classifies every key of the createHooks result.
 // The keys come from Object.keys of the tier records, never from a documented
@@ -71,7 +71,7 @@ const COVERAGE_LEDGER_KEYS: readonly V2HookCoverageEntry[] = [
     limitId: "LIM-18",
     note: "inert on OpenCode 2 because the host owns plugin updates",
   },
-  REACHABLE_3("config", "the V1 config pipeline runs through the task-23 registration plan source"),
+  REACHABLE_3("config", "the V1 config pipeline runs through the registration plan source"),
   REACHABLE_4("bashFileReadGuard", "tool.execute.before surface, wave-4 suite"),
   REACHABLE_4("btwSideContextInjector", "messages.transform surface, wave-4 suite"),
   REACHABLE_4("commentChecker", "tool.execute surface, wave-4 suite"),
@@ -103,10 +103,7 @@ const COVERAGE_LEDGER_KEYS: readonly V2HookCoverageEntry[] = [
   REACHABLE_4("teamMailboxInjector", "config-gated team transform, wave-4 suite"),
   REACHABLE_4("teamModeStatusInjector", "config-gated team transform, wave-4 suite"),
   REACHABLE_4("teamToolGating", "team tool gate, wave-4 suite"),
-  REACHABLE_3(
-    "todoDescriptionOverride",
-    "tool.definition surface: the task-25 snippet refresh calls it once per visible tool",
-  ),
+  REACHABLE_3("todoDescriptionOverride", "tool.definition surface: the snippet refresh calls it once per visible tool"),
   REACHABLE_4("toolOutputTruncator", "tool.execute.after surface, wave-4 suite"),
   REACHABLE_4("toolPairValidator", "messages.transform surface, wave-4 suite"),
   REACHABLE_4("ulwExecute", "chat.message surface, wave-4 suite"),

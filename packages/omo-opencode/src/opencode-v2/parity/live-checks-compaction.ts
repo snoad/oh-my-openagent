@@ -8,7 +8,7 @@ import {
   type LiveScenarioRun,
 } from "./live-check-context"
 
-// Live check L-25 (plan task 32): explicit compaction through the V2 session
+// Live check L-25: explicit compaction through the V2 session
 // API runs the capture and the restore marker and the session continues.
 // Scenario j drives a turn, POSTs /api/session/{id}/compact, waits for the
 // plugin's capture and restore hook markers on the sandboxed console capture

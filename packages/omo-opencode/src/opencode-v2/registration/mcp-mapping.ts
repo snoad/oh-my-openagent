@@ -1,5 +1,4 @@
-// The V1 -> OpenCode 2 MCP server mapping (task 26 of the opencode-v2-compat
-// plan). Every V1 McpConfig variant the pipeline merge produces (builtins,
+// The V1 -> OpenCode 2 MCP server mapping. Every V1 McpConfig variant the pipeline merge produces (builtins,
 // Claude Code .mcp.json servers after the loader transform, plugin-component
 // servers and user entries) maps onto the pinned Mcp.ServerConfig union:
 // local keeps command (string command plus args is the tolerated CC-style
@@ -8,7 +7,7 @@
 // Precedence, disabled_mcps, user enabled:false and the ${VAR} allowlist are
 // applied inside the V1 pipeline and are NOT re-implemented here. The
 // completeness guard runs on the BUILT item before it reaches the host
-// editor: an invalid entry is skipped and reported (the task-28 rule), never
+// editor: an invalid entry is skipped and reported, never
 // handed over half-built.
 
 import type { Mcp } from "@opencode/plugin"
@@ -130,7 +129,7 @@ export function isValidServerConfig(config: Mcp.ServerConfig): boolean {
 }
 
 // The pre-edit editor value as plain name/config pairs. The copies keep the
-// identity and environment fields the task-22 base projection reads, so the
+// identity and environment fields the base projection reads, so the
 // snapshot record stays structuredCloneable on the real host (whose editor
 // items are DeepMutable schema views) while never leaking post-record edits
 // into the pristine base.

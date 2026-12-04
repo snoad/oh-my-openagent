@@ -10,11 +10,11 @@ import {
 } from "../tui/btw-side-fake-host"
 import { defineGroup, type ParityRow } from "./rows"
 
-// Wave-5 H-TUI btw rows (plan task 39): the btw-side V2 TUI module driven
+// Wave-5 H-TUI btw rows: the btw-side V2 TUI module driven
 // end to end over the fake host - start through the omo-btw rpc channel,
 // the dialog picker, the keymap-layer double escape, the adoption refusal
-// with the V1 refusal reason logged, and the removal path. GAP-9 btw-side;
-// maps IS-9 (the H-TUI group).
+// with the V1 refusal reason logged, and the removal path. The btw-side
+// transport is the omo-btw rpc channel; maps IS-9 (the H-TUI group).
 
 function seedParent(): FakeBtwSessionSeed {
   return {
@@ -133,7 +133,7 @@ export const hTuiBtwRows: ParityRow[] = defineGroup("H-TUI-BTW", [
   {
     suffix: "START",
     title:
-      "the btw open command creates and prompts the side session through the omo-btw rpc channel and follows the route (plan task 39)",
+      "the btw open command creates and prompts the side session through the omo-btw rpc channel and follows the route",
     kind: "hermetic",
     is: ["IS-9"],
     wave: 5,
@@ -142,8 +142,7 @@ export const hTuiBtwRows: ParityRow[] = defineGroup("H-TUI-BTW", [
   },
   {
     suffix: "PICKER",
-    title:
-      "the btw picker adopts the retained catalog and the dialog selection navigates without creating a session (plan task 39)",
+    title: "the btw picker adopts the retained catalog and the dialog selection navigates without creating a session",
     kind: "hermetic",
     is: ["IS-9"],
     wave: 5,
@@ -152,7 +151,7 @@ export const hTuiBtwRows: ParityRow[] = defineGroup("H-TUI-BTW", [
   },
   {
     suffix: "ESCAPE-RETURN",
-    title: "the keymap layer escape command returns from an idle visible side on the second press (plan task 39)",
+    title: "the keymap layer escape command returns from an idle visible side on the second press",
     kind: "hermetic",
     is: ["IS-9"],
     wave: 5,
@@ -162,7 +161,7 @@ export const hTuiBtwRows: ParityRow[] = defineGroup("H-TUI-BTW", [
   {
     suffix: "ADOPTION-REFUSED",
     title:
-      "a side whose parent fails the V1 validator rules is refused, the footer stays removed and the V1 refusal reason is logged (plan task 39)",
+      "a side whose parent fails the V1 validator rules is refused, the footer stays removed and the V1 refusal reason is logged",
     kind: "hermetic",
     is: ["IS-9"],
     wave: 5,
@@ -171,8 +170,7 @@ export const hTuiBtwRows: ParityRow[] = defineGroup("H-TUI-BTW", [
   },
   {
     suffix: "REMOVAL",
-    title:
-      "closing the visible side aborts and removes it through the rpc channel and returns to the parent (plan task 39)",
+    title: "closing the visible side aborts and removes it through the rpc channel and returns to the parent",
     kind: "hermetic",
     is: ["IS-9"],
     wave: 5,

@@ -5,7 +5,7 @@ import { sessionHookTarget } from "./adapt-prompt-hook"
 import type { V2RuntimePluginContext } from "../runtime/start-v2-runtime"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
 
-// The host idle-edge bridge (plan task 32): OpenCode 2.4 emits neither
+// The host idle-edge bridge: OpenCode 2.4 emits neither
 // session.status nor session.idle events, so on the live host the ONLY idle
 // edge is the plugin-side experimental.idle session hook, and this bridge
 // turns every hook edge into the translated V1 session.idle delivery. The
@@ -22,7 +22,7 @@ import type { V2Runtime } from "../runtime/stop-v2-runtime"
 // - the per-source timestamps are pruned on every record, so the module-level
 //   cache stays bounded.
 // The hook dispatch enters the engine event handler installed before this
-// bridge (on the live runtime that is the task-19 budget gate), so the
+// bridge (on the live runtime that is the idle budget gate), so the
 // per-session idle budget still bounds the synthesized deliveries.
 
 const IDLE_TWIN_WINDOW_MS = 500

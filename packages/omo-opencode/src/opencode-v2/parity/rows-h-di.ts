@@ -9,7 +9,7 @@ import { createRuntimeDeps, resetV2ProcessStateForTesting } from "../runtime/v2-
 import type { V2ListedPlugin } from "../runtime/v2-plugin-identity"
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
 
-// Wave-1 H-DI rows (plan task 13): the D-9 override object differs from the
+// Wave-1 H-DI rows: the D-9 override object differs from the
 // engine defaults on exactly the agreed keys, each override behaves as
 // decided (no-ops, plugin-list detectors, config-chain wrap, process
 // refcounting, per-location migration memo, console log mirror) and the agent

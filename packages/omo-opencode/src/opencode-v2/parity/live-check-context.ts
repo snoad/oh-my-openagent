@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
-// Shared context and helpers for the live parity runner (plan task 20). The
+// Shared context and helpers for the live parity runner. The
 // runner is a bun SCRIPT, not a test: every filesystem read goes through
 // node:fs and every API call through fetch, so the raw-Bun runtime audit
 // stays green. The shell driver writes the manifest; the checks below read

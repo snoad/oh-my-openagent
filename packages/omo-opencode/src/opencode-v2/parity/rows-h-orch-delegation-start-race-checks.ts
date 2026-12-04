@@ -11,7 +11,7 @@ import { createFakeV2Context, type FakeV2Context, type FakeV2ContextOptions } fr
 import type { FakeSessionRecord } from "./fake-v2-session-store"
 import { assistantEntry, FIRST_ANSWER, SECOND_ANSWER, userEntry } from "./rows-h-orch-delegation-continuation-checks"
 
-// The admission-start race row (plan task 30): the 2.4.1 host stamps
+// The admission-start race row: the 2.4.1 host stamps
 // time.busy only AFTER the admission call has returned (continuation
 // samples: 2 ms into the second prompt the row still read the previous
 // busy/idle pair, which the settled rule calls settled). A sync wait that

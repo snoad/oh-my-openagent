@@ -18,7 +18,7 @@ import { realTuiPollScheduler } from "./toast-poller"
 import { readOmoRpcClient } from "./toast-push"
 import type { TuiSetupContext, TuiSlotClaim } from "./tui-context-types"
 
-// The V2 sidebar roster (plan task 38, GAP-9). One module registration: the
+// The V2 sidebar roster. One module registration: the
 // omo contract client is resolved from context.client at every call, the
 // first omo.state() read decides the V1 tui.sidebar.enabled gate, then the
 // module claims the sidebar.content slot (append) and renders the view with

@@ -1,6 +1,6 @@
 import { fail, pass, readText, type LiveCheck, type LiveCheckContext, type LiveScenarioRun } from "./live-check-context"
 
-// Live check L-26 (plan task 31): a finished background subagent session
+// Live check L-26: a finished background subagent session
 // wakes its parent exactly once. Scenario h launches a background task (the
 // task tool with run_in_background: true), the child answers from the next
 // scripted step, the manager completion poller wakes the parent, and the

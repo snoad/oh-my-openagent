@@ -1,12 +1,11 @@
 import type { SessionInboxUser, SessionPromptInput } from "@opencode/client"
 import type { V2ShimContext } from "./shim-context"
 
-// The single OpenCode 2 admission call site of the V1 client shim (plan task
-// 12, seam allow-list item 2): every prompt the shim admits goes through one
+// The single OpenCode 2 admission call site of the V1 client shim (seam allow-list item 2): every prompt the shim admits goes through one
 // of the two admissions in this file. admitPrompt stamps
 // metadata.omo.internal = true so internal continuations stay separable from
-// real user prompts (the idle budget of plan task 19 keys on that tag).
-// admitUserPrompt is the plan task 27 command relay: a plugin command's
+// real user prompts (the idle budget keys on that tag).
+// admitUserPrompt is the command relay: a plugin command's
 // execute funnels the user's own submission back through the host admission
 // so the prompt hook sees the slash name; it stays untagged because the
 // interception and the chat.message pipeline must run. Neither helper
@@ -36,7 +35,7 @@ type PromptAdmissionContext = {
   session: { prompt: (input: SessionPromptInput) => Promise<SessionInboxUser> }
 }
 
-// The plan task 27 command relay: an untagged admission so the prompt hook
+// The command relay: an untagged admission so the prompt hook
 // runs the plugin command interception and the chat.message pipeline on the
 // funneled submission. The caller owns any provenance metadata.
 export async function admitUserPrompt(
@@ -50,7 +49,7 @@ type PromptSessionDomain = { prompt: (input: SessionPromptInput) => Promise<Sess
 
 const observedDomains = new WeakSet<PromptSessionDomain>()
 
-// Observation half of the same seam (plan task 19): the idle budget counts
+// Observation half of the same seam: the idle budget counts
 // gate-dispatched admissions, which are exactly the tagged session.prompt
 // calls this module makes. The observer wraps the domain method in place and
 // never dispatches itself; a domain already wrapped is skipped so runtime

@@ -10,7 +10,7 @@ import type {
 } from "../tui/tui-context-types"
 import { fakeResolvedHostTheme } from "./fake-v2-tui-theme"
 
-// The hermetic TUI host of the roster rows (plan task 38): a manual
+// The hermetic TUI host of the roster rows: a manual
 // awaitable scheduler, an omo rpc client serving a mutable sections holder
 // behind the real contract object, a recording ui.slot, a data domain that
 // records agent.updated handlers, and a recording solid runtime whose
