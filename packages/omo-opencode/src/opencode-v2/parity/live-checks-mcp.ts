@@ -53,15 +53,22 @@ function hostConnectedServersOf(ctx: LiveCheckContext): ReadonlySet<string> {
   return connected
 }
 
-// The lsp tools/list proof: spawn the same lsp-tools-mcp server the host
+// The lsp tools/list proof: spawn the lsp-tools-mcp server the host
 // registered, speak the newline-delimited JSON-RPC MCP stdio protocol and
 // collect the tool names. The child exits when stdin closes; the deadline
-// guards a hung server against leaking past the check.
+// guards a hung server against leaking past the check. OQA_V2_LSP_MCP_CLI
+// redirects the handshake to a fixture responder so the offline self-test
+// never needs a built dist; the live run keeps the repo dist the driver
+// builds when missing.
+function lspMcpCliOf(repoRoot: string): string {
+  return process.env["OQA_V2_LSP_MCP_CLI"] ?? `${repoRoot}/packages/lsp-tools-mcp/dist/cli.js`
+}
+
 async function lspToolNames(
   repoRoot: string,
 ): Promise<{ readonly tools: ReadonlySet<string>; readonly detail: string }> {
-  const cli = `${repoRoot}/packages/lsp-tools-mcp/dist/cli.js`
-  if (!existsSync(cli)) return { tools: new Set(), detail: `lsp server dist missing: ${cli}` }
+  const cli = lspMcpCliOf(repoRoot)
+  if (!existsSync(cli)) return { tools: new Set(), detail: `lsp server not found: ${cli}` }
   const child = spawn("node", [cli, "mcp"], { stdio: ["pipe", "pipe", "pipe"] })
   const tools = new Set<string>()
   let buffer = ""

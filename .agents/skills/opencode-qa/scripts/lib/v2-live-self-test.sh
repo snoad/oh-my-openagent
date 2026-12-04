@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# v2-live-self-test.sh - self-test of v2-parity-live.sh (plan task 20).
+# v2-live-self-test.sh - self-test of v2-parity-live.sh.
 #
 # Runs V2/parity/live-runner.ts against a tiny stub API (canned responses
 # served by lib/v2-live-stub.mjs) and proves PASS and FAIL detection for
@@ -17,7 +17,10 @@
  #                    sisyphus system first line and the registered tool set
  #                    minus the disabled_tools entry, GET /api/mcp lists the
  #                    four tier-1 servers and the connected secret probe, the
- #                    L-05 tools/list half drives the REAL lsp server, and
+ #                    L-05 tools/list half speaks the real MCP stdio handshake
+ #                    against the fixture lsp responder (the
+ #                    OQA_V2_LSP_MCP_CLI redirect; the live run keeps the repo
+ #                    dist default), and
  #                    GET /api/command lists the expected fixture commands
  #                    with the stub appending the interception marker on a
  #                    command submission),
@@ -116,7 +119,8 @@ start_stub() {
 run_runner() {
   local dir="$1" manifest="$2" out="$3" extra="${4:-}"
   mkdir -p "$out"
-  ( cd "$REPO_ROOT" && bun "$RUNNER" --wave 3 --api "http://127.0.0.1:$STUB_PORT" \
+  ( cd "$REPO_ROOT" && OQA_V2_LSP_MCP_CLI="$LSP_MCP_STUB" bun "$RUNNER" --wave 3 \
+      --api "http://127.0.0.1:$STUB_PORT" \
       --password stub-pass --plugin-log "$dir/serve.out" --host-log "$dir/host.log" \
       --manifest "$manifest" --out "$out" $extra ) > "$out/runner.out" 2>&1
   return $?
@@ -127,7 +131,8 @@ run_runner() {
 run_runner_wave() {
   local wave="$1" dir="$2" manifest="$3" out="$4" extra="${5:-}"
   mkdir -p "$out"
-  ( cd "$REPO_ROOT" && bun "$RUNNER" --wave "$wave" --api "http://127.0.0.1:$STUB_PORT" \
+  ( cd "$REPO_ROOT" && OQA_V2_LSP_MCP_CLI="$LSP_MCP_STUB" bun "$RUNNER" --wave "$wave" \
+      --api "http://127.0.0.1:$STUB_PORT" \
       --password stub-pass --plugin-log "$dir/serve.out" --host-log "$dir/host.log" \
       --manifest "$manifest" --out "$out" $extra ) > "$out/runner.out" 2>&1
   return $?
@@ -201,6 +206,64 @@ oqa_st_sisyphus_first_line() {
 oqa_st_sisyphus_identity_line() {
   jq -r '.sisyphus | split("</omo-model-core>")[1] | split("\n") | map(select(startswith("You are \""))) | .[0] // empty' \
     "$FIXTURES_ROOT/agent-prompts.json" 2>/dev/null
+}
+
+write_lsp_mcp_stub() {
+  # The fixture lsp MCP responder: the same newline-delimited JSON-RPC stdio
+  # protocol the L-05 handshake speaks, answering initialize and tools/list
+  # with the nine lsp tool names the real dist serves; the self-test points
+  # OQA_V2_LSP_MCP_CLI at it so no built dist is ever required.
+  LSP_MCP_STUB="$TMP/lsp-mcp-stub.mjs"
+  cat > "$LSP_MCP_STUB" <<'MCP'
+import { createInterface } from "node:readline"
+
+const TOOL_NAMES = [
+  "diagnostics",
+  "find_references",
+  "format",
+  "goto_definition",
+  "install_decision",
+  "prepare_rename",
+  "rename",
+  "status",
+  "symbols",
+]
+const write = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
+
+createInterface({ input: process.stdin }).on("line", (line) => {
+  let message
+  try {
+    message = JSON.parse(line)
+  } catch {
+    return
+  }
+  if (message.id === 1) {
+    write({
+      jsonrpc: "2.0",
+      id: 1,
+      result: {
+        protocolVersion: "2024-11-05",
+        capabilities: { tools: {} },
+        serverInfo: { name: "lsp-mcp-stub", version: "0.0.0" },
+      },
+    })
+  }
+  if (message.id === 2) {
+    write({
+      jsonrpc: "2.0",
+      id: 2,
+      result: {
+        tools: TOOL_NAMES.map((name) => ({
+          name,
+          description: "stub lsp tool",
+          inputSchema: { type: "object", properties: {} },
+        })),
+      },
+    })
+    process.exit(0)
+  }
+})
+MCP
 }
 
 write_good_dir() {
@@ -301,7 +364,7 @@ JSON
   # notification exactly once, the notification reached the fake model
   # request, and GET /api/session carries the background child bound to the
   # parent with the explore title.
-  cat > "$dir/context-h.json" <<JSON
+  cat > "$dir/context-h.json" <<'JSON'
 {"data":[{"id":"m1","type":"user","text":"Launch a background parity probe"},{"id":"m2","type":"assistant","agent":"sisyphus","content":[{"type":"tool","id":"call_task_h","name":"task","state":{"status":"completed","content":[{"type":"text","text":"Background task launched.\n\nBackground Task ID: bg_stubh"}]}}]},{"id":"m3","type":"user","text":"<system-reminder>\n[BACKGROUND TASK COMPLETED]\n[ALL BACKGROUND TASKS COMPLETE]\n\n- `bg_stubh`: parity background probe\n</system-reminder>"},{"id":"m4","type":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_H_WAKE_ACK wake handled"}]}]}
 JSON
   jq -nc '{data: [
@@ -526,6 +589,7 @@ rebase_case() {
 main() {
   oqa_require node bun jq python3 curl || return 1
   TMP="$(mktemp -d -t oqa-v2-live-st.XXXXXX)"
+  write_lsp_mcp_stub
   local good="$TMP/good"
   write_good_dir "$good"
 
@@ -758,8 +822,8 @@ main() {
     "oqa_st_set_stats '$TMP/case-L-24-bound-violated/serve.out' '$TMP/case-L-24-bound-violated/proj-a' 42 40 10 2 999 0" 1
 
   # L-05 FAIL case: a tier-1 server missing from both GET /api/mcp and the
-  # host log (the lsp_status tools/list half drives the REAL lsp server, so
-  # it has no offline mutation seam; it runs in every case).
+  # host log; the lsp_status tools/list half runs in every case against the
+  # configured lsp MCP entry point.
   broken_case "L-05" "lsp-server-missing" \
     "jq '.data |= map(select(.name != \"lsp\"))' '$TMP/case-L-05-lsp-server-missing/mcp.json' > '$TMP/x.json' && mv '$TMP/x.json' '$TMP/case-L-05-lsp-server-missing/mcp.json' && sed -i '/server=lsp /d' '$TMP/case-L-05-lsp-server-missing/host.log'"
 
@@ -853,16 +917,16 @@ driver_tests() {
   # row passed" claim; every open row of wave <= N named with its owner.
   mkdir -p "$TMP/dt"
   jq -n '[{"row":"L-01","wave":2,"pass":true,"summary":"x"},
-           {"row":"L-08","wave":2,"pass":"partial","owner":"agent registration, plan task 24; re-proven by IS-5","summary":"x"},
+           {"row":"L-08","wave":2,"pass":"partial","owner":"agent registration; re-proven by IS-5","summary":"x"},
            {"row":"L-18","wave":2,"pass":"pending","owner":"v2-v1-regression.sh (stays pending with --skip-v1)","summary":"x"},
            {"row":"L-22","wave":2,"pass":"stop","owner":"per-location event stream isolation (recorded limit; re-proven when the isolation lands)","summary":"x"},
-           {"row":"L-03","wave":3,"pass":"pending","owner":"agent registration lands with plan task 24 (wave 3)","summary":"x"}]' \
+           {"row":"L-03","wave":3,"pass":"pending","owner":"lands with wave 3; the runner wave 2 does not execute it yet","summary":"x"}]' \
     > "$TMP/dt/results.json"
   EV_LIVE="$TMP/dt" WAVE=2 STRICT=0
   out="$(oqa_pl_print_table)"; rc=$?
   open="$(printf '%s' "$out" | grep '^OPEN ROWS REMAIN' || true)"
   if [ "$rc" -eq 0 ] && printf '%s' "$open" | grep -qF 'OPEN ROWS REMAIN (wave <= 2)' \
-     && printf '%s' "$out" | grep -qF 'partial L-08 owner: agent registration, plan task 24' \
+     && printf '%s' "$out" | grep -qF 'partial L-08 owner: agent registration; re-proven by IS-5' \
      && printf '%s' "$out" | grep -qF 'pending L-18 owner: v2-v1-regression.sh' \
      && printf '%s' "$out" | grep -qF 'stop L-22 owner: per-location event stream isolation' \
      && ! printf '%s' "$open" | grep -qF 'L-03' \
