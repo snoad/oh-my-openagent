@@ -11,7 +11,8 @@ import type { V2HookContextEvent, V2HookMessage } from "./context-message-codec"
 // parts into the tool message and every provider rejected the request
 // (issues #9389, PR #9391). Keying follows the recorded host payload
 // (hook-context-b.json): message id for user/assistant messages, toolCallId
-// for the idless tool message, never an array position.
+// for the idless tool message, never an array position. Added messages keep
+// their V1 position; host messages never move.
 
 type AssistantOut = Extract<V2MessageOut, { type: "assistant" }>
 type AssistantOutTool = Extract<AssistantOut["content"][number], { type: "tool" }>
@@ -36,9 +37,27 @@ export function writeBackMessages(event: V2HookContextEvent, v1Messages: V1Messa
     if (message === undefined) continue
     if (!rewriteMessage(message, outById, toolCallOwner, consumedIds)) event.messages.splice(index, 1)
   }
+  insertAddedMessages(event, outMessages, consumedIds)
+}
+
+// Added messages (no host counterpart) take the position they have in
+// the V1 output: each one goes immediately before the host message that
+// owns the nearest later output message present in the host payload;
+// the rest are appended at the end in output order. Host messages are
+// never moved, so a tool message stays right after its assistant.
+function insertAddedMessages(event: V2HookContextEvent, outMessages: V2MessageOut[], consumedIds: Set<string>): void {
+  const pending: V2MessageOut[] = []
   for (const message of outMessages) {
-    if (!consumedIds.has(message.id)) event.messages.push(appendedHookMessage(message))
+    if (!consumedIds.has(message.id)) {
+      pending.push(message)
+      continue
+    }
+    if (pending.length === 0) continue
+    const anchor = typeof message.id === "string" ? event.messages.findIndex((candidate) => candidate.id === message.id) : -1
+    event.messages.splice(anchor < 0 ? event.messages.length : anchor, 0, ...pending.map(appendedHookMessage))
+    pending.length = 0
   }
+  for (const message of pending) event.messages.push(appendedHookMessage(message))
 }
 
 function rewriteMessage(

@@ -39,3 +39,150 @@ describe("registerContextHookAdapter added messages", () => {
     })
   })
 })
+
+// The landed position is its own contract: on V1 the three injector hooks
+// splice their note before the latest user message (or unshift parent context
+// to the front), so an added message must land immediately before the host
+// message that owns the nearest later output message present in the host
+// payload. Appending everything at the end moved a team or monitor note after
+// the prompt it qualifies. Host messages are never moved.
+
+type MessagesTransformOutput = Parameters<NonNullable<Hooks["experimental.chat.messages.transform"]>>[1]
+type AddedMessage = MessagesTransformOutput["messages"][number]
+
+function addedUser(id: string, text: string): AddedMessage {
+  const source = fixtureEvent()
+  return {
+    info: {
+      id,
+      sessionID: source.sessionID,
+      role: "user",
+      time: { created: 1 },
+      agent: source.agent,
+      model: { providerID: source.model.providerID, modelID: source.model.id },
+    },
+    parts: [
+      {
+        id: `${id}_text`,
+        sessionID: source.sessionID,
+        messageID: id,
+        type: "text",
+        text,
+        synthetic: true,
+      },
+    ],
+  }
+}
+
+describe("registerContextHookAdapter added message position", () => {
+  it("lands the team-mode status note before the latest user message", async () => {
+    // given
+    const event = fixtureEvent()
+    const userMessage = event.messages[0]
+    if (userMessage === undefined) throw new Error("fixture user message missing")
+    userMessage.content = [{ type: "text", text: "team mode: audit this repository" }]
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": createMessagesTransformHandler({
+        hooks: {
+          teamModeStatusInjector: createTeamModeStatusInjector(TeamModeConfigSchema.parse({ enabled: true })),
+        },
+      }),
+    }
+
+    // when
+    await fireContextHook(event, engine)
+
+    // then
+    expect(event.messages.map((message) => messageKeyOf(message))).toEqual([
+      `${event.sessionID}_team_mode_status`,
+      "msg_21143774c001uPi36BYiKp6jeh",
+      "msg_211437761001Vj9DUJn7sq6dsE",
+      "tool:call_1",
+    ])
+  })
+
+  it("lands a message added in front before the host message that follows it", async () => {
+    // given
+    const event = fixtureEvent()
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": async (_input, output) => {
+        output.messages = [addedUser("msg_added_front", "front"), ...output.messages]
+      },
+    }
+
+    // when
+    await fireContextHook(event, engine)
+
+    // then
+    expect(event.messages.map((message) => messageKeyOf(message))).toEqual([
+      "msg_added_front",
+      "msg_21143774c001uPi36BYiKp6jeh",
+      "msg_211437761001Vj9DUJn7sq6dsE",
+      "tool:call_1",
+    ])
+  })
+
+  it("lands a message added between two host messages before the later one", async () => {
+    // given
+    const event = fixtureEvent()
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": async (_input, output) => {
+        output.messages = [output.messages[0], addedUser("msg_added_mid", "mid"), ...output.messages.slice(1)]
+      },
+    }
+
+    // when
+    await fireContextHook(event, engine)
+
+    // then
+    expect(event.messages.map((message) => messageKeyOf(message))).toEqual([
+      "msg_21143774c001uPi36BYiKp6jeh",
+      "msg_added_mid",
+      "msg_211437761001Vj9DUJn7sq6dsE",
+      "tool:call_1",
+    ])
+  })
+
+  it("keeps several added messages in output order before the same host message", async () => {
+    // given
+    const event = fixtureEvent()
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": async (_input, output) => {
+        output.messages = [addedUser("msg_added_a", "a"), addedUser("msg_added_b", "b"), ...output.messages]
+      },
+    }
+
+    // when
+    await fireContextHook(event, engine)
+
+    // then
+    expect(event.messages.map((message) => messageKeyOf(message))).toEqual([
+      "msg_added_a",
+      "msg_added_b",
+      "msg_21143774c001uPi36BYiKp6jeh",
+      "msg_211437761001Vj9DUJn7sq6dsE",
+      "tool:call_1",
+    ])
+  })
+
+  it("appends a trailing added message after the tool results of its assistant", async () => {
+    // given
+    const event = fixtureEvent()
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": async (_input, output) => {
+        output.messages = [...output.messages, addedUser("msg_added_tail", "tail")]
+      },
+    }
+
+    // when
+    await fireContextHook(event, engine)
+
+    // then
+    expect(event.messages.map((message) => messageKeyOf(message))).toEqual([
+      "msg_21143774c001uPi36BYiKp6jeh",
+      "msg_211437761001Vj9DUJn7sq6dsE",
+      "tool:call_1",
+      "msg_added_tail",
+    ])
+  })
+})
