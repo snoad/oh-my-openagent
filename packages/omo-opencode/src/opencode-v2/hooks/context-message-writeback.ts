@@ -2,6 +2,7 @@ import { fromV1Message } from "../client/from-v1-message"
 import type { V2MessageOut } from "../client/shape-codec-types"
 import type { V1MessageWithParts } from "../client/shape-codec-types"
 
+import { toolResultText } from "./context-tool-result-mirror"
 import type { V2HookContextEvent, V2HookMessage } from "./context-message-codec"
 
 // Id-keyed write-back of the V1 messages-transform output onto the OpenCode 2
@@ -87,17 +88,23 @@ function rewriteToolMessage(
   return true
 }
 
-// Only a finished result rewrites the tool message; a still-streaming V1 tool
-// state keeps the recorded tool-result part unchanged.
+// Only a result whose text the V1 chain changed is written back; an unchanged
+// one keeps the host's own part, multi-item content, files and error payloads
+// included. A still-streaming V1 tool state never rewrites anything.
 function toolResultHookPart(
   original: Record<string, unknown>,
   toolPart: AssistantOutTool,
 ): Record<string, unknown> | undefined {
+  const mirrored = toolResultText(original)
   const state = toolPart.state
   if (state.status === "completed") {
-    return { ...original, result: { type: "text", value: firstTextOf(state.content) } }
+    const text = firstTextOf(state.content)
+    return text === mirrored ? undefined : { ...original, result: { type: "text", value: text } }
   }
-  if (state.status === "error") return { ...original, result: { type: "error", value: state.error.message } }
+  if (state.status === "error") {
+    const message = state.error.message
+    return message === mirrored ? undefined : { ...original, result: { type: "error", value: message } }
+  }
   return undefined
 }
 

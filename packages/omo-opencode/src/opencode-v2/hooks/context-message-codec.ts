@@ -1,5 +1,7 @@
 import type { SessionMessageInfo, SessionMessageNative } from "@opencode/client"
 
+import { mergeToolResults } from "./context-tool-result-mirror"
+
 // Local structural mirror of the OpenCode 2 `context` hook payload (2.4.1
 // node_modules/@opencode/plugin/dist/promise/session.d.ts SessionContext).
 // The SDK hook types carry effect brands, so the V2 adapters consume
@@ -54,7 +56,6 @@ export function writeBackSystem(system: V2HookSystemPart[], texts: string[]): vo
 }
 
 type AssistantEntry = Extract<SessionMessageInfo, { type: "assistant" }>
-type AssistantToolContent = Extract<AssistantEntry["content"][number], { type: "tool" }>
 
 // Converts the hook payload into the storage shape the V1 codecs accept.
 // Tool-result messages are not standalone V1 messages (V1 only knows user and
@@ -80,16 +81,6 @@ export function storageEntriesOf(event: V2HookContextEvent): SessionMessageInfo[
     if (entry.type === "assistant") mergeToolResults(entry, toolResults)
   }
   return entries
-}
-
-function mergeToolResults(entry: AssistantEntry, toolResults: Map<string, Record<string, unknown>>): void {
-  for (const part of entry.content) {
-    if (part.type !== "tool" || !toolResults.has(part.id)) continue
-    const result = toolResults.get(part.id)
-    if (result === undefined) continue
-    part.state = completedToolState(part, result)
-    part.time = { created: part.time.created, completed: part.time.created }
-  }
 }
 
 function storageUserEntry(message: V2HookMessage): SessionMessageInfo {
@@ -146,33 +137,4 @@ function pendingToolContent(part: Record<string, unknown>): AssistantEntry["cont
     time: { created: 0 },
     ...(native === undefined ? {} : { native }),
   }
-}
-
-function completedToolState(
-  tool: AssistantToolContent,
-  result: Record<string, unknown>,
-): AssistantToolContent["state"] {
-  const value = result["result"]
-  return {
-    status: "completed",
-    input: readToolInput(tool.state),
-    content: [{ type: "text", text: resultValueText(value) }],
-    metadata: {},
-  }
-}
-
-function readToolInput(state: AssistantToolContent["state"]): SessionMessageNative {
-  const input = "input" in state ? state.input : undefined
-  return typeof input === "object" && input !== null ? (input as SessionMessageNative) : {}
-}
-
-function resultValueText(value: unknown): string {
-  if (typeof value === "object" && value !== null && "type" in value) {
-    const record = value as Record<string, unknown>
-    if (record["type"] === "content" && Array.isArray(record["value"])) {
-      return record["value"].map((item) => String((item as Record<string, unknown>)["text"] ?? "")).join("\n")
-    }
-    return String(record["value"] ?? "")
-  }
-  return String(value ?? "")
 }
