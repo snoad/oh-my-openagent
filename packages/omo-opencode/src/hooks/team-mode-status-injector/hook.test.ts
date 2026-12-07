@@ -43,10 +43,12 @@ describe("createTeamModeStatusInjector", () => {
 
     // then
     expect(output.messages).toHaveLength(2)
-    expect(output.messages[0]).toEqual({
+    expect(output.messages[0]).toMatchObject({
       info: {
+        id: "session-team-mode_team_mode_status",
         role: "user",
         sessionID: "session-team-mode",
+        time: { created: expect.any(Number) },
       },
       parts: [
         {
@@ -55,6 +57,13 @@ describe("createTeamModeStatusInjector", () => {
           synthetic: true,
         },
       ],
+    })
+    expect(output.messages[0]?.parts[0]).toMatchObject({
+      id: "session-team-mode_team_mode_status_text",
+      messageID: "session-team-mode_team_mode_status",
+      sessionID: "session-team-mode",
+      type: "text",
+      synthetic: true,
     })
     expect(output.messages[1]?.parts[0]?.text).toBe("team mode please")
   })

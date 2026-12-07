@@ -228,13 +228,13 @@ today, and from wave 1 the live runner groups its captures under `wave-<n>/`
 (a `summary.md` there records what was tested, what was observed, why it is
 enough, and what was omitted). Nothing under that root is ever committed.
 
-The live parity rows are L-01 through L-26 in
+The live parity rows are L-01 through L-27 in
 `packages/omo-opencode/src/opencode-v2/parity/rows-live.ts`; each wave runs
 the rows it owns through the live runner:
 
 | Wave | Rows |
 |---|---|
-| 2 | L-01, L-02, L-07, L-08, L-09, L-11, L-15, L-18, L-20, L-21, L-22, L-24 |
+| 2 | L-01, L-02, L-07, L-08, L-09, L-11, L-15, L-18, L-20, L-21, L-22, L-24, L-27 |
 | 3 | L-03, L-04, L-05, L-06, L-10, L-16, L-23 |
 | 4 | L-12, L-13, L-14, L-25, L-26 |
 | 5 | L-17 |

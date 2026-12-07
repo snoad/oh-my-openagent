@@ -109,7 +109,7 @@ function firstLeakedLine(fileContent: string, texts: readonly string[]): string 
   return undefined
 }
 
-function readGuardMessage(): string {
+export function readGuardMessage(): string {
   const guardModule = readText(`${import.meta.dir}/../../hooks/bash-file-read-guard.ts`)
   const match = /WARNING_MESSAGE\s*=\s*\n?\s*"((?:[^"\\]|\\.)*)"/.exec(guardModule)
   if (match === null) return ""

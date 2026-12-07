@@ -127,10 +127,12 @@ describe("createTeamMailboxInjector", () => {
 
     // then
     expect(output.messages).toHaveLength(2)
-    expect(output.messages[0]).toEqual({
+    expect(output.messages[0]).toMatchObject({
       info: {
+        id: "session-member_team_mailbox",
         role: "user",
         sessionID: "session-member",
+        time: { created: expect.any(Number) },
       },
       parts: [
         {
@@ -139,6 +141,13 @@ describe("createTeamMailboxInjector", () => {
           synthetic: true,
         },
       ],
+    })
+    expect(output.messages[0]?.parts[0]).toMatchObject({
+      id: "session-member_team_mailbox_text",
+      messageID: "session-member_team_mailbox",
+      sessionID: "session-member",
+      type: "text",
+      synthetic: true,
     })
   })
 
