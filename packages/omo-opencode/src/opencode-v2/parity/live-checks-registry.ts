@@ -17,11 +17,12 @@ import { checkProcessBaseline } from "./live-checks-process-baseline"
 // The todo continuation and explicit compaction live checks
 import { checkTodoContinuationLive } from "./live-checks-todo-continuation"
 import { checkExplicitCompactionLive } from "./live-checks-compaction"
+import { checkContextFidelity } from "./live-check-context-fidelity"
 import { checkHostNotice, checkLocationEngines } from "./live-checks-host"
 import { checkIsolation } from "./live-checks-isolation"
 
 // The live check registry: one entry per live row id L-01..
-// L-26, so no live row is ever without an owner. Rows whose owning task has
+// L-27, so no live row is ever without an owner. Rows whose owning task has
 // not landed yet resolve to a pending stub with the owner as the reason;
 // L-17, L-18 and L-19 are owned by other scripts and never execute here.
 
@@ -51,6 +52,8 @@ const CHECKS: Readonly<Record<string, LiveCheck>> = {
   "L-22": checkLocationEngines,
   "L-23": checkMcpSecretNonDisclosure,
   "L-24": checkTranslatorBudget,
+  // The request-fidelity row: the request after the scenario C tool call
+  "L-27": checkContextFidelity,
 }
 
 const OTHER_SCRIPT_OWNERS: Readonly<Record<string, string>> = {

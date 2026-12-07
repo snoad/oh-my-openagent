@@ -1,6 +1,7 @@
 import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
+import { liveFidelityRowInputs } from "./rows-live-fidelity"
 
-// Live rows L-01..L-26 from the plan's Parity matrix table. They never run
+// Live rows L-01..L-27 from the plan's Parity matrix table. They never run
 // inside bun test; the QA scripts drive them against the isolated OpenCode 2.4.1
 // binary (the live runner and the scripts that own L-17, L-18 and L-19).
 // L-18 runs for every wave from 2 on, so its wave is the first wave that owns it.
@@ -190,7 +191,7 @@ const liveRowInputs: readonly ParityRowGroupItem[] = [
   },
 ]
 
-export const liveRows: ParityRow[] = defineGroup("L", liveRowInputs).map((row) => ({
+export const liveRows: ParityRow[] = defineGroup("L", [...liveRowInputs, ...liveFidelityRowInputs]).map((row) => ({
   ...row,
   live: row.id,
 }))

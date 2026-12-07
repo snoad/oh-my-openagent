@@ -155,6 +155,16 @@ expect_row() {
   fi
 }
 
+expect_row_summary() {
+  local results="$1" row="$2" want="$3" label="$4" got
+  got="$(jq -r --arg row "$row" '.[] | select(.row == $row) | .summary' "$results" 2>/dev/null | head -1)"
+  if [ "$got" = "$want" ]; then
+    oqa_st_pass "$label: $row summary is '$want'"
+  else
+    oqa_st_fail "$label: $row summary is '${got:-missing}' (want '$want')"
+  fi
+}
+
 # ---- canned good data (models the FIXED runtime) ----------------------------
 
 GUARD_MESSAGE="Prefer the Read tool over \`cat\`/\`head\`/\`tail\` for reading file contents. The Read tool provides line numbers and hash anchors for precise editing."
@@ -428,7 +438,7 @@ JSON
   printf '{"data":[{"id":"msg_1","role":"assistant","agent":"sisyphus","content":[{"type":"text","text":"OQA_A_FINAL"}]}]}\n' > "$dir/context-a.json"
   # L-10 (scenario d): the scripted grep function_call with its V1-shaped
   # string function_call_output.
-  mkdir -p "$dir/req-d" "$dir/req-e"
+  mkdir -p "$dir/req-c" "$dir/req-d" "$dir/req-e"
   jq -n --arg out "Found 1 match
 $dir/proj-a/parity-file.txt:1: parity row nine file" -c '({
     model: "gpt-fake",
@@ -439,6 +449,19 @@ $dir/proj-a/parity-file.txt:1: parity row nine file" -c '({
     ],
     tools: []
   })' > "$dir/req-d/requests.jsonl"
+  # L-27 (scenario c): the model request after the vetoed shell call carries
+  # the arguments the model sent and the guard message the host produced,
+  # verbatim (arguments is the JSON TEXT of the command, as the real host
+  # sends it).
+  jq -n --arg out "$GUARD_MESSAGE" --arg cmd "cat $dir/proj-a/parity-file.txt" -c '({
+    model: "gpt-fake",
+    input: [
+      {type: "message", role: "user", content: [{type: "input_text", text: "Run cat"}]},
+      {type: "function_call", name: "shell", call_id: "call_shell_stub", arguments: ({command: $cmd} | tojson)},
+      {type: "function_call_output", call_id: "call_shell_stub", output: $out}
+    ],
+    tools: []
+  })' > "$dir/req-c/requests.jsonl"
   # L-16 (scenario e): the tool capture after the host config change, same
   # disabled_tools effect as scenario a.
   jq -n --argjson tools "$tools_json" -c '({
@@ -504,7 +527,7 @@ SSE
   "scenarios": {
     "a": {"sessionID": "ses_stub_a", "prompt": "Reply with exactly: OQA_A_FINAL", "requestsFile": "$dir/req-a/requests.jsonl", "eventsFile": "$dir/events-a.sse", "directory": "$dir/proj-a"},
     "b": {"sessionID": "ses_stub_b", "prompt": "Read parity-file.txt", "requestsFile": "$dir/req-b/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
-    "c": {"sessionID": "ses_stub_c", "prompt": "Run cat", "requestsFile": "$dir/req-b/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
+    "c": {"sessionID": "ses_stub_c", "prompt": "Run cat", "requestsFile": "$dir/req-c/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
     "d": {"sessionID": "ses_stub_d", "prompt": "Search the project for the word parity", "requestsFile": "$dir/req-d/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
     "e": {"sessionID": "ses_stub_e", "prompt": "Reply with exactly: OQA_E_FINAL", "requestsFile": "$dir/req-e/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
     "f": {"sessionID": "ses_stub_f", "prompt": "Delegate a parity probe to the explore subagent", "requestsFile": "$dir/req-f/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
@@ -544,7 +567,7 @@ JSON
   "scenarios": {
     "a": {"sessionID": "ses_stub_a", "prompt": "Reply with exactly: OQA_A_FINAL", "requestsFile": "$dir/req-a/requests.jsonl", "eventsFile": "$dir/events-a.sse", "directory": "$dir/proj-a"},
     "b": {"sessionID": "ses_stub_b", "prompt": "Read parity-file.txt", "requestsFile": "$dir/req-b/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"},
-    "c": {"sessionID": "ses_stub_c", "prompt": "Run cat", "requestsFile": "$dir/req-b/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
+    "c": {"sessionID": "ses_stub_c", "prompt": "Run cat", "requestsFile": "$dir/req-c/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
     "d": {"sessionID": "ses_stub_d", "prompt": "Search the project for the word parity", "requestsFile": "$dir/req-d/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a", "file": "$dir/proj-a/parity-file.txt", "fileContent": "parity row nine file\nsecond line\n"},
     "e": {"sessionID": "ses_stub_e", "prompt": "Reply with exactly: OQA_E_FINAL", "requestsFile": "$dir/req-e/requests.jsonl", "eventsFile": "$dir/events-b.sse", "directory": "$dir/proj-a"}
   },
@@ -597,7 +620,7 @@ main() {
   start_stub "$good" || { oqa_st_fail "stub did not start"; return 1; }
   run_runner "$good" "$good/manifest.json" "$good/out-live" || true
   local results="$good/out-live/results.json"
-  for row in L-01 L-02 L-03 L-04 L-05 L-06 L-07 L-08 L-09 L-11 L-20 L-21 L-22 L-23 L-24; do
+  for row in L-01 L-02 L-03 L-04 L-05 L-06 L-07 L-08 L-09 L-11 L-20 L-21 L-22 L-23 L-24 L-27; do
     expect_row "$results" "$row" "true" "good live"
   done
   expect_row "$results" "L-15" "pending" "good live"
@@ -728,6 +751,35 @@ main() {
   l14_case after-missing 'rm -f "$dir/process-baseline-after.txt"' "false"
   l14_case reload-leak 'printf "%s\n" "mcp_children: 3" > "$dir/process-baseline-after.txt"' "false"
   l14_case reconnect-lost 'printf "%s\n" "mcp_children: 1" > "$dir/process-baseline-after.txt"' "false"
+
+  # 2g. L-27 (wave-2 request-fidelity row): the good live run (wave 3 owns
+  #     wave-2 rows) already proves PASS; FAIL with "arguments rewritten"
+  #     when the captured arguments no longer match what the model sent, and
+  #     with "output unfaithful" when the tool result stringified to
+  #     "[object Object]".
+  l27_case() {
+    local label="$1" mutation="$2" want_summary="$3" dir out
+    dir="$TMP/case-L-27-$label"
+    cp -r "$good" "$dir" || return 1
+    rm -rf "$dir/out-live" "$dir/out" "$dir/sandbox-gone-kept"
+    rebase_case "$dir" "$good" "$dir"
+    # rebase_case rewrites only the manifests and serve.out, so the copied
+    # req-c stub still names the good dir's parity file: repoint the stub
+    # command path to the case dir before the mutation lands.
+    jq --arg old "$good" --arg new "$dir" -c \
+      '(.input[] | select(.type == "function_call" and .name == "shell") | .arguments) |= sub($old; $new)' \
+      "$dir/req-c/requests.jsonl" > "$dir/req-c/requests.tmp" &&
+      mv "$dir/req-c/requests.tmp" "$dir/req-c/requests.jsonl"
+    eval "$mutation" >/dev/null 2>&1
+    out="$dir/out"
+    mkdir -p "$out"
+    start_stub "$dir" || { oqa_st_fail "L-27 $label: stub did not start"; return 1; }
+    run_runner_wave 2 "$dir" "$dir/manifest.json" "$out" || true
+    expect_row "$out/results.json" "L-27" "false" "L-27 $label"
+    expect_row_summary "$out/results.json" "L-27" "$want_summary" "L-27 $label"
+  }
+  l27_case arguments-rewritten 'jq -c "(.input[] | select(.type == \"function_call\" and .name == \"shell\") | .arguments) |= \"{}\"" "$dir/req-c/requests.jsonl" > "$dir/req-c/requests.tmp" && mv "$dir/req-c/requests.tmp" "$dir/req-c/requests.jsonl"' "arguments rewritten"
+  l27_case output-unfaithful 'jq -c "(.input[] | select(.type == \"function_call_output\") | .output) |= \"[object Object]\"" "$dir/req-c/requests.jsonl" > "$dir/req-c/requests.tmp" && mv "$dir/req-c/requests.tmp" "$dir/req-c/requests.jsonl"' "output unfaithful"
 
   # 3. broken case per strictened check (targeted row must FAIL).
   #    post=1 runs live then post so the cleanup-stats gates are evaluated.
