@@ -1,13 +1,9 @@
 import { describe, expect, it } from "bun:test"
 
 import type { Hooks } from "@opencode-ai/plugin"
-import hookContextFixture from "../parity/fixtures/host-2.4.1/hook-context-b.json"
 import { captureConsoleLines } from "../parity/fake-v2-engine"
-import { createFakeV2Context } from "../parity/fake-v2-context"
 import { resetV2HookMarkersForTesting } from "../runtime/hook-markers"
-import type { V2Runtime } from "../runtime/stop-v2-runtime"
-import { registerContextHookAdapter } from "./adapt-context-hook"
-import type { V2HookContextEvent } from "./context-message-codec"
+import { fixtureEvent, fireContextHook, partsByMessageKey, messageKeyOf, mapEqual, FIXTURE_USER_TEXT } from "./adapt-context-hook.test-support"
 
 // Context hook adapter: the OpenCode 2 `context` payload keys
 // messages by id (user/assistant) and by toolCallId (the idless tool message),
@@ -15,86 +11,6 @@ import type { V2HookContextEvent } from "./context-message-codec"
 // The reorder regression guards the upstream bug class where an index-based
 // write-back moved an assistant's reasoning and tool-call parts into a tool
 // message (issues #9389 / PR #9391).
-
-type FixturePart = Record<string, unknown>
-type FixtureMessage = { id?: string; role?: string; content: FixturePart[] }
-type FixtureContextPayload = {
-  sessionID: string
-  agent: string
-  model: { id: string; providerID: string }
-  system: FixturePart[]
-  messages: FixtureMessage[]
-  options: FixturePart
-  tools: Record<string, unknown>
-}
-
-// A single cast here: bun's type stripper miscompiles a chained
-// `(x as A) as readonly T[]` assertion (probe: the expression evaluates to
-// undefined), so the readonly view comes from the annotated const instead.
-const fixturePayloads: FixtureContextPayload[] = (hookContextFixture as { context: FixtureContextPayload[] }).context
-const FIXTURE_PAYLOAD_INDEX = 1
-
-function fixtureEvent(): V2HookContextEvent {
-  const payload = fixturePayloads[FIXTURE_PAYLOAD_INDEX]
-  if (payload === undefined) throw new Error("fixture payload 1 missing from hook-context-b.json")
-  return structuredClone(payload) as V2HookContextEvent
-}
-
-function makeRuntime(engine: Hooks): V2Runtime {
-  return {
-    directory: "/tmp/v2-context-hook-probe",
-    engine,
-    tracker: { releasedDeps: new Set(), sharedHandles: [] },
-    abort: new AbortController(),
-    stop: () => Promise.resolve(),
-    stopped: false,
-  }
-}
-
-async function fireContextHook(event: V2HookContextEvent, engine: Hooks): Promise<void> {
-  const ctx = createFakeV2Context()
-  registerContextHookAdapter({ ctx, runtime: makeRuntime(engine) })
-  await ctx.__fire("session", "context", event)
-}
-
-// Snapshot keyed by message id; the idless tool message keys by its
-// toolCallId so the comparison itself follows the fixture keying contract.
-function partsByMessageKey(event: V2HookContextEvent): Map<string, string[]> {
-  const map = new Map<string, string[]>()
-  for (const message of event.messages) {
-    const key = messageKeyOf(message)
-    map.set(
-      key,
-      message.content.map((part) => partKindOf(part)),
-    )
-  }
-  return map
-}
-
-function messageKeyOf(message: FixtureMessage): string {
-  if (typeof message.id === "string") return message.id
-  const callIds = message.content.filter((part) => part["type"] === "tool-result").map((part) => String(part["id"]))
-  return `tool:${callIds.join(",")}`
-}
-
-function partKindOf(part: FixturePart): string {
-  if (part["type"] === "tool-call") return `tool-call:${String(part["id"])}`
-  if (part["type"] === "tool-result") return `tool-result:${String(part["id"])}`
-  if (part["type"] === "reasoning") return `reasoning:${String(part["text"])}`
-  if (part["type"] === "text") return `text:${String(part["text"])}`
-  return String(part["type"])
-}
-
-function mapEqual(before: Map<string, string[]>, after: Map<string, string[]>): boolean {
-  if (before.size !== after.size) return false
-  for (const [key, parts] of before) {
-    const other = after.get(key)
-    if (other === undefined || other.join("|") !== parts.join("|")) return false
-  }
-  return true
-}
-
-const FIXTURE_USER_TEXT = "Read capture-b.txt and reply with its exact content"
 
 describe("registerContextHookAdapter", () => {
   it("round-trips the recorded fixture payload through a passthrough engine unchanged", async () => {
