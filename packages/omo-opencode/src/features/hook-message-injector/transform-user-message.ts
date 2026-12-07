@@ -11,7 +11,11 @@ type TransformUserMessage = {
 // A message that a transform hook adds to the V1 output must be a
 // complete V1 message: the OpenCode 2 write-back keys messages by id
 // and reads info.time, so a message without them fails the request.
-export function createTransformUserMessage(input: { sessionID: string; id: string; text: string }): TransformUserMessage {
+export function createTransformUserMessage(input: {
+  sessionID: string
+  id: string
+  text: string
+}): TransformUserMessage {
   const { sessionID, id, text } = input
   return {
     info: { id, sessionID, role: "user", time: { created: Date.now() } },

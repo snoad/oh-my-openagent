@@ -3,7 +3,14 @@ import { describe, expect, it } from "bun:test"
 import type { Hooks } from "@opencode-ai/plugin"
 import { captureConsoleLines } from "../parity/fake-v2-engine"
 import { resetV2HookMarkersForTesting } from "../runtime/hook-markers"
-import { fixtureEvent, fireContextHook, partsByMessageKey, messageKeyOf, mapEqual, FIXTURE_USER_TEXT } from "./adapt-context-hook.test-support"
+import {
+  fixtureEvent,
+  fireContextHook,
+  partsByMessageKey,
+  messageKeyOf,
+  mapEqual,
+  FIXTURE_USER_TEXT,
+} from "./adapt-context-hook.test-support"
 
 // Context hook adapter: the OpenCode 2 `context` payload keys
 // messages by id (user/assistant) and by toolCallId (the idless tool message),

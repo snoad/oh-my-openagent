@@ -128,7 +128,10 @@ export const checkContextFidelity: LiveCheck = async (ctx) => {
   } else if (!outputFaithful) {
     outcome = fail("output unfaithful", evidence)
   } else {
-    outcome = pass("the request after the shell call carries the arguments it sent and the guard veto result verbatim", evidence)
+    outcome = pass(
+      "the request after the shell call carries the arguments it sent and the guard veto result verbatim",
+      evidence,
+    )
   }
   writeEvidenceFile(ctx, "L-27", outcome.evidence)
   return outcome

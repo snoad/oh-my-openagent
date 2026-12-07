@@ -66,10 +66,7 @@ function recordOf(value: unknown): Record<string, unknown> | undefined {
 // error shapes. The error type mirrors the host payload's error.type when it
 // is a string and "unknown" otherwise, and to-v1-messages reads the message
 // back out of state.error.message.
-function toolResultState(
-  tool: AssistantToolContent,
-  result: Record<string, unknown>,
-): AssistantToolContent["state"] {
+function toolResultState(tool: AssistantToolContent, result: Record<string, unknown>): AssistantToolContent["state"] {
   const value = result["result"]
   const record = recordOf(value)
   if (isErrorResult(result, record)) {

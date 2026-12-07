@@ -53,7 +53,8 @@ function insertAddedMessages(event: V2HookContextEvent, outMessages: V2MessageOu
       continue
     }
     if (pending.length === 0) continue
-    const anchor = typeof message.id === "string" ? event.messages.findIndex((candidate) => candidate.id === message.id) : -1
+    const anchor =
+      typeof message.id === "string" ? event.messages.findIndex((candidate) => candidate.id === message.id) : -1
     event.messages.splice(anchor < 0 ? event.messages.length : anchor, 0, ...pending.map(appendedHookMessage))
     pending.length = 0
   }
