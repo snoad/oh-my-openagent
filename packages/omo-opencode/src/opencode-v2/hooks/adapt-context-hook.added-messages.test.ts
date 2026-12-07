@@ -185,4 +185,50 @@ describe("registerContextHookAdapter added message position", () => {
       "msg_added_tail",
     ])
   })
+
+  it("keeps a multi-turn history in order and lands the note before the latest user message", async () => {
+    // given
+    const event = fixtureEvent()
+    const user1 = event.messages[0]
+    const assistant1 = event.messages[1]
+    const tool1 = event.messages[2]
+    if (user1 === undefined || assistant1 === undefined || tool1 === undefined) {
+      throw new Error("fixture messages missing")
+    }
+    user1.content = [{ type: "text", text: "first turn" }]
+    const user2 = structuredClone(user1)
+    user2.id = "msg_turn2_user"
+    user2.content = [{ type: "text", text: "team mode: audit this repository" }]
+    const assistant2 = structuredClone(assistant1)
+    assistant2.id = "msg_turn2_assistant"
+    const call2 = assistant2.content.find((part) => part["type"] === "tool-call")
+    if (call2 === undefined) throw new Error("fixture tool-call part missing")
+    call2["id"] = "call_2"
+    const tool2 = structuredClone(tool1)
+    const result2 = tool2.content.find((part) => part["type"] === "tool-result")
+    if (result2 === undefined) throw new Error("fixture tool-result part missing")
+    result2["id"] = "call_2"
+    event.messages.push(user2, assistant2, tool2)
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": createMessagesTransformHandler({
+        hooks: {
+          teamModeStatusInjector: createTeamModeStatusInjector(TeamModeConfigSchema.parse({ enabled: true })),
+        },
+      }),
+    }
+
+    // when
+    await fireContextHook(event, engine)
+
+    // then
+    expect(event.messages.map((message) => messageKeyOf(message))).toEqual([
+      "msg_21143774c001uPi36BYiKp6jeh",
+      "msg_211437761001Vj9DUJn7sq6dsE",
+      "tool:call_1",
+      `${event.sessionID}_team_mode_status`,
+      "msg_turn2_user",
+      "msg_turn2_assistant",
+      "tool:call_2",
+    ])
+  })
 })
