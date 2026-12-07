@@ -132,6 +132,24 @@ describe("createMonitorStatusInjectorHook", () => {
     // then
     const injectedText = getInjectedText(output)
     expect(output.messages).toHaveLength(2)
+    const injectedMessage = output.messages.find((message) =>
+      message.parts.some((part) => part.synthetic === true && part.text?.startsWith("Active monitors:")),
+    )
+    expect(injectedMessage).toMatchObject({
+      info: {
+        id: "ses_monitor_monitor_status",
+        role: "user",
+        sessionID: "ses_monitor",
+        time: { created: expect.any(Number) },
+      },
+    })
+    expect(injectedMessage?.parts[0]).toMatchObject({
+      id: "ses_monitor_monitor_status_text",
+      messageID: "ses_monitor_monitor_status",
+      sessionID: "ses_monitor",
+      type: "text",
+      synthetic: true,
+    })
     expect(injectedText).toContain("mon_ab12")
     expect(injectedText).toContain("bun test")
     expect(injectedText).toContain("running")

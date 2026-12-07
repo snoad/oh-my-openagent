@@ -1,5 +1,6 @@
 import type { KeywordDetectorConfig } from "../../config/schema/keyword-detector"
 import type { TeamModeConfig } from "../../config/schema/team-mode"
+import { createTransformUserMessage } from "../../features/hook-message-injector"
 import { isRealUserMessage } from "../../shared/internal-initiator-marker"
 import { detectKeywordsWithType, extractPromptText } from "../keyword-detector/detector"
 
@@ -101,13 +102,11 @@ Load the team-mode skill for the full Closure Contract and Closure Sequence.
 }
 
 function createInjectedMessage(sessionID: string): MessageWithParts {
-  return {
-    info: {
-      role: "user",
-      sessionID,
-    },
-    parts: [{ type: "text", text: buildTeamModeStatusContent(), synthetic: true }],
-  }
+  return createTransformUserMessage({
+    sessionID,
+    id: `${sessionID}_team_mode_status`,
+    text: buildTeamModeStatusContent(),
+  })
 }
 
 export function createTeamModeStatusInjector(

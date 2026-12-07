@@ -1,3 +1,4 @@
+import { createTransformUserMessage } from "../../features/hook-message-injector"
 import type { MonitorManager, MonitorRecord } from "../../features/monitor/types"
 
 type TransformPart = {
@@ -91,13 +92,7 @@ function buildStatusLine(records: MonitorRecord[]): string {
 }
 
 function createInjectedMessage(sessionID: string, statusLine: string): MessageWithParts {
-  return {
-    info: {
-      role: "user",
-      sessionID,
-    },
-    parts: [{ type: "text", text: statusLine, synthetic: true }],
-  }
+  return createTransformUserMessage({ sessionID, id: `${sessionID}_monitor_status`, text: statusLine })
 }
 
 export function createMonitorStatusInjectorHook(

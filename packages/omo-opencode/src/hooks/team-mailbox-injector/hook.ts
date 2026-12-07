@@ -1,4 +1,5 @@
 import type { TeamModeConfig } from "../../config/schema/team-mode"
+import { createTransformUserMessage } from "../../features/hook-message-injector"
 import { findResolvedMemberSession } from "../../features/team-mode/member-session-resolution"
 import type { PluginContext } from "../../plugin/types"
 import type { ExecutorContext } from "../../tools/delegate-task/executor-types"
@@ -72,13 +73,7 @@ function findLastUserMessageIndex(messages: MessageWithParts[]): number {
 }
 
 function createInjectedMessage(sessionID: string, content: string): MessageWithParts {
-  return {
-    info: {
-      role: "user",
-      sessionID,
-    },
-    parts: [{ type: "text", text: content, synthetic: true }],
-  }
+  return createTransformUserMessage({ sessionID, id: `${sessionID}_team_mailbox`, text: content })
 }
 
 export function createTeamMailboxInjector(_ctx: HookContext, config: TeamModeConfig): TeamMailboxInjectorHook {
