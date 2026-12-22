@@ -18,6 +18,7 @@ import { checkProcessBaseline } from "./live-checks-process-baseline"
 import { checkTodoContinuationLive } from "./live-checks-todo-continuation"
 import { checkExplicitCompactionLive } from "./live-checks-compaction"
 import { checkContextFidelity } from "./live-check-context-fidelity"
+import { checkLookerPermissionOrder } from "./live-checks-looker-permissions"
 import { checkHostNotice, checkLocationEngines } from "./live-checks-host"
 import { checkIsolation } from "./live-checks-isolation"
 
@@ -54,6 +55,8 @@ const CHECKS: Readonly<Record<string, LiveCheck>> = {
   "L-24": checkTranslatorBudget,
   // The request-fidelity row: the request after the scenario C tool call
   "L-27": checkContextFidelity,
+  // The looker permission rule-order probe (GAP-2 looker share)
+  "L-28": checkLookerPermissionOrder,
 }
 
 const OTHER_SCRIPT_OWNERS: Readonly<Record<string, string>> = {

@@ -18,6 +18,29 @@ export async function apiJson(ctx: LiveCheckContext, path: string): Promise<unkn
   }
 }
 
+export async function apiPostJson(
+  ctx: LiveCheckContext,
+  path: string,
+  body: unknown,
+  timeoutMs = 30_000,
+): Promise<unknown> {
+  try {
+    const response = await fetch(`${ctx.apiBase}${path}`, {
+      method: "POST",
+      headers: {
+        authorization: `Basic ${btoa(`opencode:${ctx.password}`)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (!response.ok) return undefined
+    return (await response.json()) as unknown
+  } catch {
+    return undefined
+  }
+}
+
 export type ListedPluginEntry = { id: string; status: string; raw: string }
 
 function pluginEntryOf(body: unknown, pluginId: string): ListedPluginEntry | undefined {

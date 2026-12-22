@@ -1217,6 +1217,24 @@ JSON
   oqa_pl_log "L-14 MCP child baseline captured: $(head -1 "$EV_LIVE/process-baseline-before.txt" 2>/dev/null || echo missing)"
 
   local serve_location="$OQA_V2_SANDBOX/tmp"
+
+  # ---- L-28 looker permission probe: the live check creates the agent-bound
+  # sessions itself and drives the prompts, so the fake serving it must carry
+  # the scripted steps in order: read call, closing text (probe turn 1), grep
+  # call, closing text (probe turn 2), control read call (the check interrupts
+  # the control session once its first output lands; the repeated last step
+  # keeps any late request answerable).
+  printf '%s\n' "{\"steps\":[{\"tool_call\":{\"name\":\"read\",\"arguments\":{\"path\":\"$PROJ_DIR/parity-file.txt\"}}},{\"text\":\"OQA_L_READ_DONE\"},{\"tool_call\":{\"name\":\"grep\",\"arguments\":{\"pattern\":\"parity\",\"path\":\"$PROJ_DIR\",\"output_mode\":\"content\"}}},{\"text\":\"OQA_L_GREP_DONE\"},{\"tool_call\":{\"name\":\"read\",\"arguments\":{\"path\":\"$PROJ_DIR/parity-file.txt\"}}}]}" > "$WORK_DIR/scenario-l.json"
+  mkdir -p "$WORK_DIR/req-l"
+  oqa_pl_start_fake "$WORK_DIR/scenario-l.json" "$WORK_DIR/req-l" || true
+  local looker_expect_json="" looker_expect_read="${OQA_PL_LOOKER_EXPECT_READ:-}" looker_expect_grep="${OQA_PL_LOOKER_EXPECT_GREP:-}"
+  case "$looker_expect_read" in ""|allow|deny) ;; *) oqa_pl_fail "OQA_PL_LOOKER_EXPECT_READ must be allow or deny (got $looker_expect_read)"; return 1 ;; esac
+  case "$looker_expect_grep" in ""|allow|deny) ;; *) oqa_pl_fail "OQA_PL_LOOKER_EXPECT_GREP must be allow or deny (got $looker_expect_grep)"; return 1 ;; esac
+  if [ -n "$looker_expect_read" ] || [ -n "$looker_expect_grep" ]; then
+    looker_expect_json=", \"expectRead\": \"${looker_expect_read:-allow}\", \"expectGrep\": \"${looker_expect_grep:-deny}\""
+    oqa_pl_log "looker probe expectations: read=${looker_expect_read:-allow} grep=${looker_expect_grep:-deny}"
+  fi
+
   cat > "$WORK_DIR/manifest.json" <<JSON
 {
   "wave": $WAVE,
@@ -1249,8 +1267,9 @@ JSON
   "secretTokenFile": "$OQA_V2_SANDBOX/tmp/oqa-secret-token.txt",
   "hotAgentId": "$hot_agent",
   "sessionsFile": "$EV_LIVE/sessions.json",
+  "lookerProbe": { "requestsFile": "$WORK_DIR/req-l/requests.jsonl"${looker_expect_json} },
   "processBaseline": { "beforeFile": "$EV_LIVE/process-baseline-before.txt", "afterFile": "$EV_LIVE/process-baseline-after.txt" },
-  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3, "f2": 2, "h": 4, "i": 4, "j": 3 }
+  "scriptedSteps": { "a": 1, "b": 2, "c": 2, "f": 3, "f2": 2, "h": 4, "i": 4, "j": 3, "l": 5 }
 }
 JSON
 
@@ -1371,6 +1390,7 @@ JSON
   cp "$TMPDIR/oh-my-opencode.log" "$EV_LIVE/plugin-file.log" 2>/dev/null || true
   cp "$WORK_DIR/req-d/requests.jsonl" "$EV_LIVE/requests-d.jsonl" 2>/dev/null || true
   cp "$WORK_DIR/req-e/requests.jsonl" "$EV_LIVE/requests-e.jsonl" 2>/dev/null || true
+  cp "$WORK_DIR/req-l/requests.jsonl" "$EV_LIVE/requests-l.jsonl" 2>/dev/null || true
 
   local sandbox_path="$OQA_V2_SANDBOX"
   oqa_v2_rm_sandbox
