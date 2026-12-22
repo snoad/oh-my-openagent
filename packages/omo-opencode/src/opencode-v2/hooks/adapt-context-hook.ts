@@ -13,9 +13,17 @@ import { v1ModelStub, v1ProviderStub, v1UserMessageStub, type V1UserMessageWithV
 // registration that routes the OpenCode 2 request payload through the three
 // V1 request transforms - experimental.chat.system.transform, then
 // experimental.chat.messages.transform, then chat.params - and writes every
-// result back in place. The context hook runs immediately before each
-// agent-loop model request, so this is the V2 seam for the request
-// transforms.
+// result back in place. Each transform runs behind its own guard: a
+// rejecting engine handler degrades to one logged warning
+// ("[v2-context-hook] <name> failed for session <id>") and the chain
+// continues with the next transform instead of failing the model request
+// this hook feeds. On a throw the failed transform's write-back never runs,
+// so the event keeps the host-produced state for that transform, and
+// whatever the handler already mutated before throwing is kept as-is (no
+// rollback) - the same per-step degradation semantics as
+// runMessagesTransformHookSafely in the plugin layer. The context hook runs
+// immediately before each agent-loop model request, so this is the V2 seam
+// for the request transforms.
 
 type V2ContextHookRegistrationContext = V2RuntimePluginContext & {
   readonly session: V2RuntimePluginContext["session"] & {
@@ -47,10 +55,24 @@ export function registerContextHookAdapter(input: {
   void ctx.session.hook("context", async (event) => {
     markHook("context", event.sessionID)
     input.filterTools?.(event)
-    await applySystemTransform(input.runtime.engine, event)
-    await applyMessagesTransform(input.runtime.engine, event)
-    await applyParamsTransform(input.runtime.engine, event)
+    await runGuardedTransform(event, "experimental.chat.system.transform", () =>
+      applySystemTransform(input.runtime.engine, event),
+    )
+    await runGuardedTransform(event, "experimental.chat.messages.transform", () =>
+      applyMessagesTransform(input.runtime.engine, event),
+    )
+    await runGuardedTransform(event, "chat.params", () => applyParamsTransform(input.runtime.engine, event))
   })
+}
+
+// One guard per transform step: the rejection is logged as an observable
+// degradation and the chain continues with the next transform.
+async function runGuardedTransform(event: V2HookContextEvent, name: string, step: () => Promise<void>): Promise<void> {
+  try {
+    await step()
+  } catch (error) {
+    console.warn(`[v2-context-hook] ${name} failed for session ${event.sessionID}`, error)
+  }
 }
 
 async function applySystemTransform(engine: Hooks, event: V2HookContextEvent): Promise<void> {
