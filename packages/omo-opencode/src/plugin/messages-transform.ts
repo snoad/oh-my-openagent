@@ -44,7 +44,6 @@ type MessagesTransformHookKey = keyof MessagesTransformHooks
 type MessagesTransformHookEntry = {
   readonly key: MessagesTransformHookKey
   readonly name: string
-  readonly fatal?: boolean
 }
 type UserMessageInfo = Extract<Message, { role: "user" }>
 type ModelIdentifier = {
@@ -53,11 +52,9 @@ type ModelIdentifier = {
 }
 
 const MESSAGES_TRANSFORM_HOOKS = [
-  {
-    key: "btwSideContextInjector",
-    name: "btwSideContextInjector",
-    fatal: true,
-  },
+  // A BTW classification failure degrades to an unrestricted turn (user decision
+  // Q1): runMessagesTransformHookSafely logs it and the request continues.
+  { key: "btwSideContextInjector", name: "btwSideContextInjector" },
   { key: "contextInjectorMessagesTransform", name: "contextInjectorMessagesTransform" },
   { key: "teamModeStatusInjector", name: "teamModeStatusInjector" },
   { key: "teamMailboxInjector", name: "teamMailboxInjector" },
@@ -247,10 +244,6 @@ export function createMessagesTransformHandler(args: {
   return async (input, output): Promise<void> => {
     for (const hook of MESSAGES_TRANSFORM_HOOKS) {
       const handler = args.hooks[hook.key]?.["experimental.chat.messages.transform"]
-      if (hook.fatal) {
-        if (handler) await Promise.resolve(handler(input, output))
-        continue
-      }
       await runMessagesTransformHookSafely(hook.name, handler, input, output)
     }
 
