@@ -58,6 +58,7 @@ export async function executeSyncTask(
       defaultDirectory: directory,
       category: args.category,
       categoryModel,
+      includeTeamToolDenylist: executorCtx.teamModeEnabled === true,
     })
 
     if (!createSessionResult.ok) {
@@ -145,6 +146,7 @@ export async function executeSyncTask(
         startTime,
         syncPollTimeoutMs,
         systemContent,
+        includeTeamToolDenylist: executorCtx.teamModeEnabled === true,
         toastManager: toastManager ?? undefined,
         modelInfo,
         registerSyncSession,

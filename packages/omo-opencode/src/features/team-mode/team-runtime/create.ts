@@ -2,7 +2,7 @@ import { access, mkdir } from "node:fs/promises"
 import path from "node:path"
 
 import type { TeamModeConfig } from "../../../config/schema/team-mode"
-import { QUESTION_DENIED_SESSION_PERMISSION } from "../../../shared/question-denied-session-permission"
+import { buildDelegationSessionPermission } from "../../../shared/question-denied-session-permission"
 import type { ExecutorContext } from "../../../tools/delegate-task/executor-types"
 import type { BackgroundTask } from "../../background-agent/types"
 import type { BackgroundManager } from "../../background-agent/manager"
@@ -240,7 +240,7 @@ export async function createTeamRun(
               fallbackChain: resolvedMember.fallbackChain,
               skillContent: resolvedMember.systemContent,
               category: member.kind === "category" ? member.category : undefined,
-              sessionPermission: QUESTION_DENIED_SESSION_PERMISSION,
+              sessionPermission: buildDelegationSessionPermission({ includeTeamToolDenylist: true }),
               ...(resource.worktreePath ? { cwd: resource.worktreePath } : {}),
               onSessionCreated: async (sessionId) => {
                 registerTeamSession(sessionId, {

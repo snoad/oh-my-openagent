@@ -6,7 +6,7 @@ import { stripInvisibleAgentCharacters } from "./agent-display-names"
  * true = tool allowed, false = tool denied.
  */
 
-const TEAM_TOOL_DENYLIST: Record<string, boolean> = {
+export const TEAM_TOOL_DENYLIST: Record<string, boolean> = {
   team_create: false,
   team_delete: false,
   team_shutdown_request: false,

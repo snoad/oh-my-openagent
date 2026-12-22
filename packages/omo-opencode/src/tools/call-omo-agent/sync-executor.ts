@@ -93,13 +93,14 @@ export async function executeSync(
   fallbackChain?: FallbackEntry[],
   spawnReservation?: SpawnReservation,
   model?: DelegatedModelConfig,
+  includeTeamToolDenylist?: boolean,
 ): Promise<string> {
   let sessionID: string | undefined
   let createdSessionForExecution = false
   let appliedFallbackChain = false
 
   try {
-    const session = await deps.createOrGetSession(args, toolContext, ctx, model)
+    const session = await deps.createOrGetSession(args, toolContext, ctx, model, includeTeamToolDenylist)
     sessionID = session.sessionID
     createdSessionForExecution = session.isNew
     subagentSessions.add(sessionID)

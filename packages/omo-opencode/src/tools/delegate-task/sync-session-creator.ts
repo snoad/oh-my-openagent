@@ -1,6 +1,6 @@
 import type { OpencodeClient } from "./types"
 import type { DelegatedModelConfig } from "../../shared/model-resolution-types"
-import { QUESTION_DENIED_SESSION_PERMISSION } from "../../shared/question-denied-session-permission"
+import { buildDelegationSessionPermission } from "../../shared/question-denied-session-permission"
 
 export async function createSyncSession(
   client: OpencodeClient,
@@ -11,6 +11,7 @@ export async function createSyncSession(
     defaultDirectory: string
     category?: string
     categoryModel?: DelegatedModelConfig
+    includeTeamToolDenylist?: boolean
   },
 ): Promise<{ ok: true; sessionID: string; parentDirectory: string } | { ok: false; error: string }> {
   const parentSession = await client.session.get({ path: { id: input.parentSessionID } }).catch(() => null)
@@ -20,7 +21,7 @@ export async function createSyncSession(
     body: {
       parentID: input.parentSessionID,
       title: `${input.category ? `[${input.category}] ` : ""}${input.description} (@${input.agentToUse} subagent)`,
-      permission: QUESTION_DENIED_SESSION_PERMISSION,
+      permission: buildDelegationSessionPermission({ includeTeamToolDenylist: input.includeTeamToolDenylist === true }),
       ...(input.categoryModel
         ? {
             model: {

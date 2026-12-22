@@ -1,6 +1,7 @@
 import type { CallOmoAgentArgs } from "./types"
 import type { PluginInput } from "@opencode-ai/plugin"
 import type { DelegatedModelConfig } from "../../shared/model-resolution-types"
+import { buildDelegationSessionPermission } from "../../shared/question-denied-session-permission"
 import { subagentSessions, syncSubagentSessions } from "../../features/claude-code-session-state"
 import { log } from "../../shared"
 
@@ -15,6 +16,7 @@ export async function createOrGetSession(
   },
   ctx: PluginInput,
   model?: DelegatedModelConfig,
+  includeTeamToolDenylist?: boolean,
 ): Promise<{ sessionID: string; isNew: boolean }> {
   if (args.session_id) {
     log(`[call_omo_agent] Using existing session: ${args.session_id}`)
@@ -43,6 +45,7 @@ export async function createOrGetSession(
       body: {
         parentID: toolContext.sessionID,
         title: `${args.description} (@${args.subagent_type} subagent)`,
+        permission: buildDelegationSessionPermission({ includeTeamToolDenylist: includeTeamToolDenylist === true }),
         ...(model
           ? {
               model: {

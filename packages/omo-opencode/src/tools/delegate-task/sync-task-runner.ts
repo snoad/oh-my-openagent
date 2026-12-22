@@ -26,6 +26,7 @@ type SyncTaskRunnerInput = {
   readonly startTime: Date
   readonly syncPollTimeoutMs: number | undefined
   readonly systemContent: string | undefined
+  readonly includeTeamToolDenylist: boolean
   readonly toastManager: TaskToastManager | undefined
   readonly modelInfo: ModelFallbackInfo | undefined
   readonly registerSyncSession: (newSessionID: string) => Promise<void>
@@ -78,6 +79,7 @@ export async function runSyncTaskLoop(input: SyncTaskRunnerInput): Promise<strin
     startTime,
     syncPollTimeoutMs,
     systemContent,
+    includeTeamToolDenylist,
     toastManager,
     modelInfo,
     registerSyncSession,
@@ -192,6 +194,7 @@ export async function runSyncTaskLoop(input: SyncTaskRunnerInput): Promise<strin
         defaultDirectory: directory,
         category: args.category,
         categoryModel: nextFallbackModel,
+        includeTeamToolDenylist,
       })
       if (!retrySessionResult.ok) {
         return retrySessionResult.error

@@ -4,6 +4,7 @@ import type { PluginInput } from "@opencode-ai/plugin"
 import { log } from "../../shared"
 import type { DelegatedModelConfig } from "../../shared/model-resolution-types"
 import type { FallbackEntry } from "../../shared/model-requirements"
+import { buildDelegationSessionPermission } from "../../shared/question-denied-session-permission"
 import { resolveMessageContext } from "../../features/hook-message-injector"
 import { getSessionAgent } from "../../features/claude-code-session-state"
 import { getMessageDir } from "./message-dir"
@@ -24,6 +25,7 @@ export async function executeBackground(
   client: PluginInput["client"],
   fallbackChain?: FallbackEntry[],
   model?: DelegatedModelConfig,
+  includeTeamToolDenylist?: boolean,
 ): Promise<string> {
   try {
     const messageDir = getMessageDir(toolContext.sessionID)
@@ -52,6 +54,7 @@ export async function executeBackground(
       parentTools: getSessionTools(toolContext.sessionID),
       model,
       fallbackChain,
+      sessionPermission: buildDelegationSessionPermission({ includeTeamToolDenylist: includeTeamToolDenylist === true }),
     })
 
     const WAIT_FOR_SESSION_INTERVAL_MS = 50
