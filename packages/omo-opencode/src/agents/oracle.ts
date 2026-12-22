@@ -409,7 +409,7 @@ If the follow-up contradicts what you recommended and you still believe the orig
 `
 
 export function createOracleAgent(model: string): AgentConfig {
-  const restrictions = createAgentToolRestrictions(["write", "edit", "apply_patch", "task"])
+  const restrictions = createAgentToolRestrictions(["write", "edit", "apply_patch", "task", "call_omo_agent"])
 
   const base = {
     description:
