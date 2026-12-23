@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
 import { globToolPatternMatches, requestToolFilterOf, type RequestToolFilterEvent } from "./hidden-tools"
+import { v1NameToV2ToolNames } from "./tool-name-aliases"
 import { EMPTY_PLAN, type RegistrationPlan } from "../registration/registration-plan"
 
 // Unit tests for the request-level tool hiding: the V1 glob
@@ -37,6 +38,31 @@ describe("globToolPatternMatches", () => {
     expect(globToolPatternMatches("tool?", "tools")).toBe(true)
     expect(globToolPatternMatches("tool?", "toolss")).toBe(false)
     expect(globToolPatternMatches("grep.app_*", "grep.app_probe")).toBe(true)
+  })
+})
+
+describe("v1NameToV2ToolNames", () => {
+  it("#given the derived expansion table #when read #then every hidden V1 spelling carries its own name and the aliased V2 tools", () => {
+    // given / when
+    const expansions = v1NameToV2ToolNames()
+
+    // then
+    expect(expansions.get("edit")).toEqual(["edit", "patch"])
+    expect(expansions.get("write")).toEqual(["patch", "write"])
+    expect(expansions.get("apply_patch")).toEqual(["apply_patch", "patch"])
+    expect(expansions.get("task")).toEqual(["subagent", "task"])
+    expect(expansions.get("bash")).toEqual(["bash", "shell"])
+  })
+
+  it("#given names with no alias expansion #when read #then no entry exists and the returned map is a fresh copy", () => {
+    // given / when
+    const expansions = v1NameToV2ToolNames()
+
+    // then
+    expect(expansions.get("grep")).toBeUndefined()
+    expect(expansions.get("task_*")).toBeUndefined()
+    expansions.set("probe", ["probe"])
+    expect(v1NameToV2ToolNames().has("probe")).toBe(false)
   })
 })
 
@@ -93,5 +119,109 @@ describe("requestToolFilterOf", () => {
 
     // then
     expect(Object.keys(event.tools).sort()).toEqual(["grep", "skill"])
+  })
+
+  it("#given a hidden V1 edit entry #when the filter runs #then the OpenCode 2 patch tool is removed", () => {
+    // given
+    const plan = planWith({ edit: false }, "sisyphus", {})
+    const filter = requestToolFilterOf(() => plan)
+    const event = eventOf("build", ["patch", "grep"])
+
+    // when
+    filter(event)
+
+    // then
+    expect(Object.keys(event.tools)).toEqual(["grep"])
+  })
+
+  it("#given a hidden apply_patch entry #when the filter runs #then the OpenCode 2 patch tool is removed", () => {
+    // given
+    const plan = planWith({ apply_patch: false }, "sisyphus", {})
+    const filter = requestToolFilterOf(() => plan)
+    const event = eventOf("build", ["patch", "read"])
+
+    // when
+    filter(event)
+
+    // then
+    expect(Object.keys(event.tools)).toEqual(["read"])
+  })
+
+  it("#given a hidden write entry #when the filter runs #then the OpenCode 2 patch tool is removed", () => {
+    // given
+    const plan = planWith({ write: false }, "sisyphus", {})
+    const filter = requestToolFilterOf(() => plan)
+    const event = eventOf("build", ["patch", "read"])
+
+    // when
+    filter(event)
+
+    // then
+    expect(Object.keys(event.tools)).toEqual(["read"])
+  })
+
+  it("#given a hidden task entry #when the filter runs #then the OpenCode 2 subagent tool is removed", () => {
+    // given
+    const plan = planWith({ task: false }, "sisyphus", {})
+    const filter = requestToolFilterOf(() => plan)
+    const event = eventOf("build", ["subagent", "grep"])
+
+    // when
+    filter(event)
+
+    // then
+    expect(Object.keys(event.tools)).toEqual(["grep"])
+  })
+
+  it("#given a hidden bash entry #when the filter runs #then the OpenCode 2 shell tool is removed", () => {
+    // given
+    const plan = planWith({ bash: false }, "sisyphus", {})
+    const filter = requestToolFilterOf(() => plan)
+    const event = eventOf("build", ["shell", "grep"])
+
+    // when
+    filter(event)
+
+    // then
+    expect(Object.keys(event.tools)).toEqual(["grep"])
+  })
+
+  it("#given a glob task_* entry #when the filter runs #then the OpenCode 2 subagent tool survives the unexpanded pattern", () => {
+    // given
+    const plan = planWith({ "task_*": false }, "sisyphus", {})
+    const filter = requestToolFilterOf(() => plan)
+    const event = eventOf("build", ["task_create", "task_update", "subagent"])
+
+    // when
+    filter(event)
+
+    // then
+    expect(Object.keys(event.tools)).toEqual(["subagent"])
+  })
+
+  it("#given a hidden grep entry #when the filter runs #then the exact OpenCode 2 grep tool is still removed", () => {
+    // given
+    const plan = planWith({ grep: false }, "sisyphus", {})
+    const filter = requestToolFilterOf(() => plan)
+    const event = eventOf("build", ["grep", "read"])
+
+    // when
+    filter(event)
+
+    // then
+    expect(Object.keys(event.tools)).toEqual(["read"])
+  })
+
+  it("#given an empty and an unknown hidden entry #when the filter runs #then nothing throws and nothing over-matches", () => {
+    // given
+    const plan = planWith({ "": false, no_such_v1_tool: false }, "sisyphus", {})
+    const filter = requestToolFilterOf(() => plan)
+    const event = eventOf("build", ["grep", "patch"])
+
+    // when
+    filter(event)
+
+    // then
+    expect(Object.keys(event.tools).sort()).toEqual(["grep", "patch"])
   })
 })

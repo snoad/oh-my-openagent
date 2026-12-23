@@ -55,3 +55,41 @@ export function toV1ToolNameForCall(v2Name: string, codemode: boolean): string {
   if (!codemode) return toV1ToolName(v2Name)
   return V2_CODEMODE_TOOL_NAME_ALIASES[v2Name] ?? v2Name
 }
+
+// The V1 spellings that share a tool surface with a classified alias target.
+// The permission layer already treats write and patch as spellings of the V1
+// edit surface (registration/permissions.ts ACTION_TRANSLATION and
+// registration/permission-rules.ts V1_PERMISSION_KEYS) and apply_patch is the
+// apply-patch spelling of the same file-edit surface the
+// oracle/explore/librarian restriction lists carry.
+const V1_PERMISSION_SPELLING_OF: Readonly<Record<string, string>> = {
+  write: "edit",
+  apply_patch: "edit",
+}
+
+// The reverse expansion the request-level tool hiding needs (hidden-tools.ts):
+// a hidden V1 tool name must remove both its own spelling (plugin tools that
+// kept the V1 name under OpenCode 2) and the V2 tools whose hooks key on that
+// V1 name. Derived from the alias classifications above plus the permission
+// spellings; glob patterns are never entries here.
+const V1_NAME_TO_V2_TOOL_NAME_ENTRIES: ReadonlyArray<readonly [string, readonly string[]]> = (() => {
+  const aliases = new Map<string, Set<string>>()
+  for (const entry of V2_TOOL_NAME_CLASSIFICATIONS) {
+    if (entry.kind !== "alias") continue
+    const targets = aliases.get(entry.v1) ?? new Set<string>()
+    targets.add(entry.v2)
+    aliases.set(entry.v1, targets)
+  }
+  const expansions: Array<readonly [string, readonly string[]]> = []
+  for (const [v1, targets] of aliases) expansions.push([v1, [v1, ...targets].sort()])
+  for (const [spelling, canonical] of Object.entries(V1_PERMISSION_SPELLING_OF)) {
+    const targets = aliases.get(canonical)
+    if (targets === undefined) continue
+    expansions.push([spelling, [spelling, ...targets].sort()])
+  }
+  return expansions
+})()
+
+export function v1NameToV2ToolNames(): Map<string, string[]> {
+  return new Map(V1_NAME_TO_V2_TOOL_NAME_ENTRIES.map(([v1, names]) => [v1, [...names]]))
+}
