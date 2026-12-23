@@ -170,10 +170,10 @@ export async function checkHiddenToolRemovedFromRequest(): Promise<void> {
       },
     }
     await booted.ctx.__fire("session", "context", event as never)
-    expect(Object.keys(event.tools).sort(), "the hidden V1 entries remove the V2-named tools, the shared names stay").toEqual([
-      "grep",
-      "read",
-    ])
+    expect(
+      Object.keys(event.tools).sort(),
+      "the hidden V1 entries remove the V2-named tools, the shared names stay",
+    ).toEqual(["grep", "read"])
   } finally {
     await booted.runtime.stop()
   }

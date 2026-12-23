@@ -56,11 +56,7 @@ function hiddenNamesForAgent(plan: RegistrationPlan | undefined, agent: string):
 // hiding task removes subagent, hiding bash removes shell. Glob patterns
 // never expand, so task_* keeps matching only the plugin tools (task_create,
 // task_update), never subagent.
-function hidesRequestTool(
-  pattern: string,
-  name: string,
-  aliasHides: ReadonlyMap<string, readonly string[]>,
-): boolean {
+function hidesRequestTool(pattern: string, name: string, aliasHides: ReadonlyMap<string, readonly string[]>): boolean {
   if (globToolPatternMatches(pattern, name)) return true
   if (isGlobToolPattern(pattern)) return false
   return aliasHides.get(pattern)?.includes(name) ?? false
