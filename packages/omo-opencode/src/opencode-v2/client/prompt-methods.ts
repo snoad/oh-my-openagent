@@ -90,12 +90,28 @@ function admissionParts(
   })
 }
 
+const toolsDropWarnedSessions = new Set<string>()
+
+// SessionPromptInput has no tools field, so toV2PromptInput drops the V1
+// per-request tools restriction map; the admission itself proceeds and the
+// restrictions survive only through the registered agent rules. The drop
+// warns once per session instead of on every admission.
+function warnDroppedToolsOnce(sessionID: string, body: V1PromptBody | undefined): void {
+  const entries = Object.keys(body?.tools ?? {}).length
+  if (entries === 0 || toolsDropWarnedSessions.has(sessionID)) return
+  toolsDropWarnedSessions.add(sessionID)
+  console.warn(
+    `v2 client shim: v1 prompt tools map (${String(entries)} entries) has no OpenCode 2 admission equivalent; restrictions rely on registered agent rules (session ${sessionID})`,
+  )
+}
+
 async function admit(
   ctx: V2ShimContext,
   cache: SessionSnapshotCache,
   sessionID: string,
   body: V1PromptBody | undefined,
 ): Promise<void> {
+  warnDroppedToolsOnce(sessionID, body)
   const input: SessionPromptInput = toV2PromptInput({
     sessionID,
     parts: admissionParts(sessionID, body?.parts ?? []),
