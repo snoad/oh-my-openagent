@@ -1,6 +1,7 @@
-import { describe, expect, it } from "bun:test"
+import { beforeEach, describe, expect, it } from "bun:test"
 
 import { createFakeV2Context } from "../parity/fake-v2-context"
+import { resetToolsDropWarnedSessionsForTesting } from "./prompt-methods"
 import { fromV1ToolOutput, toV1SessionStatus, toV1ToolResult, toV2PromptInput } from "./shape-codecs"
 import type { V1FilePartInput, V1TextPartInput } from "./shape-codecs"
 import { createV2ClientShim } from "./v2-client-shim"
@@ -174,9 +175,13 @@ describe("fromV1ToolOutput", () => {
 })
 
 describe("admission tools warning", () => {
-  // The warned-session set is module state and the fake store restarts ids
-  // at ses_1 per context, so every case runs on a fresh context session and
-  // the rate-limit case burns the colliding id first.
+  // The fake store restarts ids at ses_1 per context, so every case runs on
+  // a fresh context session and the burn pattern only covers same-file
+  // collisions; the reset makes every case hermetic against cross-file
+  // module-state pollution (the full-package bun run is one process).
+  beforeEach(() => {
+    resetToolsDropWarnedSessionsForTesting()
+  })
   function captureWarnings(): { readonly lines: readonly string[]; readonly restore: () => void } {
     const lines: string[] = []
     const originalWarn = console.warn

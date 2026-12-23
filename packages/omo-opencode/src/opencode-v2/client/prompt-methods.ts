@@ -92,6 +92,13 @@ function admissionParts(
 
 const toolsDropWarnedSessions = new Set<string>()
 
+// Test-only reset: bun runs the whole package suite in one process, so this
+// module-level set survives across test files and a reused session id would
+// silently suppress the warning in later suites.
+export function resetToolsDropWarnedSessionsForTesting(): void {
+  toolsDropWarnedSessions.clear()
+}
+
 // SessionPromptInput has no tools field, so toV2PromptInput drops the V1
 // per-request tools restriction map; the admission itself proceeds and the
 // restrictions survive only through the registered agent rules. The drop
