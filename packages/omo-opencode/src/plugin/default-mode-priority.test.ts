@@ -235,18 +235,12 @@ describe("system-transform throwing-step guards (zone C)", () => {
       logCalls.push({ msg, data })
     })
     try {
-      const handler = createSystemTransformHandler(
-        { ultrawork: true, goal: false },
-        () => {
-          throw new Error("ultrawork message loader exploded")
-        },
-      )
+      const handler = createSystemTransformHandler({ ultrawork: true, goal: false }, () => {
+        throw new Error("ultrawork message loader exploded")
+      })
       const output = { system: ["base system prompt"] }
 
-      await handler(
-        { sessionID: "zone-c-throw", model: { id: "gpt-5.5", providerID: "openai" } },
-        output,
-      )
+      await handler({ sessionID: "zone-c-throw", model: { id: "gpt-5.5", providerID: "openai" } }, output)
 
       expect(output.system).toEqual(["base system prompt"])
       const failure = findSystemTransformFailureLog(logCalls, "ultrawork-restoration-and-injection")
@@ -274,10 +268,7 @@ describe("system-transform throwing-step guards (zone C)", () => {
       )
       const output = { system: ["base system prompt"] }
 
-      await handler(
-        { sessionID: "zone-c-restoration-throw", model: { id: "gpt-5.5", providerID: "openai" } },
-        output,
-      )
+      await handler({ sessionID: "zone-c-restoration-throw", model: { id: "gpt-5.5", providerID: "openai" } }, output)
 
       expect(output.system).toEqual(["base system prompt"])
       const failure = findSystemTransformFailureLog(logCalls, "ultrawork-restoration-and-injection")

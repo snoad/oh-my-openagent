@@ -199,9 +199,7 @@ describe("createMessagesTransformHandler", () => {
       expect(failure?.msg).toContain("hook execution failed")
       const loggedError = (failure?.data as { error?: unknown } | undefined)?.error
       expect(loggedError).toBeInstanceOf(Error)
-      expect(loggedError instanceof Error && loggedError.message).toBe(
-        "Unable to classify session for BTW isolation.",
-      )
+      expect(loggedError instanceof Error && loggedError.message).toBe("Unable to classify session for BTW isolation.")
       expect(toolPairRan).toBe(true)
     } finally {
       logSpy.mockRestore()

@@ -7,7 +7,10 @@ import { createSisyphusAgent } from "../agents/sisyphus"
 import { buildSisyphusJuniorPrompt } from "../agents/sisyphus-junior/agent"
 import { getPrometheusPrompt } from "../agents/prometheus/system-prompt"
 import * as nativePromptModule from "../agents/native-model-prompt"
-import { clearSisyphusRuntimePromptContext, setSisyphusRuntimePromptContext } from "../agents/sisyphus-runtime-prompt-reconciler"
+import {
+  clearSisyphusRuntimePromptContext,
+  setSisyphusRuntimePromptContext,
+} from "../agents/sisyphus-runtime-prompt-reconciler"
 import * as sharedLogger from "../shared/logger"
 import { createNoHephaestusNonGptHook } from "../hooks/no-hephaestus-non-gpt"
 import type { PluginInput } from "@opencode-ai/plugin"
@@ -140,13 +143,12 @@ describe("system-transform throwing-step guards (zone B)", () => {
       bakedPrompt: baked,
       rebuildPromptForModel: (model) => createSisyphusAgent(model, [], [], [], []).prompt ?? "",
     })
-    const nativeSpy = spyOn(
-      nativePromptModule,
-      "reconcileNativeModelPrompts",
-    ).mockImplementation((system: string[]) => {
-      system.push("PARTIAL_ZONE_B_WRITE")
-      throw new Error("native reconciler exploded")
-    })
+    const nativeSpy = spyOn(nativePromptModule, "reconcileNativeModelPrompts").mockImplementation(
+      (system: string[]) => {
+        system.push("PARTIAL_ZONE_B_WRITE")
+        throw new Error("native reconciler exploded")
+      },
+    )
     try {
       const handler = createSystemTransformHandler({ ultrawork: true, goal: false }, () => ZONE_B_ULTRAWORK_MARKER)
       const output = { system: [baked] }

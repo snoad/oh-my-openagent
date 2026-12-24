@@ -169,20 +169,18 @@ describe("system-transform throwing-step guards (zone A)", () => {
     })
     const realReconcileNative = nativePromptModule.reconcileNativeModelPrompts
     let nativeReconcileCalls = 0
-    const nativeSpy = spyOn(
-      nativePromptModule,
-      "reconcileNativeModelPrompts",
-    ).mockImplementation((...args: Parameters<typeof realReconcileNative>) => {
-      nativeReconcileCalls += 1
-      return realReconcileNative(...args)
-    })
-    const throwSpy = spyOn(
-      sisyphusReconcilerModule,
-      "reconcileSisyphusRuntimePrompt",
-    ).mockImplementation((system: string[]) => {
-      system.push("PARTIAL_ZONE_A_WRITE")
-      throw new Error("sisyphus reconciler exploded")
-    })
+    const nativeSpy = spyOn(nativePromptModule, "reconcileNativeModelPrompts").mockImplementation(
+      (...args: Parameters<typeof realReconcileNative>) => {
+        nativeReconcileCalls += 1
+        return realReconcileNative(...args)
+      },
+    )
+    const throwSpy = spyOn(sisyphusReconcilerModule, "reconcileSisyphusRuntimePrompt").mockImplementation(
+      (system: string[]) => {
+        system.push("PARTIAL_ZONE_A_WRITE")
+        throw new Error("sisyphus reconciler exploded")
+      },
+    )
     try {
       const handler = createSystemTransformHandler({ ultrawork: true, goal: false }, () => ZONE_A_ULTRAWORK_MARKER)
       const output = { system: ["HOST_SENTINEL"] }
