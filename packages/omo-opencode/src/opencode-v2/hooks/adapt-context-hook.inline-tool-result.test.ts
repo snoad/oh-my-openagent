@@ -1,11 +1,7 @@
 import { describe, expect, it } from "bun:test"
 
 import type { Hooks } from "@opencode-ai/plugin"
-import {
-  fixtureEvent,
-  fireContextHook,
-  messageKeyOf,
-} from "./adapt-context-hook.test-support"
+import { fixtureEvent, fireContextHook, messageKeyOf } from "./adapt-context-hook.test-support"
 
 // Sibling regression file for the inline provider-executed tool-result half
 // of the context round trip (owner family lives in adapt-context-hook.test.ts).
@@ -168,5 +164,4 @@ describe("registerContextHookAdapter inline tool results", () => {
     // then: the part without an id never becomes an orphan tool-result.
     expect(event.messages[1]?.content).toEqual([{ type: "text", text: "still here" }])
   })
-
 })

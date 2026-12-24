@@ -44,7 +44,10 @@ function messageOf(event: V2HookContextEvent, id: string): V2HookMessage {
 }
 
 const BASE64_MEDIA_PART = { type: "media", media: { source: { type: "base64", data: "aGk=", mediaType: "image/png" } } }
-const URL_MEDIA_PART = { type: "media", media: { source: { type: "url", url: "file:///tmp/shot.png", mediaType: "image/png" } } }
+const URL_MEDIA_PART = {
+  type: "media",
+  media: { source: { type: "url", url: "file:///tmp/shot.png", mediaType: "image/png" } },
+}
 
 async function checkMediaRoundtrip(): Promise<void> {
   const booted = await bootRuntime()

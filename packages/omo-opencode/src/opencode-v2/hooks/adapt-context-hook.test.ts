@@ -78,8 +78,9 @@ describe("registerContextHookAdapter", () => {
     const content = event.messages[1]?.content ?? []
     expect(content[1]).toEqual(inline)
     const callIds = content.filter((part) => part["type"] === "tool-call").map((part) => String(part["id"]))
-    expect(content.filter((part) => part["type"] === "tool-result").every((part) => callIds.includes(String(part["id"]))))
-      .toBe(true)
+    expect(
+      content.filter((part) => part["type"] === "tool-result").every((part) => callIds.includes(String(part["id"]))),
+    ).toBe(true)
     expect(mapEqual(before, partsByMessageKey(event))).toBe(true)
   })
 

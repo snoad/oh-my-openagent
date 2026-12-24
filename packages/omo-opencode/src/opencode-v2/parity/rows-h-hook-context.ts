@@ -26,7 +26,12 @@ type FixtureContextPayload = {
 
 const fixturePayloads: FixtureContextPayload[] = (hookContextFixture as { context: FixtureContextPayload[] }).context
 
-function row(suffix: string, title: string, check: () => void | Promise<void>, is: IsRow[] = ["IS-4"]): ParityRowGroupItem {
+function row(
+  suffix: string,
+  title: string,
+  check: () => void | Promise<void>,
+  is: IsRow[] = ["IS-4"],
+): ParityRowGroupItem {
   return { suffix, title, kind: "hermetic", is, wave: 2, status: "checked", check }
 }
 

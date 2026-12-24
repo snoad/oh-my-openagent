@@ -59,10 +59,7 @@ function dropDetail(source: MediaSource): string {
 // Hook payload content parts -> storage files. url and base64 (and bytes,
 // base64-encoded on the fly) map through; ref and unknown sources drop with
 // the once-per-session-per-message metadata log.
-export function hookMediaFileAttachments(
-  parts: ReadonlyArray<HookContentPart>,
-  dropLogKey: string,
-): StorageUserFile[] {
+export function hookMediaFileAttachments(parts: ReadonlyArray<HookContentPart>, dropLogKey: string): StorageUserFile[] {
   const files: StorageUserFile[] = []
   for (const part of parts) {
     if (part["type"] !== "media") continue
@@ -124,8 +121,7 @@ export function inlineFileFromDataUrl(url: string): { data: string; mime: string
 }
 
 export type InlineResultContentItem =
-  | { type: "text"; text: string }
-  | { type: "file"; uri: string; mime: string; name?: string }
+  { type: "text"; text: string } | { type: "file"; uri: string; mime: string; name?: string }
 
 const warnedRebuiltKeys = new Set<string>()
 
@@ -144,7 +140,9 @@ export function warnInlineResultRebuiltOnce(key: string, detail: string): void {
 // state requires at least one item, so an empty result renders as empty text.
 export function inlineResultContentItems(result: unknown): [InlineResultContentItem, ...InlineResultContentItem[]] {
   const items = collectInlineResultItems(result)
-  return items.length === 0 ? [{ type: "text", text: "" }] : (items as [InlineResultContentItem, ...InlineResultContentItem[]])
+  return items.length === 0
+    ? [{ type: "text", text: "" }]
+    : (items as [InlineResultContentItem, ...InlineResultContentItem[]])
 }
 
 function collectInlineResultItems(result: unknown): InlineResultContentItem[] {
@@ -181,7 +179,9 @@ function inlineResultItemOf(item: unknown): InlineResultContentItem[] {
 // Fallback result payload for an inline tool-result whose native marker was
 // stripped by a v1 transform: rebuilt from the completed tool state's content
 // (text items, then file items). Non-completed states have no result to rebuild.
-export function rebuiltInlineResultValue(state: V2ToolStateOut): { type: "content"; value: InlineResultContentItem[] } | undefined {
+export function rebuiltInlineResultValue(
+  state: V2ToolStateOut,
+): { type: "content"; value: InlineResultContentItem[] } | undefined {
   if (state.status !== "completed") return undefined
   return { type: "content", value: state.content.flatMap((item) => inlineResultItemOf(item)) }
 }

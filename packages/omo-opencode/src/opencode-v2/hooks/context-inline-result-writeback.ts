@@ -20,7 +20,9 @@ const INLINE_RESULT_FLAG = "v2InlineToolResult"
 const INLINE_RESULT_PAYLOAD = "v2Result"
 
 export function marksInlineResult(native: unknown): boolean {
-  return typeof native === "object" && native !== null && (native as Record<string, unknown>)[INLINE_RESULT_FLAG] === true
+  return (
+    typeof native === "object" && native !== null && (native as Record<string, unknown>)[INLINE_RESULT_FLAG] === true
+  )
 }
 
 export function hostInlineResultIds(content: ReadonlyArray<HookContentPart>): Set<string> {
