@@ -148,6 +148,12 @@ type ContextEvent = {
 export async function checkHiddenToolRemovedFromRequest(): Promise<void> {
   const booted = await boot()
   try {
+    // Seed the global false entries the alias-expanded hiding exists for: the
+    // V1 file-edit, delegation and shell spellings must remove the V2-named
+    // tools (patch, shell, subagent) from the request. The plan's global tools
+    // map is this check's own runtime record; the registered context hook
+    // reads it through the live plan source at event time.
+    Object.assign(booted.plan.tools, { edit: false, apply_patch: false, task: false, bash: false })
     const event: ContextEvent = {
       sessionID: "ses_perm",
       agent: "sisyphus",
@@ -156,18 +162,18 @@ export async function checkHiddenToolRemovedFromRequest(): Promise<void> {
       messages: [],
       options: {},
       tools: {
+        patch: { description: "d", input: {} },
+        shell: { description: "d", input: {} },
+        subagent: { description: "d", input: {} },
         grep: { description: "d", input: {} },
-        grep_app_search: { description: "d", input: {} },
-        task_create: { description: "d", input: {} },
-        teammate: { description: "d", input: {} },
-        skill: { description: "d", input: {} },
+        read: { description: "d", input: {} },
       },
     }
     await booted.ctx.__fire("session", "context", event as never)
-    expect(Object.keys(event.tools).sort(), "the hidden V1 entries are gone, the exact tools stay").toEqual([
-      "grep",
-      "skill",
-    ])
+    expect(
+      Object.keys(event.tools).sort(),
+      "the hidden V1 entries remove the V2-named tools, the shared names stay",
+    ).toEqual(["grep", "read"])
   } finally {
     await booted.runtime.stop()
   }

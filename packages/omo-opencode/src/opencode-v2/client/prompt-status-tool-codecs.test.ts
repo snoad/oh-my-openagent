@@ -1,7 +1,10 @@
-import { describe, expect, it } from "bun:test"
+import { beforeEach, describe, expect, it } from "bun:test"
 
+import { createFakeV2Context } from "../parity/fake-v2-context"
+import { resetToolsDropWarnedSessionsForTesting } from "./prompt-methods"
 import { fromV1ToolOutput, toV1SessionStatus, toV1ToolResult, toV2PromptInput } from "./shape-codecs"
 import type { V1FilePartInput, V1TextPartInput } from "./shape-codecs"
+import { createV2ClientShim } from "./v2-client-shim"
 
 const SESSION_ID = "ses_deebc88bdffekHqnkcxwM2osoW"
 
@@ -168,5 +171,100 @@ describe("fromV1ToolOutput", () => {
     // then
     expect(content).toEqual([{ type: "text", text: "hello v2 capture" }])
     expect(content.length).toBe(1)
+  })
+})
+
+describe("admission tools warning", () => {
+  // The fake store restarts ids at ses_1 per context, so every case runs on
+  // a fresh context session and the burn pattern only covers same-file
+  // collisions; the reset makes every case hermetic against cross-file
+  // module-state pollution (the full-package bun run is one process).
+  beforeEach(() => {
+    resetToolsDropWarnedSessionsForTesting()
+  })
+  function captureWarnings(): { readonly lines: readonly string[]; readonly restore: () => void } {
+    const lines: string[] = []
+    const originalWarn = console.warn
+    console.warn = (...values: unknown[]) => {
+      lines.push(values.map((value) => String(value)).join(" "))
+    }
+    return { lines, restore: () => (console.warn = originalWarn) }
+  }
+
+  function setup() {
+    const ctx = createFakeV2Context()
+    const shim = createV2ClientShim(ctx, { promptWaitPollMs: 1 })
+    return { ctx, shim }
+  }
+
+  async function createSession(shim: ReturnType<typeof createV2ClientShim>): Promise<string> {
+    const created = await shim.session.create({ body: { title: "tools warning" } })
+    if (created.data.id === undefined) throw new Error("session create returned no id")
+    return created.data.id
+  }
+
+  const toolsDrops = (lines: readonly string[]): readonly string[] =>
+    lines.filter((line) => line.includes("prompt tools map"))
+
+  it("#given a v1 body with a non-empty tools map #when the session admits its first prompt #then exactly one warning names the dropped entries and the registry channel", async () => {
+    // given
+    const { shim, ctx } = setup()
+    const sessionID = await createSession(shim)
+    const warnings = captureWarnings()
+    try {
+      // when
+      await shim.session.promptAsync({
+        path: { id: sessionID },
+        body: { parts: [{ type: "text", text: "restricted work" }], tools: { bash: false, webfetch: false } },
+      })
+    } finally {
+      warnings.restore()
+    }
+
+    // then
+    const dropped = toolsDrops(warnings.lines)
+    expect(dropped).toHaveLength(1)
+    expect(dropped[0]).toContain("2 entries")
+    expect(dropped[0]).toContain("has no OpenCode 2 admission equivalent")
+    expect(dropped[0]).toContain("registered agent rules")
+    expect(ctx.__calls.filter((call) => call.op === "session.prompt")).toHaveLength(1)
+  })
+
+  it("#given a session that already admitted a prompt with tools #when a second admission carries tools again #then no second warning is logged", async () => {
+    // given
+    const { shim } = setup()
+    await createSession(shim)
+    const sessionID = await createSession(shim)
+    const body = { parts: [{ type: "text", text: "again" }], tools: { bash: false } }
+    const warnings = captureWarnings()
+    try {
+      // when
+      await shim.session.promptAsync({ path: { id: sessionID }, body })
+      await shim.session.promptAsync({ path: { id: sessionID }, body })
+    } finally {
+      warnings.restore()
+    }
+
+    // then
+    expect(toolsDrops(warnings.lines)).toHaveLength(1)
+  })
+
+  it("#given a v1 body with an empty tools map #when the session admits a prompt #then no warning is logged", async () => {
+    // given
+    const { shim } = setup()
+    const sessionID = await createSession(shim)
+    const warnings = captureWarnings()
+    try {
+      // when
+      await shim.session.promptAsync({
+        path: { id: sessionID },
+        body: { parts: [{ type: "text", text: "unrestricted" }], tools: {} },
+      })
+    } finally {
+      warnings.restore()
+    }
+
+    // then
+    expect(toolsDrops(warnings.lines)).toHaveLength(0)
   })
 })

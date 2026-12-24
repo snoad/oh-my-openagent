@@ -12,6 +12,7 @@
 import { canonicalAgentKey } from "../registration/agent-v1-to-v2"
 import { isGlobToolPattern } from "../registration/permissions"
 import type { RegistrationPlan } from "../registration/registration-plan"
+import { v1NameToV2ToolNames } from "./tool-name-aliases"
 
 export type RequestToolFilterEvent = {
   readonly agent: string
@@ -48,13 +49,27 @@ function hiddenNamesForAgent(plan: RegistrationPlan | undefined, agent: string):
   return [...hidden]
 }
 
+// A hidden V1 entry matches a request tool name when the name matches the
+// pattern directly (glob semantics for patterns, equality for names) or when
+// the entry is an exact V1 name whose alias expansion carries the request
+// tool: hiding edit, write or apply_patch removes the OpenCode 2 patch tool,
+// hiding task removes subagent, hiding bash removes shell. Glob patterns
+// never expand, so task_* keeps matching only the plugin tools (task_create,
+// task_update), never subagent.
+function hidesRequestTool(pattern: string, name: string, aliasHides: ReadonlyMap<string, readonly string[]>): boolean {
+  if (globToolPatternMatches(pattern, name)) return true
+  if (isGlobToolPattern(pattern)) return false
+  return aliasHides.get(pattern)?.includes(name) ?? false
+}
+
 export function requestToolFilterOf(
   getPlan: () => RegistrationPlan | undefined,
 ): (event: RequestToolFilterEvent) => void {
+  const aliasHides = v1NameToV2ToolNames()
   return (event) => {
     const hidden = hiddenNamesForAgent(getPlan(), event.agent)
     for (const name of Object.keys(event.tools)) {
-      if (hidden.some((pattern) => globToolPatternMatches(pattern, name))) delete event.tools[name]
+      if (hidden.some((pattern) => hidesRequestTool(pattern, name, aliasHides))) delete event.tools[name]
     }
   }
 }
