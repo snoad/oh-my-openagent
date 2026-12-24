@@ -130,7 +130,9 @@ export async function executeBackgroundTask(
       skills: args.load_skills.length > 0 ? args.load_skills : undefined,
       skillContent: systemContent,
       category: args.category,
-      sessionPermission: buildDelegationSessionPermission({ includeTeamToolDenylist: executorCtx.teamModeEnabled === true }),
+      sessionPermission: buildDelegationSessionPermission({
+        includeTeamToolDenylist: executorCtx.teamModeEnabled === true,
+      }),
       userPermission: categoryModel?.tools ? migrateToolsToPermission(categoryModel.tools) : undefined,
     })
 

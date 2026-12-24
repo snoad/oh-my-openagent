@@ -54,7 +54,9 @@ export async function executeBackground(
       parentTools: getSessionTools(toolContext.sessionID),
       model,
       fallbackChain,
-      sessionPermission: buildDelegationSessionPermission({ includeTeamToolDenylist: includeTeamToolDenylist === true }),
+      sessionPermission: buildDelegationSessionPermission({
+        includeTeamToolDenylist: includeTeamToolDenylist === true,
+      }),
     })
 
     const WAIT_FOR_SESSION_INTERVAL_MS = 50
