@@ -9,6 +9,8 @@ import { createV2ClientShim } from "../client/v2-client-shim"
 import type { V2HookContextEvent } from "../hooks/context-message-codec"
 import { applySessionPromptParams } from "../../shared/session-prompt-params-helpers"
 import { clearSessionPromptParams } from "../../shared/session-prompt-params-state"
+import { TEAM_TOOL_DENYLIST } from "../../shared/agent-tool-restrictions"
+import { buildDelegationSessionPermission } from "../../shared/question-denied-session-permission"
 import {
   childSessionIDOf,
   createDelegationParent,
@@ -81,6 +83,35 @@ async function checkCreateMapping(): Promise<void> {
   })
   expect(created.data?.parentID).toBe(DELEGATION_PARENT)
   expect(childSessionIDOf(ctx)).toBeDefined()
+
+  // The team-on delegation bodies (the manager background-launch shape and the
+  // sync-session-creator shape) carry the question deny plus the 12-entry team
+  // tool denylist, and the mapping keeps that order into the native permissions.
+  const teamOnPermission = buildDelegationSessionPermission({ includeTeamToolDenylist: true })
+  const expectedTeamOnPermissions = [
+    { action: "question", resource: "*", effect: "deny" },
+    ...Object.keys(TEAM_TOOL_DENYLIST).map((tool) => ({ action: tool, resource: "*", effect: "deny" })),
+  ]
+  const backgroundLaneBody = {
+    parentID: DELEGATION_PARENT,
+    title: "[quick] probe (@sisyphus-junior subagent)",
+    model: { providerID: "openai", modelID: "gpt-x", variant: "high" },
+    permission: teamOnPermission,
+  }
+  const syncLaneBody = { ...backgroundLaneBody, agent: "sisyphus-junior" }
+  await shim.session.create({ body: backgroundLaneBody } as Parameters<typeof shim.session.create>[0])
+  await shim.session.create({ body: syncLaneBody } as Parameters<typeof shim.session.create>[0])
+  const delegationCreateInputs = ctx.__calls
+    .filter((call) => call.op === "session.create")
+    .map((call) => call.args[0] as Record<string, unknown>)
+    .filter((input) => input?.parentID === DELEGATION_PARENT)
+  expect(delegationCreateInputs).toHaveLength(3)
+  for (const input of delegationCreateInputs.slice(1)) {
+    expect(input.parentID).toBe(DELEGATION_PARENT)
+    expect(input.title).toBe("[quick] probe (@sisyphus-junior subagent)")
+    expect(input.model).toEqual({ id: "gpt-x", providerID: "openai", variant: "high" })
+    expect(input.permissions).toEqual(expectedTeamOnPermissions)
+  }
 }
 
 async function checkCategoryRouting(): Promise<void> {

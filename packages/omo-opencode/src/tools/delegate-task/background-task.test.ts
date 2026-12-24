@@ -8,6 +8,12 @@ const afterEachFn = bunTest.afterEach
 const { executeBackgroundTask } = require("./background-task")
 const { __setTimingConfig, __resetTimingConfig } = require("./timing")
 const { SessionCategoryRegistry } = require("../../shared/session-category-registry")
+const { TEAM_TOOL_DENYLIST } = require("../../shared/agent-tool-restrictions")
+
+const TEAM_ON_SESSION_PERMISSION = [
+  { permission: "question", action: "deny", pattern: "*" },
+  ...Object.keys(TEAM_TOOL_DENYLIST).map((permission: string) => ({ permission, action: "deny", pattern: "*" })),
+]
 
 describeFn("executeBackgroundTask output/session metadata compatibility", () => {
   beforeEachFn(() => {
@@ -248,6 +254,50 @@ describeFn("executeBackgroundTask output/session metadata compatibility", () => 
     //#then
     expectFn(launchCalls).toHaveLength(1)
     expectFn(launchCalls[0].sessionPermission).toEqual([{ permission: "question", action: "deny", pattern: "*" }])
+  })
+
+  testFn("carries the team tool denylist into the launch when team mode is on", async () => {
+    //#given - team mode enabled executor context should extend the launch permission
+    const launchCalls: Array<{ sessionPermission: unknown }> = []
+    const manager = {
+      launch: async (input: { sessionPermission: unknown }) => {
+        launchCalls.push(input)
+        return {
+          id: "bg_permission_team",
+          sessionId: "ses_permission_team_123",
+          description: "Permission session",
+          agent: "explore",
+          status: "running",
+        }
+      },
+      getTask: () => ({ sessionId: "ses_permission_team_123" }),
+    }
+
+    //#when
+    await executeBackgroundTask(
+      {
+        description: "Permission session",
+        prompt: "check",
+        run_in_background: true,
+        load_skills: [],
+      },
+      {
+        sessionID: "ses_parent",
+        callID: "call_4_team",
+        metadata: async () => {},
+        abort: new AbortController().signal,
+      },
+      { manager, teamModeEnabled: true },
+      { sessionID: "ses_parent", messageID: "msg_4_team" },
+      "explore",
+      undefined,
+      undefined,
+      undefined,
+    )
+
+    //#then - question deny first, then the 12 team tool denies in denylist order
+    expectFn(launchCalls).toHaveLength(1)
+    expectFn(launchCalls[0].sessionPermission).toEqual(TEAM_ON_SESSION_PERMISSION)
   })
 
   testFn("strips leading zwsp from agent name before launching background task", async () => {

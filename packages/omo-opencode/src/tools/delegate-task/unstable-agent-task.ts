@@ -8,7 +8,7 @@ import { formatDuration } from "./time-formatter"
 import { formatDetailedError } from "./error-formatting"
 import { getSessionTools } from "../../shared/session-tools-store"
 import { normalizeSDKResponse } from "../../shared"
-import { QUESTION_DENIED_SESSION_PERMISSION } from "../../shared/question-denied-session-permission"
+import { buildDelegationSessionPermission } from "../../shared/question-denied-session-permission"
 import { resolveMetadataModel } from "./resolve-metadata-model"
 import { buildTaskMetadataBlock } from "../../features/tool-metadata-store/task-metadata-contract"
 import { getPersistedBackgroundTaskDescription } from "./background-task-description"
@@ -23,7 +23,7 @@ export async function executeUnstableAgentTask(
   systemContent: string | undefined,
   actualModel: string | undefined,
 ): Promise<string> {
-  const { manager, client, syncPollTimeoutMs, sisyphusAgentConfig } = executorCtx
+  const { manager, client, syncPollTimeoutMs, sisyphusAgentConfig, teamModeEnabled } = executorCtx
   let cleanupReason: string | undefined
   let launchedTaskID: string | undefined
 
@@ -44,7 +44,7 @@ export async function executeUnstableAgentTask(
       skills: args.load_skills.length > 0 ? args.load_skills : undefined,
       skillContent: systemContent,
       category: args.category,
-      sessionPermission: QUESTION_DENIED_SESSION_PERMISSION,
+      sessionPermission: buildDelegationSessionPermission({ includeTeamToolDenylist: teamModeEnabled === true }),
     })
     launchedTaskID = task.id
 

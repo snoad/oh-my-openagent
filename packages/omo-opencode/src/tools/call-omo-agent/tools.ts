@@ -110,9 +110,11 @@ export function createCallOmoAgent(
   agentOverrides?: AgentOverrides,
   userCategories?: CategoriesConfig,
   modelFallbackControllerAccessor?: ModelFallbackControllerAccessor,
+  teamModeEnabled?: boolean,
 ): ToolDefinition {
   const agentDescriptions = ALLOWED_AGENTS.map((name) => `- ${name}: Specialized agent for ${name} tasks`).join("\n")
   const description = CALL_OMO_AGENT_DESCRIPTION.replace("{agents}", agentDescriptions)
+  const includeTeamToolDenylist = teamModeEnabled === true
 
   return tool({
     description,
@@ -163,7 +165,15 @@ export function createCallOmoAgent(
         if (args.session_id) {
           return `Error: session_id is not supported in background mode. Use run_in_background=false to continue an existing session.`
         }
-        return await executeBackground(args, toolCtx, backgroundManager, ctx.client, fallbackChain, resolvedModel)
+        return await executeBackground(
+          args,
+          toolCtx,
+          backgroundManager,
+          ctx.client,
+          fallbackChain,
+          resolvedModel,
+          includeTeamToolDenylist,
+        )
       }
 
       if (!args.session_id) {
@@ -178,6 +188,7 @@ export function createCallOmoAgent(
             fallbackChain,
             spawnReservation,
             resolvedModel,
+            includeTeamToolDenylist,
           )
         } catch (error) {
           spawnReservation?.rollback()
@@ -193,6 +204,7 @@ export function createCallOmoAgent(
         fallbackChain,
         undefined,
         resolvedModel,
+        includeTeamToolDenylist,
       )
     },
   })

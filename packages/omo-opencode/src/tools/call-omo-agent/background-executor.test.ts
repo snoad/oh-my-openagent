@@ -3,6 +3,12 @@ import { describe, test, expect, mock } from "bun:test"
 import type { BackgroundManager } from "../../features/background-agent"
 import type { PluginInput } from "@opencode-ai/plugin"
 import { executeBackground } from "./background-executor"
+import { TEAM_TOOL_DENYLIST } from "../../shared/agent-tool-restrictions"
+
+const TEAM_ON_SESSION_PERMISSION = [
+  { permission: "question", action: "deny", pattern: "*" },
+  ...Object.keys(TEAM_TOOL_DENYLIST).map((permission) => ({ permission, action: "deny", pattern: "*" })),
+]
 
 describe("executeBackground", () => {
   const launchMock = mock(
@@ -246,5 +252,49 @@ describe("executeBackground", () => {
     const launchArgs = latestCall[0]
     if (!launchArgs) throw new Error("Expected launch arguments")
     expect(launchArgs.agent).toBe("explore")
+  })
+
+  test("#given team mode off #when executeBackground launches #then the launch input denies question only", async () => {
+    //#given
+    launchMock.mockClear()
+    launchMock.mockResolvedValueOnce({
+      id: "test-task-id",
+      sessionId: "sub-session",
+      description: "Test task",
+      agent: "test-agent",
+      status: "pending",
+    })
+
+    //#when
+    await executeBackground(testArgs, testContext, mockManager, mockClient, undefined, undefined, false)
+
+    //#then
+    const latestCall = [...launchMock.mock.calls].pop()
+    if (!latestCall) throw new Error("Expected background manager launch to be called")
+    const launchArgs = latestCall[0] as Record<string, unknown> | undefined
+    if (!launchArgs) throw new Error("Expected launch arguments")
+    expect(launchArgs.sessionPermission).toEqual([{ permission: "question", action: "deny", pattern: "*" }])
+  })
+
+  test("#given team mode on #when executeBackground launches #then the launch input carries the team tool denylist", async () => {
+    //#given
+    launchMock.mockClear()
+    launchMock.mockResolvedValueOnce({
+      id: "test-task-id",
+      sessionId: "sub-session",
+      description: "Test task",
+      agent: "test-agent",
+      status: "pending",
+    })
+
+    //#when
+    await executeBackground(testArgs, testContext, mockManager, mockClient, undefined, undefined, true)
+
+    //#then - question deny first, then the 12 team tool denies in denylist order
+    const latestCall = [...launchMock.mock.calls].pop()
+    if (!latestCall) throw new Error("Expected background manager launch to be called")
+    const launchArgs = latestCall[0] as Record<string, unknown> | undefined
+    if (!launchArgs) throw new Error("Expected launch arguments")
+    expect(launchArgs.sessionPermission).toEqual(TEAM_ON_SESSION_PERMISSION)
   })
 })
