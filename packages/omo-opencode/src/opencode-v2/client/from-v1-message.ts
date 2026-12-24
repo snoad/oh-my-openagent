@@ -7,25 +7,19 @@ import type {
   V2UserFileAttachment,
 } from "./shape-codec-types"
 import { assistantTime } from "./to-v1-messages"
+import { inlineFileFromDataUrl } from "../hooks/media-part-codec"
 
 export function fromV1Message(message: V1MessageWithParts): V2MessageOut {
   return message.info.role === "user" ? fromV1User(message) : fromV1Assistant(message)
 }
-
 function fromV1User(message: V1MessageWithParts): V2MessageOut {
   const files: V2UserFileAttachment[] = []
   const agents: { name: string }[] = []
   const texts: string[] = []
   for (const part of message.parts) {
     if (part.type === "text") texts.push(part.text)
-    else if (part.type === "file") {
-      files.push({
-        data: "",
-        mime: part.mime,
-        source: { type: "uri", uri: part.url },
-        ...(part.filename ? { name: part.filename } : {}),
-      })
-    } else if (part.type === "agent") agents.push({ name: part.name })
+    else if (part.type === "file") files.push(fileAttachmentOf(part))
+    else if (part.type === "agent") agents.push({ name: part.name })
     else throw new Error(`fromV1Message: unknown V1 user message part type "${part.type}" (message ${message.info.id})`)
   }
   return {
@@ -35,6 +29,26 @@ function fromV1User(message: V1MessageWithParts): V2MessageOut {
     text: texts.join("\n"),
     files,
     ...(agents.length === 0 ? {} : { agents }),
+  }
+}
+
+// A `data:<mime>;base64,<data>` url parses back to an inline file; any other
+// url (including the legacy empty one) stays a uri reference.
+function fileAttachmentOf(part: FilePart): V2UserFileAttachment {
+  const inline = inlineFileFromDataUrl(part.url)
+  if (inline === undefined) {
+    return {
+      data: "",
+      mime: part.mime,
+      source: { type: "uri", uri: part.url },
+      ...(part.filename ? { name: part.filename } : {}),
+    }
+  }
+  return {
+    data: inline.data,
+    mime: inline.mime.length === 0 ? part.mime : inline.mime,
+    source: { type: "inline" },
+    ...(part.filename ? { name: part.filename } : {}),
   }
 }
 

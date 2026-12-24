@@ -2,8 +2,16 @@ import { fromV1Message } from "../client/from-v1-message"
 import type { V2MessageOut } from "../client/shape-codec-types"
 import type { V1MessageWithParts } from "../client/shape-codec-types"
 
-import { toolResultText } from "./context-tool-result-mirror"
+import { toolResultText, verbatimToolResult } from "./context-tool-result-mirror"
+import {
+  assistantHasInlineParts,
+  hostInlineResultIds,
+  inlineAssistantContent,
+  marksInlineResult,
+  plainAssistantContent,
+} from "./context-inline-result-writeback"
 import type { V2HookContextEvent, V2HookMessage } from "./context-message-codec"
+import { hookMediaPartFromFile, rebuiltInlineResultValue } from "./media-part-codec"
 
 // Id-keyed write-back of the V1 messages-transform output onto the OpenCode 2
 // context payload. The upstream bug class this module exists
@@ -26,18 +34,35 @@ export function writeBackMessages(event: V2HookContextEvent, v1Messages: V1Messa
     outById.set(message.id, message)
     if (message.type !== "assistant") continue
     for (const part of message.content) {
-      if (part.type === "tool") toolCallOwner.set(part.id, message.id)
+      // Inline result parts are results, not calls: they never anchor a
+      // tool message, so filtering their call drops the message with it.
+      if (part.type === "tool" && !marksInlineResult(part.native)) toolCallOwner.set(part.id, message.id)
     }
   }
   const consumedIds = new Set<string>()
+  const toolMessageIds = hostToolMessageIds(event)
   // Reverse walk so filtered messages splice out without shifting the keys of
   // the messages still to visit; keys, not positions, drive every decision.
   for (let index = event.messages.length - 1; index >= 0; index -= 1) {
     const message = event.messages[index]
     if (message === undefined) continue
-    if (!rewriteMessage(message, outById, toolCallOwner, consumedIds)) event.messages.splice(index, 1)
+    if (!rewriteMessage(message, outById, toolCallOwner, consumedIds, toolMessageIds)) event.messages.splice(index, 1)
   }
   insertAddedMessages(event, outMessages, consumedIds)
+}
+
+// Result ids carried by the host's idless tool messages; an id present here
+// has a result channel outside assistant content, so its call survives even
+// when the inline marker did not.
+function hostToolMessageIds(event: V2HookContextEvent): Set<string> {
+  const ids = new Set<string>()
+  for (const message of event.messages) {
+    if (typeof message.id === "string") continue
+    for (const part of message.content) {
+      if (part["type"] === "tool-result" && typeof part["id"] === "string") ids.add(part["id"])
+    }
+  }
+  return ids
 }
 
 // Added messages (no host counterpart) take the position they have in
@@ -66,13 +91,17 @@ function rewriteMessage(
   outById: Map<string, V2MessageOut>,
   toolCallOwner: Map<string, string>,
   consumedIds: Set<string>,
+  toolMessageIds: ReadonlySet<string>,
 ): boolean {
   const id = message.id
   if (typeof id === "string") {
     const out = outById.get(id)
     if (out === undefined) return false
     consumedIds.add(id)
-    message.content = out.type === "assistant" ? assistantHookContent(out) : userHookContent(out)
+    message.content =
+      out.type === "assistant"
+        ? assistantHookContent(out, hostInlineResultIds(message.content), toolMessageIds)
+        : userHookContent(out)
     return true
   }
   return rewriteToolMessage(message, outById, toolCallOwner, consumedIds)
@@ -110,20 +139,27 @@ function rewriteToolMessage(
 
 // Only a result whose text the V1 chain changed is written back; an unchanged
 // one keeps the host's own part, multi-item content, files and error payloads
-// included. A still-streaming V1 tool state never rewrites anything.
+// included. A still-streaming V1 tool state never rewrites anything. A
+// changed completed result is rebuilt as content: the changed text plus the
+// file items the state carried through attachments.
 function toolResultHookPart(
   original: Record<string, unknown>,
   toolPart: AssistantOutTool,
 ): Record<string, unknown> | undefined {
-  const mirrored = toolResultText(original)
   const state = toolPart.state
   if (state.status === "completed") {
     const text = firstTextOf(state.content)
-    return text === mirrored ? undefined : { ...original, result: { type: "text", value: text } }
+    const verbatim = verbatimToolResult(state.metadata, text)
+    if (verbatim !== undefined) return { ...original, result: verbatim }
+    if (text === toolResultText(original)) return undefined
+    const rebuilt = rebuiltInlineResultValue(state)
+    return rebuilt === undefined ? undefined : { ...original, result: rebuilt }
   }
   if (state.status === "error") {
     const message = state.error.message
-    return message === mirrored ? undefined : { ...original, result: { type: "error", value: message } }
+    const verbatim = verbatimToolResult(state.metadata, message)
+    if (verbatim !== undefined) return { ...original, result: verbatim }
+    return message === toolResultText(original) ? undefined : { ...original, result: { type: "error", value: message } }
   }
   return undefined
 }
@@ -136,42 +172,27 @@ function firstTextOf(content: ReadonlyArray<{ type: string; text?: string }>): s
 }
 
 function userHookContent(out: UserOut): Array<Record<string, unknown>> {
-  return [{ type: "text", text: out.text }]
-}
-
-function assistantHookContent(out: AssistantOut): Array<Record<string, unknown>> {
-  const content: Array<Record<string, unknown>> = []
-  for (const part of out.content) {
-    const native = part.native
-    const metadata = native === undefined ? {} : { providerMetadata: native }
-    if (part.type === "text") content.push({ type: "text", text: part.text, ...metadata })
-    else if (part.type === "reasoning") content.push({ type: "reasoning", text: part.text, ...metadata })
-    else if (part.type === "tool") {
-      content.push({
-        type: "tool-call",
-        id: part.id,
-        name: part.name,
-        input: toolCallInputOf(part),
-        providerExecuted: part.executed === true,
-        ...metadata,
-      })
-    }
+  const content: Array<Record<string, unknown>> = [{ type: "text", text: out.text }]
+  for (const [index, file] of out.files.entries()) {
+    const media = hookMediaPartFromFile(file, `${out.id}:file:${index}`)
+    if (media !== undefined) content.push(media)
   }
   return content
 }
 
-function toolCallInputOf(part: AssistantOutTool): unknown {
-  const input = part.state.input
-  if (typeof input !== "string") return input
-  try {
-    return JSON.parse(input) as unknown
-  } catch {
-    return input
-  }
+const NO_INLINE_IDS: ReadonlySet<string> = new Set()
+
+function assistantHookContent(
+  out: AssistantOut,
+  hostInlineIds: ReadonlySet<string>,
+  toolMessageIds: ReadonlySet<string>,
+): Array<Record<string, unknown>> {
+  if (!assistantHasInlineParts(out, hostInlineIds)) return plainAssistantContent(out)
+  return inlineAssistantContent(out, hostInlineIds, toolMessageIds)
 }
 
 function appendedHookMessage(message: V2MessageOut): V2HookMessage {
   return message.type === "assistant"
-    ? { id: message.id, role: "assistant", content: assistantHookContent(message) }
+    ? { id: message.id, role: "assistant", content: assistantHookContent(message, NO_INLINE_IDS, NO_INLINE_IDS) }
     : { id: message.id, role: "user", content: userHookContent(message) }
 }

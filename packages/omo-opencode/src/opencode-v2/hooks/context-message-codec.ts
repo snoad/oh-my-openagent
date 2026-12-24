@@ -1,6 +1,7 @@
 import type { SessionMessageInfo, SessionMessageNative } from "@opencode/client"
 
 import { mergeToolResults } from "./context-tool-result-mirror"
+import { hookMediaFileAttachments, inlineResultContentItems } from "./media-part-codec"
 
 // Local structural mirror of the OpenCode 2 `context` hook payload (2.4.1
 // node_modules/@opencode/plugin/dist/promise/session.d.ts SessionContext).
@@ -74,7 +75,7 @@ export function storageEntriesOf(event: V2HookContextEvent): SessionMessageInfo[
       continue
     }
     if (typeof message.id !== "string") continue
-    if (message.role === "user") entries.push(storageUserEntry(message))
+    if (message.role === "user") entries.push(storageUserEntry(message, event.sessionID))
     else if (message.role === "assistant") entries.push(storageAssistantEntry(message, event))
   }
   for (const entry of entries) {
@@ -83,9 +84,10 @@ export function storageEntriesOf(event: V2HookContextEvent): SessionMessageInfo[
   return entries
 }
 
-function storageUserEntry(message: V2HookMessage): SessionMessageInfo {
+function storageUserEntry(message: V2HookMessage, sessionID: string): SessionMessageInfo {
   const texts = message.content.filter((part) => part["type"] === "text").map((part) => String(part["text"] ?? ""))
-  return { id: message.id ?? "", type: "user", time: { created: 0 }, text: texts.join("\n"), files: [] }
+  const files = hookMediaFileAttachments(message.content, `${sessionID}:${message.id ?? ""}`)
+  return { id: message.id ?? "", type: "user", time: { created: 0 }, text: texts.join("\n"), files }
 }
 
 function storageAssistantEntry(message: V2HookMessage, event: V2HookContextEvent): AssistantEntry {
@@ -94,6 +96,7 @@ function storageAssistantEntry(message: V2HookMessage, event: V2HookContextEvent
     if (part["type"] === "text") content.push(textContent(part))
     else if (part["type"] === "reasoning") content.push(reasoningContent(part))
     else if (part["type"] === "tool-call") content.push(pendingToolContent(part))
+    else if (part["type"] === TOOL_RESULT_PART) content.push(inlineToolResultContent(part))
   }
   return {
     id: message.id ?? "",
@@ -102,6 +105,28 @@ function storageAssistantEntry(message: V2HookMessage, event: V2HookContextEvent
     model: { id: event.model.id, providerID: event.model.providerID },
     time: { created: 0 },
     content,
+  }
+}
+
+// A provider-executed tool-result part embedded in assistant content (no
+// standalone tool message). The verbatim result rides in `native` so the
+// write-back can emit it back byte-for-byte; the state mirror keeps the
+// model-visible text the v1 chain reads.
+function inlineToolResultContent(part: Record<string, unknown>): AssistantEntry["content"][number] {
+  const native: Record<string, unknown> = { v2InlineToolResult: true, v2Result: part["result"] }
+  return {
+    type: "tool",
+    id: String(part["id"] ?? ""),
+    name: String(part["name"] ?? ""),
+    executed: true,
+    native: native as SessionMessageNative,
+    state: {
+      status: "completed",
+      input: {},
+      content: inlineResultContentItems(part["result"]),
+      metadata: {},
+    },
+    time: { created: 0 },
   }
 }
 

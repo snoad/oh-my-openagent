@@ -1,6 +1,8 @@
 import type { SessionMessageInfo } from "@opencode/client"
 import type { FilePart, TextPart, ToolPart } from "@opencode-ai/sdk"
 import type { V1MessageInfo, V1MessageWithParts, V1Part, V2ContextInput } from "./shape-codec-types"
+import { inlineFileDataUrl } from "../hooks/media-part-codec"
+import { v1ToolAttachments } from "./tool-result-codecs"
 
 type V2UserEntry = Extract<SessionMessageInfo, { type: "user" }>
 type V2AssistantEntry = Extract<SessionMessageInfo, { type: "assistant" }>
@@ -62,7 +64,7 @@ function userFileParts(entry: V2UserEntry, context: V2ContextInput): FilePart[] 
     type: "file" as const,
     mime: file.mime,
     ...(file.name === undefined ? {} : { filename: file.name }),
-    url: file.source.type === "uri" ? file.source.uri : "",
+    url: file.source.type === "uri" ? file.source.uri : inlineFileDataUrl(file),
   }))
 }
 
@@ -148,7 +150,7 @@ function toolPart(part: V2ToolPart, entry: V2AssistantEntry, context: V2ContextI
     type: "tool",
     callID: part.id,
     tool: part.name,
-    state: toolState(part),
+    state: toolState(part, entry, context),
     ...(metadata === undefined ? {} : { metadata }),
   }
 }
@@ -161,7 +163,7 @@ function toolPartMetadata(part: V2ToolPart): Record<string, unknown> | undefined
   return Object.keys(metadata).length === 0 ? undefined : metadata
 }
 
-function toolState(part: V2ToolPart): ToolPart["state"] {
+function toolState(part: V2ToolPart, entry: V2AssistantEntry, context: V2ContextInput): ToolPart["state"] {
   const state = part.state
   const start = part.time.created
   const end = part.time.completed ?? part.time.ran ?? part.time.created
@@ -175,6 +177,7 @@ function toolState(part: V2ToolPart): ToolPart["state"] {
       output: joinedTextOutput(state.content),
       title: part.name,
       metadata: state.metadata ?? {},
+      ...v1ToolAttachments(part.id, entry.id, context.sessionID, state.content),
       time: { start, end },
     }
   }

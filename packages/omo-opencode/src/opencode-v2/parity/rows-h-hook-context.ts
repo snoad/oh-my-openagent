@@ -6,7 +6,8 @@ import { createFakeV2Context } from "./fake-v2-context"
 import { registerContextHookAdapter } from "../hooks/adapt-context-hook"
 import type { V2HookContextEvent } from "../hooks/context-message-codec"
 import type { V2Runtime } from "../runtime/stop-v2-runtime"
-import { defineGroup, type ParityRow, type ParityRowGroupItem } from "./rows"
+import { checkMediaRoundtrip, checkProviderResult } from "./rows-h-hook-context-fidelity"
+import { defineGroup, type IsRow, type ParityRow, type ParityRowGroupItem } from "./rows"
 
 // Wave-2 H-HOOK rows: the context hook adapter drives the three
 // V1 request transforms over the recorded host payload. The messages row is
@@ -25,8 +26,13 @@ type FixtureContextPayload = {
 
 const fixturePayloads: FixtureContextPayload[] = (hookContextFixture as { context: FixtureContextPayload[] }).context
 
-function row(suffix: string, title: string, check: () => void | Promise<void>): ParityRowGroupItem {
-  return { suffix, title, kind: "hermetic", is: ["IS-4"], wave: 2, status: "checked", check }
+function row(
+  suffix: string,
+  title: string,
+  check: () => void | Promise<void>,
+  is: IsRow[] = ["IS-4"],
+): ParityRowGroupItem {
+  return { suffix, title, kind: "hermetic", is, wave: 2, status: "checked", check }
 }
 
 async function fire(engine: Hooks, mutate?: (event: V2HookContextEvent) => void): Promise<V2HookContextEvent> {
@@ -149,5 +155,17 @@ export const hHookContextRows: ParityRow[] = defineGroup("H-HOOK", [
     "CHAT-PARAMS",
     "chat.params tuning and provider options land in event.options while a no-op handler changes nothing",
     () => checkChatParamsApplied().then(checkChatParamsNoop),
+  ),
+  row(
+    "MEDIA-ROUNDTRIP",
+    "a fired context event keeps base64 and url user media parts post-hook through the real runtime",
+    checkMediaRoundtrip,
+    ["IS-1", "IS-4"],
+  ),
+  row(
+    "PROVIDER-RESULT",
+    "a fired context event keeps the provider-executed tool-call flag and the verbatim inline result post-hook",
+    checkProviderResult,
+    ["IS-5", "IS-4"],
   ),
 ])

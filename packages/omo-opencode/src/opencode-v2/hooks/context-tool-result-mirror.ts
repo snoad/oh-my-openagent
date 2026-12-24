@@ -1,4 +1,6 @@
-import type { SessionMessageInfo, SessionMessageNative } from "@opencode/client"
+import type { JsonValue, SessionMessageInfo, SessionMessageNative } from "@opencode/client"
+
+import { inlineResultContentItems } from "./media-part-codec"
 
 // Tool-call and tool-result mirroring for the V1 message chain. The streaming
 // mirror stores a tool-call input as the JSON text pendingToolContent
@@ -65,23 +67,37 @@ function recordOf(value: unknown): Record<string, unknown> | undefined {
 // Tool states the V1 codecs understand: the OpenCode 2.4.1 completed and
 // error shapes. The error type mirrors the host payload's error.type when it
 // is a string and "unknown" otherwise, and to-v1-messages reads the message
-// back out of state.error.message.
+// back out of state.error.message. The completed content keeps every file
+// item of the result (text items only feed the joined output), and the
+// verbatim host result rides in the state metadata so the write-back can
+// restore it byte-for-byte; the hook payload result arrives as parsed JSON,
+// so the JsonValue cast matches the storage metadata map.
 function toolResultState(tool: AssistantToolContent, result: Record<string, unknown>): AssistantToolContent["state"] {
   const value = result["result"]
   const record = recordOf(value)
+  const metadata = { v2Result: value as JsonValue }
   if (isErrorResult(result, record)) {
     return {
       status: "error",
       input: readToolInput(tool.state),
       error: { type: errorTypeOf(record), message: toolResultText(result) },
+      metadata,
     }
   }
   return {
     status: "completed",
     input: readToolInput(tool.state),
-    content: [{ type: "text", text: toolResultText(result) }],
-    metadata: {},
+    content: inlineResultContentItems(value),
+    metadata,
   }
+}
+
+// The stashed host result while its rendered text still matches the text the
+// V1 chain produced; undefined once the chain changed it (or no stash).
+export function verbatimToolResult(metadata: Record<string, unknown> | undefined, text: string): unknown {
+  const stash = metadata?.["v2Result"]
+  if (stash === undefined || stash === null) return undefined
+  return toolResultText({ result: stash }) === text ? stash : undefined
 }
 
 function isErrorResult(result: Record<string, unknown>, record: Record<string, unknown> | undefined): boolean {

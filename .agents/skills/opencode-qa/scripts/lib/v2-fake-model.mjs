@@ -9,9 +9,17 @@
 // context-hook effects against the exact payloads the host sent.
 //
 // A scenario is a JSON file: { "steps": [ { "text": "..." } |
-// { "tool_call": { "name": "...", "arguments": { ... } } } ] }. Steps are
-// consumed in order by MAIN conversation requests only (a request whose body
-// carries a non-empty tools array; auxiliary requests such as title or
+// { "tool_call": { "name": "...", "arguments": { ... } } } ] }. A tool_call
+// step may also carry the optional provider-executed probe knob
+// { "provider_executed": true, "call_id": "<stable-id>" }: both fields are
+// emitted verbatim onto the Responses function_call items (added + done) so
+// a probe can test whether the host derives providerExecuted from the
+// stream. A { "provider_item": { ...raw item... } } step emits one raw
+// Responses output item verbatim (added + done) - the probe lane for
+// provider-executed item types such as web_search_call. Both lanes are
+// opt-in: default behavior is unchanged when absent. Steps
+// are consumed in order by MAIN conversation requests only (a request whose
+// body carries a non-empty tools array; auxiliary requests such as title or
 // instruction generation come without tools and get a canned short text).
 // After the steps run out the last step repeats, keeping re-runs total.
 //
@@ -109,24 +117,46 @@ function sendResponsesText(res, model, text) {
   sendSse(res, events)
 }
 
-function sendResponsesToolCall(res, model, name, argsObj) {
+function sendResponsesToolCall(res, model, name, argsObj, providerExecuted, callId) {
   const id = `resp_${mainRequestCount}`
   const fcId = `fc_${mainRequestCount}`
-  const callId = `call_${mainRequestCount}`
+  const call = callId ?? `call_${mainRequestCount}`
   const argsStr = JSON.stringify(argsObj)
+  const probe = providerExecuted === true ? { provider_executed: true } : {}
+  const item = {
+    type: "function_call",
+    id: fcId,
+    call_id: call,
+    name,
+    arguments: "",
+    ...probe,
+  }
+  const itemDone = {
+    type: "function_call",
+    id: fcId,
+    call_id: call,
+    name,
+    arguments: argsStr,
+    status: "completed",
+    ...probe,
+  }
   const events = [
     { type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model } },
-    {
-      type: "response.output_item.added",
-      output_index: 0,
-      item: { type: "function_call", id: fcId, call_id: callId, name, arguments: "" },
-    },
+    { type: "response.output_item.added", output_index: 0, item },
     { type: "response.function_call_arguments.delta", item_id: fcId, output_index: 0, delta: argsStr },
-    {
-      type: "response.output_item.done",
-      output_index: 0,
-      item: { type: "function_call", id: fcId, call_id: callId, name, arguments: argsStr, status: "completed" },
-    },
+    { type: "response.output_item.done", output_index: 0, item: itemDone },
+    { type: "response.completed", response: { usage: usage() } },
+  ]
+  sendSse(res, events)
+}
+
+function sendResponsesRawItem(res, model, rawItem) {
+  const id = `resp_${mainRequestCount}`
+  const item = { status: "completed", ...rawItem }
+  const events = [
+    { type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model } },
+    { type: "response.output_item.added", output_index: 0, item },
+    { type: "response.output_item.done", output_index: 0, item },
     { type: "response.completed", response: { usage: usage() } },
   ]
   sendSse(res, events)
@@ -313,8 +343,19 @@ const server = http.createServer(async (req, res) => {
   const step = isMain ? nextStep() : { text: "oqa-fake-aux" }
 
   if (isResponses) {
+    if (step.provider_item) {
+      sendResponsesRawItem(res, model, step.provider_item)
+      return
+    }
     if (step.tool_call) {
-      sendResponsesToolCall(res, model, step.tool_call.name, step.tool_call.arguments)
+      sendResponsesToolCall(
+        res,
+        model,
+        step.tool_call.name,
+        step.tool_call.arguments,
+        step.tool_call.provider_executed,
+        step.tool_call.call_id,
+      )
     } else {
       sendResponsesText(res, model, step.text)
     }

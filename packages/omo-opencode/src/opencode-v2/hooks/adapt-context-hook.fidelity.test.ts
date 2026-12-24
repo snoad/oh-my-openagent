@@ -29,6 +29,9 @@ const MULTI_CONTENT_RESULT = {
   ],
 }
 
+const JSON_RESULT = { type: "json", value: { x: 1 } }
+const UNKNOWN_SHAPE_RESULT = { type: "carrier-pigeon", value: { digest: "x" } }
+
 function passthroughEngine(): Hooks {
   return { "experimental.chat.messages.transform": async () => {} }
 }
@@ -77,6 +80,9 @@ describe("registerContextHookAdapter request fidelity", () => {
       { name: "fixture text result", result: fixtureResultValue() },
       { name: "multi-item content result", result: MULTI_CONTENT_RESULT },
       { name: "vetoed error result", result: VETO_ERROR_RESULT },
+      { name: "json result", result: JSON_RESULT },
+      { name: "scalar result", result: 42 },
+      { name: "unknown-shape result", result: UNKNOWN_SHAPE_RESULT },
     ]
     const rewritten: string[] = []
     for (const shape of shapes) {
@@ -129,11 +135,24 @@ describe("registerContextHookAdapter request fidelity", () => {
     // then
     expect(stateRecordOf(captured[0])["status"]).toBe("completed")
     expect(stateRecordOf(captured[0])["output"]).toBe("first")
+    expect(stateRecordOf(captured[0])["metadata"]).toEqual({ v2Result: MULTI_CONTENT_RESULT })
+    expect(stateRecordOf(captured[0])["attachments"]).toEqual([
+      {
+        id: "call_1:attachment:0",
+        sessionID: contentEvent.sessionID,
+        messageID: contentEvent.messages[1]?.id,
+        type: "file",
+        mime: "image/png",
+        filename: "shot.png",
+        url: "data:image/png;base64,AAAA",
+      },
+    ])
   })
 
   it("rewrites a tool result only when the V1 chain changed its text", async () => {
-    // given: a completed result whose output the V1 chain rewrote
+    // given: a completed multi-item result whose output the V1 chain rewrote
     const rewriteEvent = fixtureEvent()
+    toolResultPartOf(rewriteEvent)["result"] = structuredClone(MULTI_CONTENT_RESULT)
     const rewriteEngine: Hooks = {
       "experimental.chat.messages.transform": async (_input, output) => {
         const tool = output.messages[1]?.parts.find((part): part is ToolPart => part.type === "tool")
@@ -147,8 +166,14 @@ describe("registerContextHookAdapter request fidelity", () => {
     // when
     await fireContextHook(rewriteEvent, rewriteEngine)
 
-    // then
-    expect(rewriteEvent.messages[2]?.content[0]?.["result"]).toEqual({ type: "text", value: "rewritten output" })
+    // then: the rebuild keeps the changed text and the file items of the result
+    expect(rewriteEvent.messages[2]?.content[0]?.["result"]).toEqual({
+      type: "content",
+      value: [
+        { type: "text", text: "rewritten output" },
+        { type: "file", mime: "image/png", name: "shot.png", uri: "data:image/png;base64,AAAA" },
+      ],
+    })
 
     // given: an errored result whose error the V1 chain rewrote
     const errorEvent = fixtureEvent()

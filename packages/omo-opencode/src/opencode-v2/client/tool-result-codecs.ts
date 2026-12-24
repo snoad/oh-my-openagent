@@ -1,3 +1,4 @@
+import type { FilePart } from "@opencode-ai/sdk"
 import type { V1ToolResult, V2ToolContentOut, V2ToolResultInput } from "./shape-codec-types"
 
 export function toV1ToolResult(result: V2ToolResultInput): V1ToolResult {
@@ -8,6 +9,30 @@ export function toV1ToolResult(result: V2ToolResultInput): V1ToolResult {
     output: lines.join("\n"),
     ...(result.metadata === undefined ? {} : { metadata: result.metadata }),
   }
+}
+
+// File items of a completed V2 tool state map onto the V1 attachments
+// channel (url = uri, filename = name); the joined output stays text-only.
+export function v1ToolAttachments(
+  toolId: string,
+  messageID: string,
+  sessionID: string,
+  content: ReadonlyArray<V2ToolContentOut>,
+): { attachments?: FilePart[] } {
+  const attachments: FilePart[] = []
+  for (const item of content) {
+    if (item.type !== "file") continue
+    attachments.push({
+      id: `${toolId}:attachment:${attachments.length}`,
+      sessionID,
+      messageID,
+      type: "file",
+      mime: item.mime,
+      ...(item.name ? { filename: item.name } : {}),
+      url: item.uri,
+    })
+  }
+  return attachments.length === 0 ? {} : { attachments }
 }
 
 function fileLine(item: Extract<V2ToolContentOut, { type: "file" }>): string {
