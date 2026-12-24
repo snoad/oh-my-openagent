@@ -2,7 +2,7 @@ import { fromV1Message } from "../client/from-v1-message"
 import type { V2MessageOut } from "../client/shape-codec-types"
 import type { V1MessageWithParts } from "../client/shape-codec-types"
 
-import { toolResultText } from "./context-tool-result-mirror"
+import { toolResultText, verbatimToolResult } from "./context-tool-result-mirror"
 import {
   assistantHasInlineParts,
   hostInlineResultIds,
@@ -11,7 +11,7 @@ import {
   plainAssistantContent,
 } from "./context-inline-result-writeback"
 import type { V2HookContextEvent, V2HookMessage } from "./context-message-codec"
-import { hookMediaPartFromFile } from "./media-part-codec"
+import { hookMediaPartFromFile, rebuiltInlineResultValue } from "./media-part-codec"
 
 // Id-keyed write-back of the V1 messages-transform output onto the OpenCode 2
 // context payload. The upstream bug class this module exists
@@ -139,20 +139,27 @@ function rewriteToolMessage(
 
 // Only a result whose text the V1 chain changed is written back; an unchanged
 // one keeps the host's own part, multi-item content, files and error payloads
-// included. A still-streaming V1 tool state never rewrites anything.
+// included. A still-streaming V1 tool state never rewrites anything. A
+// changed completed result is rebuilt as content: the changed text plus the
+// file items the state carried through attachments.
 function toolResultHookPart(
   original: Record<string, unknown>,
   toolPart: AssistantOutTool,
 ): Record<string, unknown> | undefined {
-  const mirrored = toolResultText(original)
   const state = toolPart.state
   if (state.status === "completed") {
     const text = firstTextOf(state.content)
-    return text === mirrored ? undefined : { ...original, result: { type: "text", value: text } }
+    const verbatim = verbatimToolResult(state.metadata, text)
+    if (verbatim !== undefined) return { ...original, result: verbatim }
+    if (text === toolResultText(original)) return undefined
+    const rebuilt = rebuiltInlineResultValue(state)
+    return rebuilt === undefined ? undefined : { ...original, result: rebuilt }
   }
   if (state.status === "error") {
     const message = state.error.message
-    return message === mirrored ? undefined : { ...original, result: { type: "error", value: message } }
+    const verbatim = verbatimToolResult(state.metadata, message)
+    if (verbatim !== undefined) return { ...original, result: verbatim }
+    return message === toolResultText(original) ? undefined : { ...original, result: { type: "error", value: message } }
   }
   return undefined
 }

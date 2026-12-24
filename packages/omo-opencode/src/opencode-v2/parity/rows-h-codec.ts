@@ -1,5 +1,6 @@
 import { expect } from "./bun-test-shim"
 
+import type { ToolPart } from "@opencode-ai/sdk"
 import type { SessionMessageInfo } from "@opencode/client"
 import contextAFixture from "./fixtures/host-2.4.1/context-a.json"
 import {
@@ -60,11 +61,89 @@ function checkToolResultCodec(): void {
     metadata: { truncated: false },
   })
   expect(result).toEqual({ output: "a\nb", metadata: { truncated: false } })
+  const withFile = toV1ToolResult({
+    content: [
+      { type: "text", text: "a" },
+      { type: "file", uri: "file:///x.png", mime: "image/png", name: "x.png" },
+    ],
+    metadata: { v2Result: { type: "text", value: "a" } },
+  })
+  expect(withFile).toEqual({
+    output: "a\n[file x.png image/png file:///x.png]",
+    metadata: { v2Result: { type: "text", value: "a" } },
+  })
 }
 
 function checkToolOutputCodec(): void {
   expect(fromV1ToolOutput("hello v2 capture")).toEqual([{ type: "text", text: "hello v2 capture" }])
   expect(fromV1ToolOutput("x").length).toBe(1)
+  const messages = toV1Messages({ sessionID: SESSION_ID, data: [toolAttachmentEntry()] })
+  const tool = messages[0].parts.find((part): part is ToolPart => part.type === "tool")
+  expect(tool?.state).toEqual({
+    status: "completed",
+    input: {},
+    output: "a",
+    title: "read",
+    metadata: { v2Result: { type: "text", value: "a" } },
+    attachments: [
+      {
+        id: "call_1:attachment:0",
+        sessionID: SESSION_ID,
+        messageID: "msg_codec_tool_attach",
+        type: "file",
+        mime: "image/png",
+        filename: "x.png",
+        url: "file:///x.png",
+      },
+    ],
+    time: { start: 0, end: 0 },
+  })
+  const roundTrip = fromV1Message(messages[0])
+  if (roundTrip.type !== "assistant") throw new Error("expected an assistant message")
+  expect(roundTrip.content[0]).toEqual({
+    type: "tool",
+    id: "call_1",
+    name: "read",
+    executed: true,
+    state: {
+      status: "completed",
+      input: {},
+      content: [
+        { type: "text", text: "a" },
+        { type: "file", uri: "file:///x.png", mime: "image/png", name: "x.png" },
+      ],
+      metadata: { v2Result: { type: "text", value: "a" } },
+    },
+    time: { created: 0, completed: 0 },
+  })
+}
+
+function toolAttachmentEntry(): SessionMessageInfo {
+  return {
+    id: "msg_codec_tool_attach",
+    type: "assistant",
+    agent: "build",
+    model: { id: "gpt-fake", providerID: "openai" },
+    time: { created: 0 },
+    content: [
+      {
+        type: "tool",
+        id: "call_1",
+        name: "read",
+        executed: true,
+        state: {
+          status: "completed",
+          input: {},
+          content: [
+            { type: "text", text: "a" },
+            { type: "file", uri: "file:///x.png", mime: "image/png", name: "x.png" },
+          ],
+          metadata: { v2Result: { type: "text", value: "a" } },
+        },
+        time: { created: 0 },
+      },
+    ],
+  }
 }
 
 export const hCodecRows: ParityRow[] = defineGroup("H-CODEC", [
@@ -97,7 +176,8 @@ export const hCodecRows: ParityRow[] = defineGroup("H-CODEC", [
   },
   {
     suffix: "TOOL-RESULT",
-    title: "the tool result codec joins V2 tool contents into the single V1 output string with metadata",
+    title:
+      "the tool result codec joins V2 tool contents into the single V1 output string, rendering file items and passing metadata through",
     kind: "hermetic",
     is: ["IS-4", "IS-8"],
     wave: 1,
@@ -106,7 +186,8 @@ export const hCodecRows: ParityRow[] = defineGroup("H-CODEC", [
   },
   {
     suffix: "TOOL-OUTPUT",
-    title: "the tool output codec wraps a V1 output string into the single-element V2 text content list",
+    title:
+      "the tool output codec wraps a V1 output string and maps completed-state file items onto the V1 attachments channel and back",
     kind: "hermetic",
     is: ["IS-4", "IS-8"],
     wave: 1,
