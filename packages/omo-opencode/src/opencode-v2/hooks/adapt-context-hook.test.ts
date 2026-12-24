@@ -48,6 +48,41 @@ describe("registerContextHookAdapter", () => {
     expect(mapEqual(partsByMessageKey(fixtureEvent()), partsByMessageKey(event))).toBe(true)
   })
 
+  it("round-trips an inline assistant tool-result part verbatim", async () => {
+    // given
+    const event = fixtureEvent()
+    const assistant = event.messages[1]
+    if (assistant === undefined) throw new Error("fixture assistant message missing")
+    const inline = {
+      type: "tool-result",
+      id: "call_1",
+      name: "read",
+      result: {
+        type: "content",
+        value: [
+          { type: "text", text: "body" },
+          { type: "file", uri: "file:///x.png", mime: "image/png", name: "x.png" },
+        ],
+      },
+    }
+    assistant.content = [{ type: "tool-call", id: "call_1", name: "read", input: { path: "x" } }, inline]
+    const before = partsByMessageKey(event)
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": async () => {},
+    }
+
+    // when
+    await fireContextHook(event, engine)
+
+    // then
+    const content = event.messages[1]?.content ?? []
+    expect(content[1]).toEqual(inline)
+    const callIds = content.filter((part) => part["type"] === "tool-call").map((part) => String(part["id"]))
+    expect(content.filter((part) => part["type"] === "tool-result").every((part) => callIds.includes(String(part["id"]))))
+      .toBe(true)
+    expect(mapEqual(before, partsByMessageKey(event))).toBe(true)
+  })
+
   it("round-trips an inline user attachment media part, normalizing text before media", async () => {
     // given
     const event = fixtureEvent()

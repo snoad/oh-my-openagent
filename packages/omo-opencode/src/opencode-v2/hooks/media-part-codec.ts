@@ -1,4 +1,4 @@
-import type { V2UserFileAttachment } from "../client/shape-codec-types"
+import type { V2ToolStateOut, V2UserFileAttachment } from "../client/shape-codec-types"
 
 // Media part <-> storage file mapping for the OpenCode 2 context round trip.
 // The hook payload carries user attachments as `media` content parts whose
@@ -121,4 +121,67 @@ export function inlineFileFromDataUrl(url: string): { data: string; mime: string
   const data = payload.slice(separator + 1)
   const mime = header.endsWith(BASE64_SUFFIX) ? header.slice(0, -BASE64_SUFFIX.length) : header
   return { data, mime }
+}
+
+export type InlineResultContentItem =
+  | { type: "text"; text: string }
+  | { type: "file"; uri: string; mime: string; name?: string }
+
+const warnedRebuiltKeys = new Set<string>()
+
+// A v1 transform rebuilt an inline tool-result part (state text only, native
+// dropped), so the verbatim payload is gone. Logs once per key, metadata
+// only: message id, tool id, never the result bytes.
+export function warnInlineResultRebuiltOnce(key: string, detail: string): void {
+  if (warnedRebuiltKeys.has(key)) return
+  warnedRebuiltKeys.add(key)
+  console.warn(`[opencode-v2] inline tool result rebuilt from tool state without native payload: ${detail}`)
+}
+
+// Hook tool-result `result` union -> storage completed-state content items.
+// Every unknown shape renders as text instead of throwing; nothing is lost
+// to a crash and the item shapes stay inside ToolContent. The completed
+// state requires at least one item, so an empty result renders as empty text.
+export function inlineResultContentItems(result: unknown): [InlineResultContentItem, ...InlineResultContentItem[]] {
+  const items = collectInlineResultItems(result)
+  return items.length === 0 ? [{ type: "text", text: "" }] : (items as [InlineResultContentItem, ...InlineResultContentItem[]])
+}
+
+function collectInlineResultItems(result: unknown): InlineResultContentItem[] {
+  if (result === null || result === undefined) return []
+  if (typeof result !== "object") return [{ type: "text", text: JSON.stringify(result) }]
+  const record = result as Record<string, unknown>
+  if (record["type"] === "content" && Array.isArray(record["value"])) {
+    return record["value"].flatMap((item) => inlineResultItemOf(item))
+  }
+  if (record["type"] === "text") return [{ type: "text", text: String(record["value"] ?? "") }]
+  if (record["type"] === "json") return [{ type: "text", text: JSON.stringify(record["value"]) }]
+  if (record["type"] === "error") return [{ type: "text", text: String(record["value"] ?? "") }]
+  return [{ type: "text", text: JSON.stringify(record["value"] ?? record) }]
+}
+
+function inlineResultItemOf(item: unknown): InlineResultContentItem[] {
+  if (item === null || typeof item !== "object") return [{ type: "text", text: JSON.stringify(item) }]
+  const record = item as Record<string, unknown>
+  if (record["type"] === "text") return [{ type: "text", text: String(record["text"] ?? "") }]
+  if (record["type"] === "file") {
+    const name = record["name"]
+    return [
+      {
+        type: "file",
+        uri: String(record["uri"] ?? ""),
+        mime: String(record["mime"] ?? ""),
+        ...(typeof name === "string" && name.length > 0 ? { name } : {}),
+      },
+    ]
+  }
+  return [{ type: "text", text: JSON.stringify(record) }]
+}
+
+// Fallback result payload for an inline tool-result whose native marker was
+// stripped by a v1 transform: rebuilt from the completed tool state's content
+// (text items, then file items). Non-completed states have no result to rebuild.
+export function rebuiltInlineResultValue(state: V2ToolStateOut): { type: "content"; value: InlineResultContentItem[] } | undefined {
+  if (state.status !== "completed") return undefined
+  return { type: "content", value: state.content.flatMap((item) => inlineResultItemOf(item)) }
 }
