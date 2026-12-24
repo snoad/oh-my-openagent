@@ -1,6 +1,7 @@
 import type { SessionMessageInfo, SessionMessageNative } from "@opencode/client"
 
 import { mergeToolResults } from "./context-tool-result-mirror"
+import { hookMediaFileAttachments } from "./media-part-codec"
 
 // Local structural mirror of the OpenCode 2 `context` hook payload (2.4.1
 // node_modules/@opencode/plugin/dist/promise/session.d.ts SessionContext).
@@ -74,7 +75,7 @@ export function storageEntriesOf(event: V2HookContextEvent): SessionMessageInfo[
       continue
     }
     if (typeof message.id !== "string") continue
-    if (message.role === "user") entries.push(storageUserEntry(message))
+    if (message.role === "user") entries.push(storageUserEntry(message, event.sessionID))
     else if (message.role === "assistant") entries.push(storageAssistantEntry(message, event))
   }
   for (const entry of entries) {
@@ -83,9 +84,10 @@ export function storageEntriesOf(event: V2HookContextEvent): SessionMessageInfo[
   return entries
 }
 
-function storageUserEntry(message: V2HookMessage): SessionMessageInfo {
+function storageUserEntry(message: V2HookMessage, sessionID: string): SessionMessageInfo {
   const texts = message.content.filter((part) => part["type"] === "text").map((part) => String(part["text"] ?? ""))
-  return { id: message.id ?? "", type: "user", time: { created: 0 }, text: texts.join("\n"), files: [] }
+  const files = hookMediaFileAttachments(message.content, `${sessionID}:${message.id ?? ""}`)
+  return { id: message.id ?? "", type: "user", time: { created: 0 }, text: texts.join("\n"), files }
 }
 
 function storageAssistantEntry(message: V2HookMessage, event: V2HookContextEvent): AssistantEntry {

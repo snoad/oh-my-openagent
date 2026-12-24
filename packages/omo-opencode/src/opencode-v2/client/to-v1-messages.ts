@@ -1,6 +1,7 @@
 import type { SessionMessageInfo } from "@opencode/client"
 import type { FilePart, TextPart, ToolPart } from "@opencode-ai/sdk"
 import type { V1MessageInfo, V1MessageWithParts, V1Part, V2ContextInput } from "./shape-codec-types"
+import { inlineFileDataUrl } from "../hooks/media-part-codec"
 
 type V2UserEntry = Extract<SessionMessageInfo, { type: "user" }>
 type V2AssistantEntry = Extract<SessionMessageInfo, { type: "assistant" }>
@@ -62,7 +63,7 @@ function userFileParts(entry: V2UserEntry, context: V2ContextInput): FilePart[] 
     type: "file" as const,
     mime: file.mime,
     ...(file.name === undefined ? {} : { filename: file.name }),
-    url: file.source.type === "uri" ? file.source.uri : "",
+    url: file.source.type === "uri" ? file.source.uri : inlineFileDataUrl(file),
   }))
 }
 

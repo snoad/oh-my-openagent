@@ -224,6 +224,78 @@ describe("toV1Messages", () => {
   })
 })
 
+describe("user file parts", () => {
+  type UserFiles = SessionMessageInfo extends { type: "user"; files?: infer F } ? F : never
+
+  const userEntry = (files: NonNullable<UserFiles>): SessionMessageInfo =>
+    ({
+      id: "msg_file_user",
+      type: "user",
+      time: { created: 1 },
+      text: "see this",
+      files,
+    }) as SessionMessageInfo
+
+  it("maps an inline storage file to a base64 data url file part", () => {
+    // given
+    const entry = userEntry([{ data: "aGk=", mime: "image/png", source: { type: "inline" } }])
+
+    // when
+    const messages = toV1Messages({ sessionID: SESSION_ID, messages: [entry] })
+
+    // then
+    const filePart = messages[0]?.parts[1]
+    expect(filePart?.type).toBe("file")
+    expect(filePart?.id).toBe("msg_file_user:file:0")
+    expect(filePart?.messageID).toBe("msg_file_user")
+    expect(filePart).toMatchObject({ mime: "image/png", url: "data:image/png;base64,aGk=" })
+    expect(filePart).not.toHaveProperty("filename")
+  })
+
+  it("maps a uri storage file to its url and name verbatim", () => {
+    // given
+    const entry = userEntry([
+      { data: "", mime: "image/png", source: { type: "uri", uri: "file:///tmp/shot.png" }, name: "shot.png" },
+    ])
+
+    // when
+    const messages = toV1Messages({ sessionID: SESSION_ID, messages: [entry] })
+
+    // then
+    expect(messages[0]?.parts[1]).toMatchObject({
+      mime: "image/png",
+      url: "file:///tmp/shot.png",
+      filename: "shot.png",
+    })
+  })
+
+  it("round-trips an inline storage file through the codec pair byte-identically", () => {
+    // given
+    const entry = userEntry([{ data: "aGk=", mime: "image/png", source: { type: "inline" } }])
+
+    // when
+    const [message] = toV1Messages({ sessionID: SESSION_ID, messages: [entry] })
+    const roundTripped = message === undefined ? undefined : fromV1Message(message)
+
+    // then
+    expect(roundTripped).toEqual(entry)
+  })
+
+  it("round-trips a ~1MB inline attachment within the default timeout", () => {
+    // given: about 1MB of base64 payload (about 1.05MB decoded)
+    const data = "A".repeat(1_400_000)
+    const entry = userEntry([{ data, mime: "application/octet-stream", source: { type: "inline" } }])
+
+    // when
+    const [message] = toV1Messages({ sessionID: SESSION_ID, messages: [entry] })
+    const roundTripped = message === undefined ? undefined : fromV1Message(message)
+
+    // then
+    const file = (roundTripped as { files: { data: string }[] } | undefined)?.files[0]
+    expect(file?.data).toBe(data)
+  })
+})
+
 describe("fromV1Message round trip", () => {
   for (const [name, entries] of [
     ["context-a", contextA],

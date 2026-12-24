@@ -4,6 +4,7 @@ import type { V1MessageWithParts } from "../client/shape-codec-types"
 
 import { toolResultText } from "./context-tool-result-mirror"
 import type { V2HookContextEvent, V2HookMessage } from "./context-message-codec"
+import { hookMediaPartFromFile } from "./media-part-codec"
 
 // Id-keyed write-back of the V1 messages-transform output onto the OpenCode 2
 // context payload. The upstream bug class this module exists
@@ -136,7 +137,12 @@ function firstTextOf(content: ReadonlyArray<{ type: string; text?: string }>): s
 }
 
 function userHookContent(out: UserOut): Array<Record<string, unknown>> {
-  return [{ type: "text", text: out.text }]
+  const content: Array<Record<string, unknown>> = [{ type: "text", text: out.text }]
+  for (const [index, file] of out.files.entries()) {
+    const media = hookMediaPartFromFile(file, `${out.id}:file:${index}`)
+    if (media !== undefined) content.push(media)
+  }
+  return content
 }
 
 function assistantHookContent(out: AssistantOut): Array<Record<string, unknown>> {

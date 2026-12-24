@@ -48,6 +48,102 @@ describe("registerContextHookAdapter", () => {
     expect(mapEqual(partsByMessageKey(fixtureEvent()), partsByMessageKey(event))).toBe(true)
   })
 
+  it("round-trips an inline user attachment media part, normalizing text before media", async () => {
+    // given
+    const event = fixtureEvent()
+    const user = event.messages[0]
+    if (user === undefined) throw new Error("fixture user message missing")
+    const mediaPart = { type: "media", media: { source: { type: "base64", data: "aGk=", mediaType: "image/png" } } }
+    const textPart = { type: "text", text: "see this" }
+    user.content = [mediaPart, textPart]
+    // The write-back emits the text part first, so the keyed snapshot takes
+    // that accepted normalization; mapEqual proves every part survives keyed
+    // by message id, in no other order.
+    const normalized = structuredClone(event)
+    normalized.messages[0]?.content.reverse()
+    const before = partsByMessageKey(normalized)
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": async () => {},
+    }
+
+    // when
+    await fireContextHook(event, engine)
+
+    // then
+    expect(event.messages[0]?.content).toEqual([textPart, mediaPart])
+    expect(mapEqual(before, partsByMessageKey(event))).toBe(true)
+  })
+
+  it("round-trips a url-source user attachment media part verbatim", async () => {
+    // given
+    const event = fixtureEvent()
+    const user = event.messages[0]
+    if (user === undefined) throw new Error("fixture user message missing")
+    const mediaPart = {
+      type: "media",
+      media: { source: { type: "url", url: "file:///tmp/shot.png", mediaType: "image/png" } },
+    }
+    const textPart = { type: "text", text: "see this" }
+    user.content = [textPart, mediaPart]
+    const before = partsByMessageKey(event)
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": async () => {},
+    }
+
+    // when
+    await fireContextHook(event, engine)
+
+    // then
+    expect(event.messages[0]?.content).toEqual([textPart, mediaPart])
+    expect(mapEqual(before, partsByMessageKey(event))).toBe(true)
+  })
+
+  it("drops unsupported and empty media parts with metadata-only logs and never throws", async () => {
+    // given
+    const event = fixtureEvent()
+    const user = event.messages[0]
+    if (user === undefined) throw new Error("fixture user message missing")
+    user.id = "msg_media_adversarial"
+    user.content = [
+      { type: "media", media: { source: { type: "ref", provider: "openai", id: "asset_1", mediaType: "image/png" } } },
+      { type: "media", media: { source: { type: "carrier-pigeon" } } },
+      { type: "media", media: { source: { type: "base64", data: "" } } },
+      { type: "media", media: { source: { type: "url", url: "file:///tmp/no-mime.png" } } },
+      { type: "media", media: { source: { type: "base64", data: "aGk=", mediaType: "image/png" } } },
+      { type: "text", text: "still here" },
+    ]
+    const warns: string[] = []
+    const originalWarn = console.warn
+    console.warn = (message: string) => {
+      warns.push(message)
+    }
+    const engine: Hooks = {
+      "experimental.chat.messages.transform": async () => {},
+    }
+
+    try {
+      // when
+      await fireContextHook(event, engine)
+    } finally {
+      console.warn = originalWarn
+    }
+
+    // then: ref and unknown sources drop (one metadata line per message id),
+    // the empty inline stub skips with its own line, the url part (absent
+    // mediaType) and the non-empty inline part survive.
+    expect(event.messages[0]?.content).toEqual([
+      { type: "text", text: "still here" },
+      { type: "media", media: { source: { type: "url", url: "file:///tmp/no-mime.png", mediaType: "" } } },
+      { type: "media", media: { source: { type: "base64", data: "aGk=", mediaType: "image/png" } } },
+    ])
+    const mediaWarns = warns.filter((line) => line.includes("[opencode-v2] media part"))
+    expect(mediaWarns.length).toBe(2)
+    expect(mediaWarns[0]).toContain("source=ref")
+    expect(mediaWarns[0]).toContain("mediaType=image/png")
+    expect(mediaWarns[0]).not.toContain("aGk=")
+    expect(mediaWarns[1]).toContain("empty inline data")
+  })
+
   it("keeps every part on its own message when the engine reorders the V1 output", async () => {
     // given
     const event = fixtureEvent()
