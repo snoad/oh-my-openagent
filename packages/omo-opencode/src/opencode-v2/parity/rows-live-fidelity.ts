@@ -18,7 +18,8 @@ export const liveFidelityRowInputs: readonly ParityRowGroupItem[] = [
   },
   {
     suffix: "28",
-    title: "a session with the multimodal-looker agent records the read/grep permit-deny matrix of its allowlist ruleset",
+    title:
+      "a session with the multimodal-looker agent records the read/grep permit-deny matrix of its allowlist ruleset",
     kind: "live",
     is: ["IS-2"],
     wave: 6,
