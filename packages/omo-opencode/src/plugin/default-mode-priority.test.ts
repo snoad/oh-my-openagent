@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import type { OhMyOpenCodeConfig } from "../config"
 import type { DefaultModeConfig } from "../config/schema/default-mode"
 import { _resetForTesting, setMainSession } from "../features/claude-code-session-state"
@@ -7,11 +7,23 @@ import { unsafeTestValue } from "../../../../test-support/unsafe-test-value"
 import { createChatMessageHandler, type ChatMessageHandlerOutput } from "./chat-message"
 import type { ChatMessageHooks } from "./chat-message/types"
 import { createSystemTransformHandler } from "./system-transform"
+import * as sharedLogger from "../shared/logger"
 import type { PluginContext } from "./types"
 
 const ULTRAWORK_INSTRUCTION_MARKER = "<ultrawork-mode>matrix ultrawork instructions"
 const FIRST_TURN_PROMPT = "ship the default-mode priority behavior"
 const DEFAULT_ULTRAWORK_TOAST = "Default ultrawork mode enabled. All agents at your disposal."
+
+function findSystemTransformFailureLog(
+  logCalls: Array<{ msg: string; data?: unknown }>,
+  step: string,
+): { msg: string; data?: { step?: unknown; sessionID?: unknown } } | undefined {
+  return logCalls.find((entry) => {
+    if (!entry.msg.includes("system-transform")) return false
+    if (typeof entry.data !== "object" || entry.data === null) return false
+    return (entry.data as { step?: unknown }).step === step
+  }) as { msg: string; data?: { step?: unknown; sessionID?: unknown } } | undefined
+}
 
 type ToastCall = {
   readonly body: {
@@ -214,4 +226,56 @@ describe("default-mode priority matrix", () => {
       }
     })
   }
+})
+
+describe("system-transform throwing-step guards (zone C)", () => {
+  test("#given a getUltraworkMessage dependency that throws #when the system-transform handler runs #then the request resolves, prior system content is kept, and the failure is logged", async () => {
+    const logCalls: Array<{ msg: string; data?: unknown }> = []
+    const logSpy = spyOn(sharedLogger, "log").mockImplementation((msg: string, data?: unknown) => {
+      logCalls.push({ msg, data })
+    })
+    try {
+      const handler = createSystemTransformHandler({ ultrawork: true, goal: false }, () => {
+        throw new Error("ultrawork message loader exploded")
+      })
+      const output = { system: ["base system prompt"] }
+
+      await handler({ sessionID: "zone-c-throw", model: { id: "gpt-5.5", providerID: "openai" } }, output)
+
+      expect(output.system).toEqual(["base system prompt"])
+      const failure = findSystemTransformFailureLog(logCalls, "ultrawork-restoration-and-injection")
+      expect(failure?.msg).toContain("[system-transform]")
+      expect(failure?.data?.sessionID).toBe("zone-c-throw")
+    } finally {
+      logSpy.mockRestore()
+    }
+  })
+
+  test("#given a getSystemTransformGuidance dependency that throws #when the system-transform handler runs #then the request resolves, prior system content is kept, and the failure is logged", async () => {
+    const logCalls: Array<{ msg: string; data?: unknown }> = []
+    const logSpy = spyOn(sharedLogger, "log").mockImplementation((msg: string, data?: unknown) => {
+      logCalls.push({ msg, data })
+    })
+    try {
+      const handler = createSystemTransformHandler(
+        { ultrawork: true, goal: false },
+        () => ULTRAWORK_INSTRUCTION_MARKER,
+        {
+          getSystemTransformGuidance: () => {
+            throw new Error("restoration lookup exploded")
+          },
+        },
+      )
+      const output = { system: ["base system prompt"] }
+
+      await handler({ sessionID: "zone-c-restoration-throw", model: { id: "gpt-5.5", providerID: "openai" } }, output)
+
+      expect(output.system).toEqual(["base system prompt"])
+      const failure = findSystemTransformFailureLog(logCalls, "ultrawork-restoration-and-injection")
+      expect(failure?.msg).toContain("[system-transform]")
+      expect(failure?.data?.sessionID).toBe("zone-c-restoration-throw")
+    } finally {
+      logSpy.mockRestore()
+    }
+  })
 })

@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, mock } from "bun:test"
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test"
 
 import { unsafeTestValue } from "../../../../../test-support/unsafe-test-value"
+import * as sharedLogger from "../../shared/logger"
+import { createMessagesTransformHandler } from "../../plugin/messages-transform"
 import {
   BTW_BOUNDARY_SENTINEL,
   BTW_PARENT_CONTEXT_MAX_BYTES,
@@ -387,37 +389,66 @@ describe("createBtwSideContextInjectorHook", () => {
     expect(attempts).toBe(2)
   })
 
-  it("#given persistent metadata errors #when a request cannot be classified #then the turn is rejected before tools or idle", async () => {
+  it("#given persistent metadata errors #when a request cannot be classified #then the turn degrades to an unrestricted request without btw injection", async () => {
     // given
     const sessionID = "ses_unclassified"
-    const hook = createBtwSideContextInjectorHook({
+    let attempts = 0
+    const btwHook = createBtwSideContextInjectorHook({
       client: unsafeTestValue({
         session: {
-          get: async () => ({
-            error: {
-              name: "TemporaryError",
-            },
-          }),
+          get: async () => {
+            attempts += 1
+            return {
+              error: {
+                name: "TemporaryError",
+              },
+            }
+          },
         },
       }),
     })
-    const output = unsafeTestValue({
-      messages: [
+    const logCalls: Array<{ msg: string; data?: unknown }> = []
+    const logSpy = spyOn(sharedLogger, "log").mockImplementation((msg: string, data?: unknown) => {
+      logCalls.push({ msg, data })
+    })
+    const outputMessages = [
+      createMessage({
+        id: "msg_unclassified",
+        sessionID,
+        role: "user",
+        text: "do not run unclassified",
+      }),
+    ]
+    const handler = createMessagesTransformHandler({
+      hooks: { btwSideContextInjector: btwHook },
+    })
+
+    try {
+      // when
+      await handler({} as never, { messages: outputMessages } as never)
+
+      // then
+      expect(attempts).toBe(2)
+      expect(isTrackedBtwSideSession(sessionID)).toBe(false)
+      expect(outputMessages).toEqual([
         createMessage({
           id: "msg_unclassified",
           sessionID,
           role: "user",
           text: "do not run unclassified",
         }),
-      ],
-    })
-
-    // when
-    const transform = hook["experimental.chat.messages.transform"]!({}, output)
-
-    // then
-    await expect(transform).rejects.toThrow("Unable to classify session for BTW isolation.")
-    expect(isTrackedBtwSideSession(sessionID)).toBe(false)
+      ])
+      const failure = logCalls.find(
+        (entry) =>
+          entry.msg.includes("[messages-transform]") &&
+          typeof entry.data === "object" &&
+          entry.data !== null &&
+          (entry.data as { hook?: unknown }).hook === "btwSideContextInjector",
+      )
+      expect(failure?.msg).toContain("hook execution failed")
+    } finally {
+      logSpy.mockRestore()
+    }
   })
 
   it("#given a parent request #when a side session exists #then side messages never enter the parent", async () => {

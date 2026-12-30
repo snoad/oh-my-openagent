@@ -1,10 +1,11 @@
-import { afterEach, describe, it, expect } from "bun:test"
+import { afterEach, describe, it, expect, spyOn } from "bun:test"
 
 import { createMessagesTransformHandler } from "./messages-transform"
 import { createCategorySkillReminderHook } from "../hooks/category-skill-reminder"
 import { createToolPairValidatorHook } from "../hooks/tool-pair-validator/hook"
 import { _resetForTesting, updateSessionAgent } from "../features/claude-code-session-state"
 import { OMO_INTERNAL_INITIATOR_MARKER } from "../shared/internal-initiator-marker"
+import * as sharedLogger from "../shared/logger"
 import type { CreatedHooks } from "../create-hooks"
 
 type TestPart = {
@@ -167,19 +168,42 @@ describe("createMessagesTransformHandler", () => {
     expect(toolPairRan).toBe(true)
   })
 
-  it("propagates BTW classification failures before the request can continue", async () => {
+  it("degrades a BTW classification failure to an unrestricted turn", async () => {
     //#given
+    const logCalls: Array<{ msg: string; data?: unknown }> = []
+    const logSpy = spyOn(sharedLogger, "log").mockImplementation((msg: string, data?: unknown) => {
+      logCalls.push({ msg, data })
+    })
+    let toolPairRan = false
     const hooks = makeHooks({
       btw: async () => {
         throw new Error("Unable to classify session for BTW isolation.")
       },
+      toolPair: async () => {
+        toolPairRan = true
+      },
     })
 
-    //#when
-    const transform = runHandler(hooks, [])
+    try {
+      //#when
+      await runHandler(hooks, [])
 
-    //#then
-    await expect(transform).rejects.toThrow("Unable to classify session for BTW isolation.")
+      //#then
+      const failure = logCalls.find(
+        (entry) =>
+          entry.msg.includes("[messages-transform]") &&
+          typeof entry.data === "object" &&
+          entry.data !== null &&
+          (entry.data as { hook?: unknown }).hook === "btwSideContextInjector",
+      )
+      expect(failure?.msg).toContain("hook execution failed")
+      const loggedError = (failure?.data as { error?: unknown } | undefined)?.error
+      expect(loggedError).toBeInstanceOf(Error)
+      expect(loggedError instanceof Error && loggedError.message).toBe("Unable to classify session for BTW isolation.")
+      expect(toolPairRan).toBe(true)
+    } finally {
+      logSpy.mockRestore()
+    }
   })
 
   it("runs tool-pair-validator even when thinking-block-validator throws", async () => {

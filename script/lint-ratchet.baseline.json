@@ -735,7 +735,7 @@
     "typescript/no-non-null-assertion": 36
   },
   "packages/omo-opencode/src/features/btw-side/context-injector.test.ts": {
-    "typescript/no-non-null-assertion": 11
+    "typescript/no-non-null-assertion": 10
   },
   "packages/omo-opencode/src/features/claude-code-session-state/state.test.ts": {
     "typescript/no-non-null-assertion": 1

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { createSystemTransformHandler } from "./system-transform"
 import { createAtlasAgent } from "../agents/atlas"
 import { createHephaestusAgent } from "../agents/hephaestus"
@@ -6,9 +6,16 @@ import { createOracleAgent } from "../agents/oracle"
 import { createSisyphusAgent } from "../agents/sisyphus"
 import { buildSisyphusJuniorPrompt } from "../agents/sisyphus-junior/agent"
 import { getPrometheusPrompt } from "../agents/prometheus/system-prompt"
-import { clearSisyphusRuntimePromptContext } from "../agents/sisyphus-runtime-prompt-reconciler"
+import * as nativePromptModule from "../agents/native-model-prompt"
+import {
+  clearSisyphusRuntimePromptContext,
+  setSisyphusRuntimePromptContext,
+} from "../agents/sisyphus-runtime-prompt-reconciler"
+import * as sharedLogger from "../shared/logger"
 import { createNoHephaestusNonGptHook } from "../hooks/no-hephaestus-non-gpt"
 import type { PluginInput } from "@opencode-ai/plugin"
+
+const ZONE_B_ULTRAWORK_MARKER = "<ultrawork-mode>zone-b-degradation-marker"
 
 afterEach(clearSisyphusRuntimePromptContext)
 
@@ -121,5 +128,49 @@ describe("per-request Native model prompt selection", () => {
     expect(output.system).toEqual([render("openai/gpt-5.6-sol") + "\nUSER_APPEND_SENTINEL"])
     expect(output.system[0]).toContain("task_create")
     expect(output.system[0]).not.toContain("todowrite")
+  })
+})
+
+describe("system-transform throwing-step guards (zone B)", () => {
+  test("#given a native prompt reconciler dependency that mutates then throws #when the system-transform handler runs #then the request resolves, zone A's swap survives, the partial write is rolled back, zone C still runs, and the failure is logged", async () => {
+    const logCalls: Array<{ msg: string; data?: unknown }> = []
+    const logSpy = spyOn(sharedLogger, "log").mockImplementation((msg: string, data?: unknown) => {
+      logCalls.push({ msg, data })
+    })
+    const baked = createSisyphusAgent("openai/gpt-5.5", [], [], [], []).prompt ?? ""
+    setSisyphusRuntimePromptContext({
+      configuredModel: "openai/gpt-5.5",
+      bakedPrompt: baked,
+      rebuildPromptForModel: (model) => createSisyphusAgent(model, [], [], [], []).prompt ?? "",
+    })
+    const nativeSpy = spyOn(nativePromptModule, "reconcileNativeModelPrompts").mockImplementation(
+      (system: string[]) => {
+        system.push("PARTIAL_ZONE_B_WRITE")
+        throw new Error("native reconciler exploded")
+      },
+    )
+    try {
+      const handler = createSystemTransformHandler({ ultrawork: true, goal: false }, () => ZONE_B_ULTRAWORK_MARKER)
+      const output = { system: [baked] }
+
+      await handler({ sessionID: "zone-b-throw", model: { id: "gpt-5.4", providerID: "openai" } }, output)
+
+      expect(output.system).toEqual([
+        createSisyphusAgent("openai/gpt-5.4", [], [], [], []).prompt,
+        ZONE_B_ULTRAWORK_MARKER,
+      ])
+      const failure = logCalls.find(
+        (entry) =>
+          entry.msg.includes("system-transform") &&
+          typeof entry.data === "object" &&
+          entry.data !== null &&
+          (entry.data as { step?: unknown }).step === "reconcile-native-model-prompts",
+      )
+      expect(failure?.msg).toContain("[system-transform]")
+      expect((failure?.data as { sessionID?: unknown } | undefined)?.sessionID).toBe("zone-b-throw")
+    } finally {
+      nativeSpy.mockRestore()
+      logSpy.mockRestore()
+    }
   })
 })
